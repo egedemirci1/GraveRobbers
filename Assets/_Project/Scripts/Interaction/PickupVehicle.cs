@@ -159,7 +159,6 @@ namespace GraveRobbers.Interaction
 
             scored.Sort((a, b) => b.along.CompareTo(a.along));
             _wheels = new Wheel[scored.Count];
-            float floor = float.MaxValue;
             Vector3 hubSum = Vector3.zero;
             for (int i = 0; i < scored.Count; i++)
             {
@@ -187,12 +186,9 @@ namespace GraveRobbers.Interaction
 
                 Vector3 hubLocal = truck.InverseTransformPoint(hub);
                 hubSum += hubLocal;
-                float contact = hubLocal.y - radius;
-                if (contact < floor)
-                    floor = contact;
             }
 
-            BuildChassis(truck, floor);
+            BuildChassis(truck);
             Vector3 center = hubSum / Mathf.Max(1, _wheels.Length);
             center -= truck.InverseTransformDirection(truck.up) * 0.25f;
             _body.centerOfMass = center;
@@ -361,61 +357,39 @@ namespace GraveRobbers.Interaction
             wheel.sidewaysFriction = side;
         }
 
-        static void BuildChassis(Transform truck, float wheelFloor)
+        // Local dimensions of pickup.fbx. Prototype stores these on the instance;
+        // other scenes can build the same compound collider at runtime.
+        static void BuildChassis(Transform truck)
         {
-            bool started = false;
-            Bounds local = new Bounds(Vector3.zero, Vector3.zero);
-            Renderer[] renderers = truck.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                string name = renderers[i].name;
-                if (name.IndexOf("Tire", StringComparison.OrdinalIgnoreCase) >= 0)
-                    continue;
-                if (name.IndexOf("Collider", StringComparison.OrdinalIgnoreCase) >= 0)
-                    continue;
-
-                Bounds world = renderers[i].bounds;
-                Vector3 ext = world.extents;
-                for (int x = -1; x <= 1; x += 2)
-                {
-                    for (int y = -1; y <= 1; y += 2)
-                    {
-                        for (int z = -1; z <= 1; z += 2)
-                        {
-                            Vector3 corner = truck.InverseTransformPoint(world.center + Vector3.Scale(ext, new Vector3(x, y, z)));
-                            if (!started)
-                            {
-                                local = new Bounds(corner, Vector3.zero);
-                                started = true;
-                            }
-                            else
-                            {
-                                local.Encapsulate(corner);
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!started)
+            if (truck.Find("VehicleCollision") != null)
                 return;
 
-            if (local.min.y < wheelFloor + 0.16f)
+            var root = new GameObject("VehicleCollision").transform;
+            root.SetParent(truck, false);
+
+            void Solid(string label, Vector3 center, Vector3 size)
             {
-                Vector3 min = local.min;
-                min.y = wheelFloor + 0.16f;
-                if (min.y < local.max.y - 0.2f)
-                    local.SetMinMax(min, local.max);
+                var part = new GameObject(label);
+                part.transform.SetParent(root, false);
+                part.transform.localPosition = center;
+                var box = part.AddComponent<BoxCollider>();
+                box.size = size;
+                box.isTrigger = false;
             }
 
-            var chassis = new GameObject("Chassis");
-            chassis.transform.SetParent(truck, false);
-            chassis.transform.localPosition = local.center;
-            chassis.transform.localRotation = Quaternion.identity;
-            var box = chassis.AddComponent<BoxCollider>();
-            box.size = local.size;
-            // The body shell must not steal the door ray or block the doorway.
-            box.isTrigger = true;
+            // PickupSystem skips Chassis on interaction rays so seats behind doors remain selectable.
+            Solid("Chassis", new Vector3(0, 1.08f, -.065f), new Vector3(2.08f, 1.50f, 2.03f));
+            Solid("Roof", new Vector3(0, 1.90f, -.22f), new Vector3(1.88f, .16f, 1.66f));
+            Solid("Hood", new Vector3(0, .82f, 1.74f), new Vector3(2.30f, .98f, 1.60f));
+            Solid("FrontBumper", new Vector3(0, .72f, 2.70f), new Vector3(2.22f, .78f, .33f));
+
+            Solid("BedFloor", new Vector3(0, .565f, -2.28f), new Vector3(2.28f, .47f, 2.42f));
+            Solid("Tailgate", new Vector3(0, 1.065f, -3.41f), new Vector3(2.30f, .54f, .16f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Solid("BedRail", new Vector3(side * 1.08f, 1.065f, -2.20f), new Vector3(.16f, .54f, 2.26f));
+                Solid("WheelArch", new Vector3(side * .99f, .87f, -2.11f), new Vector3(.46f, .15f, 1.02f));
+            }
         }
 
         static Vector3 NoseDirection(Transform truck, Transform steering)

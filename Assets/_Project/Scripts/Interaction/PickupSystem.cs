@@ -39,6 +39,7 @@ namespace GraveRobbers.Interaction
         VehicleDoor _lookDoor;
         VehicleSeat _lookSeat;
         LootItem _serverHeld;
+        double _nextShot;
         GameObject _hudRoot;
         Image _crosshairDot;
         Image _crosshairGlow;
@@ -125,18 +126,25 @@ namespace GraveRobbers.Interaction
             }
         }
 
+        SkinnedMeshRenderer _hands;
+        int _curlIndex = -1;
+
         void LateUpdate()
         {
-            if (!IsSpawned || !IsHolding)
-                return;
-
-            if (!_heldLootRef.Value.TryGet(out NetworkObject held) ||
-                !held.TryGetComponent(out LootItem loot))
-                return;
-
-            if (loot.IsWeapon)
-                WeaponGrip.Apply(transform, loot);
-            else
+            if (_hands == null && IsSpawned)
+            {
+                var visual = transform.Find("Character");
+                if (visual != null)
+                    _hands = visual.GetComponentInChildren<SkinnedMeshRenderer>();
+                if (_hands != null)
+                    _curlIndex = _hands.sharedMesh.GetBlendShapeIndex("CarryCurl");
+            }
+            LootItem loot = null;
+            bool carrying = IsSpawned && _heldLootRef.Value.TryGet(out NetworkObject held)
+                && held.TryGetComponent(out loot) && loot.IsHeld.Value && loot.HeldByClientId.Value == OwnerClientId;
+            if (_hands != null && _curlIndex >= 0)
+                _hands.SetBlendShapeWeight(_curlIndex, carrying && loot.leftPalm != loot.rightPalm ? 90f : 0f);
+            if (carrying)
                 CarryGrip.Apply(transform, loot);
         }
 
@@ -355,10 +363,7 @@ namespace GraveRobbers.Interaction
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
-            if (kb == null)
-                return;
-
-            if (kb.eKey.wasPressedThisFrame)
+            if (kb != null && kb.eKey.wasPressedThisFrame)
             {
                 if (playerController != null && playerController.IsSeated)
                 {
@@ -377,13 +382,45 @@ namespace GraveRobbers.Interaction
                     RequestDropServerRpc();
                 else if (_lookTarget != null)
                     RequestPickupServerRpc(_lookTarget.NetworkObject);
+                return;
             }
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && IsHolding)
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame &&
+                _heldLootRef.Value.TryGet(out NetworkObject held) && held.TryGetComponent(out LootItem item))
             {
                 Vector3 dir = rayOrigin != null ? rayOrigin.forward : transform.forward;
-                RequestThrowServerRpc(dir);
+                if (item.IsWeapon)
+                    RequestFireServerRpc(held, dir);
+                else
+                    RequestThrowServerRpc(dir);
             }
+        }
+
+        [ServerRpc]
+        void RequestFireServerRpc(NetworkObjectReference expected, Vector3 direction)
+        {
+            if (_serverHeld == null || !_serverHeld.IsWeapon || !_serverHeld.IsHeld.Value ||
+                _serverHeld.HeldByClientId.Value != OwnerClientId ||
+                !expected.TryGet(out NetworkObject item) || item != _serverHeld.NetworkObject ||
+                Time.timeAsDouble < _nextShot || !(direction.sqrMagnitude is > .9f and < 1.1f))
+                return;
+
+            _nextShot = Time.timeAsDouble + .1;
+            Vector3 origin = rayOrigin != null ? rayOrigin.position : transform.position + Vector3.up * 1.6f;
+            float nearest = 100f;
+            RaycastHit hit = default;
+            foreach (var candidate in Physics.RaycastAll(origin, direction, nearest, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (candidate.distance >= nearest || candidate.transform.IsChildOf(transform) ||
+                    candidate.collider.transform.IsChildOf(item.transform))
+                    continue;
+                nearest = candidate.distance;
+                hit = candidate;
+            }
+
+            if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
+                hit.rigidbody.AddForceAtPosition(direction.normalized * 2f, hit.point, ForceMode.Impulse);
+            _serverHeld.PlayShotClientRpc(OwnerClientId, hit.point, hit.normal);
         }
 
         [ServerRpc]
@@ -581,7 +618,7 @@ namespace GraveRobbers.Interaction
         [ServerRpc]
         void RequestThrowServerRpc(Vector3 throwDirection)
         {
-            if (_serverHeld == null)
+            if (_serverHeld == null || _serverHeld.IsWeapon)
                 return;
 
             Vector3 dir = throwDirection.sqrMagnitude > 0.001f

@@ -188,6 +188,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GraveRobbers.Interaction.LootItem
   ShowTopMostFoldoutHeaderGroup: 1
   weight: 6
+  leftPalm: {x: 0.033, y: 0.385, z: 0.3}
+  rightPalm: {x: -0.037, y: 0.436, z: 0.53}
+  carryEuler: {x: 0, y: 180, z: 0}
+  rightPalmOnSide: 1
+  flashPoint: {x: 0, y: 0.4294523, z: -0.96725327}
   meshRenderer: {fileID: 0}
   highlightColor: {r: 1, g: 0.85, b: 0.2, a: 1}
   IsHeld:

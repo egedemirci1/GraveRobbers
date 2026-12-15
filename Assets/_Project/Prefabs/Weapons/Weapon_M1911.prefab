@@ -57,7 +57,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.2, y: 0.2, z: 0.2476584}
+  m_Size: {x: 0.030452985, y: 0.15688582, z: 0.2476584}
   m_Center: {x: 0, y: -0.033651672, z: -0.02690193}
 --- !u!54 &3326741234440751227
 Rigidbody:
@@ -188,6 +188,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GraveRobbers.Interaction.LootItem
   ShowTopMostFoldoutHeaderGroup: 1
   weight: 1.5
+  leftPalm: {x: 0, y: -0.035, z: -0.055}
+  rightPalm: {x: 0, y: -0.062, z: 0.079}
+  carryEuler: {x: 0, y: 180, z: 0}
+  rightPalmOnSide: 1
+  flashPoint: {x: 0, y: 0.019307252, z: -0.16873112}
   meshRenderer: {fileID: 0}
   highlightColor: {r: 1, g: 0.85, b: 0.2, a: 1}
   IsHeld:

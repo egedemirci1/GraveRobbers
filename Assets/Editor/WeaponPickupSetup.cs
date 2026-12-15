@@ -163,6 +163,7 @@ namespace GraveRobbers.Editor
             root.AddComponent<NetworkRigidbody>();
 
             var loot = root.AddComponent<LootItem>();
+            ConfigurePalms(loot, weaponName);
             var so = new SerializedObject(loot);
             so.FindProperty("weight").floatValue = mass;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -171,6 +172,57 @@ namespace GraveRobbers.Editor
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        static void ConfigurePalms(LootItem loot, string model)
+        {
+            // Local surface contacts for the two palms, independent of the physics box.
+            (Vector3 left, Vector3 right) pair = model switch
+            {
+                "M4_8" => (new(0, .033f, -.105f), new(0, -.039f, .162f)),
+                "M2_50cal" => (new(.033f, .385f, .30f), new(-.037f, .436f, .53f)),
+                "M107" => (new(0, .001f, -.154f), new(0, -.09f, .206f)),
+                "Bennelli_M4" => (new(-.008f, -.051f, -.104f), new(0, -.105f, .215f)),
+                "Uzi" => (new(0, 0, -.11f), new(0, -.059f, .051f)),
+                "AK74" => (new(0, -.02f, -.195f), new(0, -.072f, .122f)),
+                "RPG7" => (new(0, -.115f, -.14f), new(0, -.03f, .10f)),
+                "M249" => (new(.021f, -.007f, -.17f), new(.021f, -.042f, .17f)),
+                "M1911" => (new(0, -.035f, -.055f), new(0, -.062f, .079f)),
+                "RGD-5" => (new(0, -.048f, -.025f), new(0, .014f, .031f)),
+                "Smoke" => (new(0, -.057f, -.025f), new(0, .014f, .038f)),
+                _ => (Vector3.zero, Vector3.zero)
+            };
+            loot.leftPalm = pair.left;
+            loot.rightPalm = pair.right;
+            loot.rightPalmOnSide = true;
+            loot.carryEuler = new Vector3(0, loot.IsWeapon ? 180 : 90, 0);
+            if (!loot.IsWeapon)
+                return;
+
+            // Bake the centre of the leading mesh edge in prefab space.
+            BoxCollider box = loot.GetComponent<BoxCollider>();
+            float front = box.center.z - box.size.z * .5f;
+            Bounds edge = default;
+            bool found = false;
+            foreach (var filter in loot.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filter.sharedMesh == null)
+                    continue;
+                Matrix4x4 toRoot = loot.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                foreach (var vertex in filter.sharedMesh.vertices)
+                {
+                    Vector3 p = toRoot.MultiplyPoint3x4(vertex);
+                    if (p.z > front + .01f)
+                        continue;
+                    if (!found)
+                        edge = new Bounds(p, Vector3.zero);
+                    else
+                        edge.Encapsulate(p);
+                    found = true;
+                }
+            }
+            Vector3 center = found ? edge.center : box.center;
+            loot.flashPoint = new Vector3(center.x, center.y, front - .018f);
         }
 
         static void RegisterPrefabs(List<GameObject> weaponPrefabs)
@@ -281,7 +333,7 @@ namespace GraveRobbers.Editor
             }
 
             box.center = local.center;
-            box.size = Vector3.Max(local.size, new Vector3(0.2f, 0.2f, 0.2f));
+            box.size = Vector3.Max(local.size, Vector3.one * 0.01f);
         }
 
         static float MassFor(string weaponName)

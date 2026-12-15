@@ -2,101 +2,68 @@ using UnityEngine;
 
 namespace GraveRobbers.Interaction
 {
-    /// <summary>
-    /// Seats a gun on the right side: muzzle forward, right palm on the grip, left palm on the barrel.
-    /// Wrist aim comes from the gun, not from the animated hand, so the hold does not spin while walking.
-    /// </summary>
+    // Shared wrist orientation and arm IK for the project's Rigify characters.
     public static class WeaponGrip
     {
-        public static void Apply(Transform player, LootItem weapon)
+        public static Vector3 ReachableContact(Transform hand, Vector3 contact, Vector3 fixedAxis = default)
         {
-            if (player == null || weapon == null)
-                return;
+            if (hand == null || hand.parent == null || hand.parent.parent == null)
+                return contact;
 
-            Transform character = player.Find("Character");
-            if (character == null)
-                return;
-
-            Transform handR = Find(character, "hand.R");
-            Transform handL = Find(character, "hand.L");
-            if (handR == null)
-                return;
-
-            if (!TryMeasure(weapon, out Vector3 boundsCenter, out Vector3 extents))
-                return;
-
-            Vector3 aim = Vector3.ProjectOnPlane(player.forward, Vector3.up);
-            if (aim.sqrMagnitude < 0.0001f)
-                aim = player.forward;
-            aim.Normalize();
-            Vector3 right = Vector3.Cross(Vector3.up, aim);
-
-            Vector3 longAxis = extents.x >= extents.y && extents.x >= extents.z
-                ? Vector3.right
-                : extents.y >= extents.z ? Vector3.up : Vector3.forward;
-            float halfLength = Mathf.Max(extents.x, Mathf.Max(extents.y, extents.z));
-
-            // These meshes run along Z with the stock on +Z. +Y is the rail.
-            Vector3 muzzleLocal = -longAxis;
-            Vector3 upLocal = Vector3.up;
-            if (Mathf.Abs(Vector3.Dot(upLocal, muzzleLocal)) > 0.85f)
-                upLocal = Vector3.forward;
-            upLocal = Vector3.ProjectOnPlane(upLocal, muzzleLocal).normalized;
-            Quaternion rotation = Quaternion.LookRotation(aim, Vector3.up)
-                * Quaternion.Inverse(Quaternion.LookRotation(muzzleLocal, upLocal));
-
-            float centerAlong = Vector3.Dot(boundsCenter, longAxis);
-            float stockEnd = centerAlong + halfLength;
-            float muzzleEnd = centerAlong - halfLength;
-            float behind = Mathf.Clamp(halfLength * 0.5f, 0.14f, 0.36f);
-            float gripAlong = stockEnd - behind;
-            float foreAlong = Mathf.Max(gripAlong - Mathf.Clamp(halfLength * 0.85f, 0.2f, 0.48f), muzzleEnd + 0.05f);
-
-            float boreY = boundsCenter.y + extents.y - Mathf.Clamp(extents.y * 0.18f, 0.015f, 0.07f);
-            Vector3 gripLocal = boundsCenter + longAxis * (gripAlong - centerAlong);
-            Vector3 foreLocal = boundsCenter + longAxis * (foreAlong - centerAlong);
-            if (Mathf.Abs(longAxis.y) < 0.5f)
-            {
-                gripLocal.y = boreY - 0.06f;
-                foreLocal.y = boreY - 0.03f;
-            }
-
-            Transform chest = Find(character, "spine.003");
-            if (chest == null)
-                chest = Find(character, "spine.002");
-            Transform shoulder = Find(character, "upper_arm.R");
-            Vector3 origin = chest != null ? chest.position : handR.position;
-            // The pistol grip sits in the right hand, in front of the right shoulder.
-            // A rifle is not held on the center line of the chest.
-            Vector3 gripWorld = (shoulder != null ? shoulder.position : origin + right * 0.24f) + aim * 0.24f;
-            float lateral = Vector3.Dot(gripWorld - origin, right);
-            if (lateral < 0.24f)
-                gripWorld += right * (0.24f - lateral);
-            gripWorld.y = origin.y - 0.08f;
-
-            weapon.PlaceAt(gripWorld - rotation * gripLocal, rotation);
-            Vector3 foreWorld = weapon.transform.position + rotation * foreLocal;
-
-            Vector3 rightTarget = gripWorld + right * 0.055f;
-            Vector3 leftTarget = foreWorld - right * 0.045f;
-            Plant(handR, rightTarget, right, aim);
-            Plant(handL, leftTarget, -right, aim);
-            PoseHand(handR, aim, -right);
-            PoseHand(handL, aim, right);
+            Vector3 elbow = hand.parent.position;
+            Vector3 shoulder = hand.parent.parent.position;
+            float reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, hand.position);
+            Transform end = hand.Find(hand.name + "_end");
+            float palmLength = end != null ? Vector3.Distance(hand.position, end.position) * .5f : .08f;
+            float radius = reach + palmLength * .66f;
+            Vector3 delta = contact - shoulder;
+            // Intersect the reach sphere with the plane that preserves torso clearance.
+            Vector3 fixedOffset = fixedAxis * Mathf.Clamp(Vector3.Dot(delta, fixedAxis), -radius, radius);
+            float remaining = Mathf.Sqrt(Mathf.Max(0f, radius * radius - fixedOffset.sqrMagnitude));
+            return shoulder + fixedOffset + Vector3.ClampMagnitude(Vector3.ProjectOnPlane(delta, fixedAxis), remaining);
         }
 
-        static void Plant(Transform hand, Vector3 target, Vector3 outward, Vector3 aim)
+        public static void Plant(Transform hand, Vector3 contact, Vector3 outward, Vector3 forward, Vector3 side,
+            Vector3? elbowGuide = null)
         {
-            if (hand == null)
+            if (hand == null || hand.parent == null || hand.parent.parent == null)
                 return;
 
             Transform forearm = hand.parent;
-            Transform upper = forearm != null ? forearm.parent : null;
-            if (forearm == null || upper == null)
+            Transform upper = forearm.parent;
+            Transform end = hand.Find(hand.name + "_end");
+            float halfPalm = end != null ? Vector3.Distance(hand.position, end.position) * 0.5f : 0.08f;
+            Vector3 palm = contact + outward * .03f;
+            Vector3 pole = upper.position + side * .24f + (elbowGuide ?? Vector3.down) * .42f;
+            Vector3 fingers = forward;
+            if (elbowGuide.HasValue)
+            {
+                // Solve for the surface of the rotated palm, not the centre of the wrist.
+                Vector3 normal = -outward;
+                for (int i = 0; i < 10; i++)
+                {
+                    Vector3 wrist = contact - fingers * halfPalm - normal * .03f;
+                    SolveTwoBone(upper, forearm, hand, wrist, pole);
+                    Vector3 direction = (hand.position - forearm.position).normalized;
+                    Vector3 constrained = Vector3.RotateTowards(direction, forward, .5f, 0f);
+                    // Keep the final orientation paired with the wrist solved for it.
+                    if (i == 9 || Vector3.Dot(fingers, constrained) > .99999f)
+                        break;
+                    fingers = Vector3.Slerp(fingers, constrained, .65f);
+                    normal = Quaternion.FromToRotation(forward, fingers) * -outward;
+                }
+                PoseHand(hand, fingers, normal);
                 return;
+            }
 
-            Vector3 pole = upper.position + outward * 0.5f - aim * 0.15f + Vector3.down * 0.3f;
-            SolveTwoBone(upper, forearm, hand, target, pole);
+            // Keep the wrist close to the forearm direction while retaining the palm contact.
+            for (int i = 0; i < 3; i++)
+            {
+                SolveTwoBone(upper, forearm, hand, palm - fingers * halfPalm, pole);
+                Vector3 arm = (hand.position - forearm.position).normalized;
+                fingers = Vector3.RotateTowards(forward, arm, .45f, 0f);
+            }
+            PoseHand(hand, fingers, -outward);
         }
 
         static void PoseHand(Transform hand, Vector3 fingerWorld, Vector3 palmWorld)
@@ -121,13 +88,10 @@ namespace GraveRobbers.Interaction
             if (palmNow.sqrMagnitude < 0.0001f)
                 return;
 
-            hand.rotation = Quaternion.FromToRotation(palmNow, palm) * rotation;
+            float twist = Vector3.SignedAngle(palmNow, palm, finger);
+            hand.rotation = Quaternion.AngleAxis(twist, finger) * rotation;
         }
 
-        /// <summary>
-        /// Rigify hands in this project point the fingers along local -Z.
-        /// The end bone is read so a different export still lines up.
-        /// </summary>
         static Vector3 FingerLocal(Transform hand)
         {
             Transform end = hand.Find(hand.name + "_end");
@@ -147,7 +111,7 @@ namespace GraveRobbers.Interaction
             if (end != null && end.localPosition.sqrMagnitude > 0.0001f)
                 return end.localPosition.normalized;
 
-            return Vector3.back;
+            return Vector3.up;
         }
 
         /// <summary>
@@ -203,58 +167,5 @@ namespace GraveRobbers.Interaction
             bone.rotation = Quaternion.FromToRotation(from, to) * bone.rotation;
         }
 
-        static bool TryMeasure(LootItem loot, out Vector3 center, out Vector3 extents)
-        {
-            center = Vector3.zero;
-            extents = Vector3.one * 0.2f;
-            MeshFilter[] filters = loot.GetComponentsInChildren<MeshFilter>();
-            bool any = false;
-            Vector3 min = Vector3.zero;
-            Vector3 max = Vector3.zero;
-            Quaternion inverse = Quaternion.Inverse(loot.transform.rotation);
-
-            for (int i = 0; i < filters.Length; i++)
-            {
-                Mesh mesh = filters[i].sharedMesh;
-                if (mesh == null)
-                    continue;
-
-                Bounds local = mesh.bounds;
-                for (int c = 0; c < 8; c++)
-                {
-                    Vector3 corner = local.center + Vector3.Scale(local.extents, new Vector3((c & 1) * 2 - 1, ((c >> 1) & 1) * 2 - 1, ((c >> 2) & 1) * 2 - 1));
-                    Vector3 offset = inverse * (filters[i].transform.TransformPoint(corner) - loot.transform.position);
-                    if (!any)
-                    {
-                        min = max = offset;
-                        any = true;
-                    }
-                    else
-                    {
-                        min = Vector3.Min(min, offset);
-                        max = Vector3.Max(max, offset);
-                    }
-                }
-            }
-
-            if (!any)
-                return false;
-
-            center = (min + max) * 0.5f;
-            extents = (max - min) * 0.5f;
-            return true;
-        }
-
-        static Transform Find(Transform root, string boneName)
-        {
-            Transform[] all = root.GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < all.Length; i++)
-            {
-                if (all[i].name == boneName)
-                    return all[i];
-            }
-
-            return null;
-        }
     }
 }

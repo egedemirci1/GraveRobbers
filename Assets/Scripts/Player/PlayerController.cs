@@ -71,17 +71,20 @@ namespace GraveRobbers.Player
         InputAction _sprintAction;
 
         Vector3 _velocity;
+        // The root transform carries yaw only. Replicate vertical look in tenths of a degree.
+        readonly NetworkVariable<short> _lookPitch = new(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         float _pitch;
+        public float LookPitch => _pitch;
         bool _jumpQueued;
         bool _localReady;
         bool _wantCursorLock = true;
         bool _sprinting;
         Transform _visual;
+        FirstPersonView _firstPerson;
         Transform _headBone;
         float _restHeadForward;
         float _restHeadUp;
-        Vector3 _eyeLocal;
-        bool _eyeReady;
         CapsuleCollider _blocker;
         Collider _seatCollider;
 
@@ -117,6 +120,8 @@ namespace GraveRobbers.Player
 
             transform.SetPositionAndRotation(feetPosition, rotation);
             _pitch = 0f;
+            if (IsOwner && IsSpawned)
+                _lookPitch.Value = 0;
             if (cameraTransform != null)
                 cameraTransform.localRotation = Quaternion.identity;
 
@@ -141,7 +146,6 @@ namespace GraveRobbers.Player
             transform.SetPositionAndRotation(feetPosition, rotation);
             if (cameraTransform != null)
                 cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
-            _eyeReady = false;
             IgnoreSeat(null);
 
             if (_blocker != null)
@@ -199,6 +203,7 @@ namespace GraveRobbers.Player
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            _pitch = Mathf.Clamp(_lookPitch.Value * .1f, minPitch, maxPitch);
 
             _spawnIndex.OnValueChanged += OnSpawnIndexChanged;
             _animSpeed.OnValueChanged += OnAnimStateChanged;
@@ -323,7 +328,11 @@ namespace GraveRobbers.Player
 
             CacheVisual(visual.transform);
             if (IsOwner)
+            {
+                _firstPerson = visual.AddComponent<FirstPersonView>();
+                _firstPerson.Bind();
                 FollowEyes();
+            }
         }
 
         void CacheVisual(Transform visual)
@@ -343,6 +352,12 @@ namespace GraveRobbers.Player
 
         void LateUpdate()
         {
+            if (IsSpawned && !IsOwner)
+            {
+                float target = Mathf.Clamp(_lookPitch.Value * .1f, minPitch, maxPitch);
+                _pitch = Mathf.Lerp(_pitch, target, 1f - Mathf.Exp(-24f * Time.deltaTime));
+            }
+
             if (IsOwner && IsSeated && _seatTruck != null)
             {
                 Quaternion look = _seatTruck.rotation * _seatLocalRot * Quaternion.Euler(0f, _seatYaw, 0f);
@@ -370,45 +385,21 @@ namespace GraveRobbers.Player
             if (cameraTransform == null)
                 return;
 
-            if (_headBone == null)
+            if (_firstPerson != null)
+                _firstPerson.SetLookPitch(_pitch);
+
+            if (IsSeated && _headBone != null)
             {
-                cameraTransform.localPosition = new Vector3(0f, 1.65f, 0.3f);
+                Transform crown = FindNamed(_headBone, "spine.006_end");
+                Vector3 eyes = crown != null ? Vector3.Lerp(_headBone.position, crown.position, .28f) : _headBone.position;
+                cameraTransform.position = eyes + FlatForward() * .16f;
                 return;
             }
 
-            Transform crown = FindNamed(_headBone, "spine.006_end");
-            Vector3 up = crown != null ? crown.position - _headBone.position : transform.up;
-            if (up.sqrMagnitude < 0.0001f)
-                up = transform.up;
-
-            Vector3 eyes = _headBone.position + up.normalized * (up.magnitude * 0.28f);
-            float lead = IsSeated ? 0.16f : 0.3f;
-            Vector3 local = transform.InverseTransformPoint(eyes + FlatForward() * lead);
-            if (IsSeated)
-            {
-                _eyeLocal = local;
-                cameraTransform.localPosition = _eyeLocal;
-                return;
-            }
-
-            bool grounded = _animGrounded.Value;
-
-            if (!_eyeReady)
-            {
-                _eyeLocal = local;
-                _eyeReady = grounded;
-            }
-            else if (grounded)
-            {
-                // Keep the idle eye height. The jump clip swings the head and was
-                // dragging the whole view with it.
-                local.y = _eyeLocal.y;
-                float follow = 1f - Mathf.Exp(-10f * Time.deltaTime);
-                _eyeLocal.x = Mathf.Lerp(_eyeLocal.x, local.x, follow);
-                _eyeLocal.z = Mathf.Lerp(_eyeLocal.z, local.z, follow);
-            }
-
-            cameraTransform.localPosition = _eyeLocal;
+            // Use the controller as the stable eye frame. Lean forward only when looking at the feet.
+            float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 85f, _pitch));
+            float height = _controller != null ? _controller.height * .93f : 1.67f;
+            cameraTransform.localPosition = new Vector3(0f, height, Mathf.Lerp(.10f, .28f, down));
         }
 
         void EnsureBodyBlocker()
@@ -660,6 +651,7 @@ namespace GraveRobbers.Player
                 transform.Rotate(0f, yaw, 0f);
 
             _pitch = Mathf.Clamp(_pitch - pitchDelta, minPitch, maxPitch);
+            _lookPitch.Value = (short)Mathf.RoundToInt(_pitch * 10f);
             cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
         }
 

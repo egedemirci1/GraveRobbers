@@ -12,6 +12,25 @@ namespace GraveRobbers.Interaction
     public class LootItem : NetworkBehaviour
     {
         [SerializeField] float weight = 1f;
+        [Header("Palm contacts in prefab space (both zero for boxes)")]
+        public Vector3 leftPalm;
+        public Vector3 rightPalm;
+        public Vector3 carryEuler;
+        public bool rightPalmOnSide;
+        [Header("Shot presentation")]
+        public Vector3 flashPoint;
+        ShotEffects _shot;
+        public float Kick => _shot?.Kick ?? 0f;
+
+        [ClientRpc]
+        public void PlayShotClientRpc(ulong holder, Vector3 point, Vector3 normal)
+        {
+            if (!IsHeld.Value || HeldByClientId.Value != holder || !IsWeapon)
+                return;
+            if (_shot == null)
+                _shot = gameObject.AddComponent<ShotEffects>();
+            _shot.Play(flashPoint, point, normal);
+        }
         [SerializeField] MeshRenderer meshRenderer;
         [SerializeField] Color highlightColor = new Color(1f, 0.85f, 0.2f);
 
@@ -26,6 +45,21 @@ namespace GraveRobbers.Interaction
             NetworkVariableWritePermission.Server);
 
         Rigidbody _body;
+        public BoxCollider CarryBox { get; private set; }
+        CharacterController _carrier;
+
+        internal void SetCarrier(CharacterController carrier)
+        {
+            if (_carrier == carrier || CarryBox == null)
+                return;
+
+            // The controller sweeps before LateUpdate moves the prop each frame.
+            if (_carrier != null)
+                Physics.IgnoreCollision(CarryBox, _carrier, false);
+            _carrier = carrier;
+            if (_carrier != null)
+                Physics.IgnoreCollision(CarryBox, _carrier, true);
+        }
         NetworkTransform _networkTransform;
         NetworkRigidbody _networkRigidbody;
         RigidbodyInterpolation _freeInterpolation = RigidbodyInterpolation.Interpolate;
@@ -51,6 +85,7 @@ namespace GraveRobbers.Interaction
         void Awake()
         {
             _body = GetComponent<Rigidbody>();
+            CarryBox = GetComponent<BoxCollider>();
             _networkTransform = GetComponent<NetworkTransform>();
             _networkRigidbody = GetComponent<NetworkRigidbody>();
             if (_body != null)
@@ -79,6 +114,7 @@ namespace GraveRobbers.Interaction
 
         public override void OnNetworkDespawn()
         {
+            SetCarrier(null);
             IsHeld.OnValueChanged -= OnHeldChanged;
             base.OnNetworkDespawn();
         }
@@ -87,6 +123,8 @@ namespace GraveRobbers.Interaction
 
         void ApplyHeldVisualState(bool held)
         {
+            if (!held && _shot != null)
+                _shot.ResetPose();
             if (_networkTransform != null)
                 _networkTransform.enabled = !held;
 
@@ -95,11 +133,14 @@ namespace GraveRobbers.Interaction
 
             if (held)
             {
-                _body.linearVelocity = Vector3.zero;
-                _body.angularVelocity = Vector3.zero;
+                if (!_body.isKinematic)
+                {
+                    _body.linearVelocity = Vector3.zero;
+                    _body.angularVelocity = Vector3.zero;
+                }
                 _body.interpolation = RigidbodyInterpolation.None;
                 _body.useGravity = false;
-                _body.detectCollisions = false;
+                _body.detectCollisions = true;
                 if (_networkRigidbody != null)
                 {
                     _networkRigidbody.AutoUpdateKinematicState = false;
@@ -112,6 +153,7 @@ namespace GraveRobbers.Interaction
             }
             else
             {
+                SetCarrier(null);
                 _body.interpolation = _freeInterpolation;
                 _body.useGravity = true;
                 _body.detectCollisions = true;
@@ -162,14 +204,15 @@ namespace GraveRobbers.Interaction
             if (IsHeld.Value)
                 return false;
 
-            IsHeld.Value = true;
-            HeldByClientId.Value = holderClientId;
-
             // HoldPoint has no NetworkObject, and Netcode refuses that parent.
             // Attach to the player itself; PickupSystem then moves the mesh onto the hands.
             NetworkObject player = holdPoint.GetComponentInParent<NetworkObject>();
-            if (player != null)
-                NetworkObject.TrySetParent(player, worldPositionStays: true);
+            if (player == null || !NetworkObject.TrySetParent(player, worldPositionStays: true))
+                return false;
+
+            HeldByClientId.Value = holderClientId;
+            IsHeld.Value = true;
+            CarryGrip.Apply(player.transform, this);
 
             SetHighlight(false);
             return true;
@@ -184,6 +227,19 @@ namespace GraveRobbers.Interaction
             if (!IsHeld.Value || HeldByClientId.Value != holderClientId)
                 return false;
 
+            // A long held prop can extend behind the hands. Clear the carrier before physics resumes.
+            if (_carrier != null && CarryBox != null && IsWeapon)
+            {
+                Vector3 forward = _carrier.transform.forward;
+                Vector3 axis = _carrier.transform.TransformPoint(_carrier.center);
+                Vector3 local = transform.InverseTransformDirection(forward);
+                Vector3 extent = Vector3.Scale(CarryBox.size, transform.lossyScale) * .5f;
+                float depth = Vector3.Dot(extent, new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z)));
+                float gap = Vector3.Dot(transform.TransformPoint(CarryBox.center) - axis, forward) - depth;
+                float offset = _carrier.radius + .025f - gap;
+                if (offset > 0)
+                    PlaceAt(transform.position + forward * offset, transform.rotation);
+            }
             NetworkObject.TryRemoveParent(worldPositionStays: true);
 
             _body.isKinematic = false;
