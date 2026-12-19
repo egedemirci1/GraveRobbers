@@ -1,12 +1,16 @@
 # Grave Robbers — Güncel geliştirme yol haritası
 
+**İlk iş** iki oyuncuyla aynı seed üzerinde kamyoneti ilk istasyona kadar sürmek ve yük, yakıt, bölge geçişi sorunlarını kaydetmek. **İlk yeni özellik** geçici mezarlardan birini kazılabilir yapmak. Blender modelleri gelmeden bu iki işe başlanabilir.
+
+[Uygulama kontrol listesi](GELISTIRME_ONCELIKLERI.md) · [Büyük harita ve seed planı](BUYUK_HARITA_PLANI.md) · [Oyun tasarımı](grave_robbers_gdd.md)
+
 ## Hedef
 
 2–4 oyuncunun kamyonetle yola çıkıp mezar kazdığı, buluntuları kasaya taşıdığı, yakıt ve risk yöneterek güvenli noktaya ulaştığı tekrar oynanabilir bir ilk sürüm. GDD fiziksel eşya taşıma ve kasa kullanımını esas alıyor. Kişisel çanta veya ek yuvalar şimdilik karara bağlanmadı.
 
 ## Şu an neredeyiz?
 
-Depodaki kod ve önceki Unity kontrollerine göre:
+`87bfd9e` sürümünde Unity derlemesi ve editör önizlemeleri mevcut. Aşağıdaki oyun içi kontroller henüz tamamlanmadı.
 
 | Alan | Durum | Sonraki iş |
 |---|---|---|
@@ -16,10 +20,12 @@ Depodaki kod ve önceki Unity kontrollerine göre:
 | Eşya | Alma, bırakma, tutuş ve fizik temeli var | Kasaya yükleme, eşzamanlı alma ve araç hareketinde kararlılık |
 | Kazı | Kürek, kazma hareketi ve kamera geri bildirimi var | Kazılabilir mezar, ilerleme, ses ve tek seferlik ödülü bağla |
 | Görsel | Camın iç/dış opaklığı eşitlendi, araç animasyonları ilerledi | Birinci ve üçüncü şahısta gerçek oyun görüntüsüyle kontrol |
-| Dünya | Mezarlık üretimi sürüyor | Unity'ye ilk oynanabilir düzeni aktar ve ölçüleri doğrula |
-| Tur | Tam yakıt, satış, tehdit ve bitiş döngüsü kod taramasında doğrulanmadı | İlk uçtan uca turu kur |
+| Yakıt | 60 L depo, 30 L başlangıç, 20 L bidon, mesafeye bağlı tüketim, analog gösterge, ikaz ve motor kesilmesi | Kısmi dolumu, boş depoyu, sürücü devrini ve iki ekrandaki değerleri doğrula |
+| Dünya | Orman, kırsal ve dağ biyomları. Beş bölge × 2,16 km. Yol parçaları ihtiyaca göre yükleniyor | Kavşak, geri dönüş, hücre sınırı ve oyuncular ayrıldığında yükleme kontrolü |
+| Tur | İstasyonda ücretsiz ikmal, son durakta devam veya bitiş, seed ve bölge kaydı | Kazı, satış, ücretli ikmal ve eşya kalıcılığını bağla |
+| Arayüz | Bağlamsal tuş ipuçları, dolum çubuğu ve kısa uyarılar | Gündüz, gece ve farklı çözünürlüklerde okunurluğu kontrol et |
 
-Bu bir kod incelemesi özeti. Kodun bulunması bütün ağ ve görsel senaryoların geçtiği anlamına gelmez.
+**Ölçek ayrımı.** Mevcut 10,8 km, bir döngünün ileri eksendeki uzunluğu. Alternatif yollar dahil 25–40 km yol ağı ve 90–150 dakikalık oyun süresi ileriye dönük tasarım hedefleri. İlk tam tur ölçümlerine göre yeniden değerlendirilecek.
 
 ## Faz 0 — Mevcut temeli sabitle (2–3 gün)
 
@@ -27,11 +33,11 @@ Bu bir kod incelemesi özeti. Kodun bulunması bütün ağ ve görsel senaryolar
 
 **Junior:** İlk mezarlık için ölçek, pivot, çarpışma ve aktarım kurallarını sabitle. Bir kapı, duvar ve mezar parçasını Unity'de oyuncu ve araçla ölç.
 
-**Geçiş testi:** İki oyuncu aynı araca biner, sırayla sürer, iner ve bir eşyayı sırayla alıp bırakır. Uzaktan kapı/koltuk etkileşimi olmaz.
+**Geçiş testi.** Sabit seed 7319 ile iki oyuncu aynı araca biner, sırayla sürer, kasadan eşya alır ve ilk istasyona ulaşır. İki ekranda yol ve yakıt tutarlıdır. Uzaktan kapı veya koltuk etkileşimi olmaz. Geri dönüşte yük kaybolmaz.
 
 ## Faz 1 — Tek mezarlıkta tam oyun döngüsü (1–2 hafta)
 
-**Senior:** Kazılabilir mezar durumunu ve ödül üretimini sunucuya bağla. Yakıt tüketimi, satış, yakıt satın alma, hedef ve tur sıfırlamayı ekle. İlk buluntu garantili olsun. Elde tek aktif eşya ve fiziksel kasa ile başla.
+**Unity ve ağ.** Mezar kimliğini seed, bölüm ve mezar sırasından türet. Sunucu geçerli kürek darbelerini saysın, ilerlemeyi ekibe göstersin ve tamamlanınca tek fiziksel ödül üretsin. İlk buluntu garantili olsun. Satışta ekip parasını güncelle. Ücretsiz ikmali, ekip ilk satışla bir sonraki istasyona ulaşabilecek duruma gelince ücretli hale getir. Yakıtsız kalan ekip için kurtarma seçeneği bırak.
 
 **Junior:** Bir oynanabilir mezarlık, park alanı, yürünebilir yollar, 6 aday mezar noktası, satış/istasyon ve bitiş işaretlerini hazırla. Çarpışmaları sade tut.
 
@@ -45,21 +51,21 @@ Bu bir kod incelemesi özeti. Kodun bulunması bütün ağ ve görsel senaryolar
 
 **Geçiş testi:** Ekip bir kez sessiz ilerleyip bir kez tehditten kaçar. Yük araç sürerken kaybolmaz; iki oyuncu aynı eşyayı sahiplenemez.
 
-## Faz 3 — Mezarlık çeşitliliği ve seed (1–2 hafta)
+## Faz 3 — Yol ağı, mezarlık çeşitliliği ve kalıcılık
 
 **Junior:** Önce tek temada 3 farklı oynanış düzeni üret. Ardından ikinci ve üçüncü temaya geç. Her düzen için park, giriş, çıkış, mezar, ganimet ve tehdit noktalarını işaretle. Beş veya on kopyayı baştan elle modellemek gerekmiyor.
 
-**Senior:** Sunucu tur seed'ini seçsin ve düzeni, aktif mezarları ve dekoru istemcilere bildirsin. Düzen, ödül ve dekor için ayrı rastgele diziler kullan. Seed ve içerik sürümünü hata kayıtlarına ekle.
+**Unity ve ağ.** Mevcut ortak seed'e farklı bağlantı düzenleri, kısa yollar ve dönüş yolları ekle. Düzen, ödül ve dekor için ayrı rastgele diziler kullan. Harita üretici sürümünü kaydet. İstasyon kaydını ekip parası, depo, bidon, kasa, satılan ganimet ve kazılmış mezarlarla genişlet. Geç katılan oyuncuya güncel dünya durumunu gönder.
 
 **Üretim hedefi:** 3 tema × 3 düzen ile başlayın. Oynanış farkı yaratan düzenleri sonradan tema başına 5'e çıkarın. Seed sayısı model sayısına eşit değildir.
 
-**Geçiş testi:** 20 seed'de aynı düzen tüm istemcilerde görünür. Park, geçiş ve zorunlu ödül erişilebilir kalır.
+**Geçiş testi.** 20 seed içinde en az beş farklı bağlantı düzeni görülür. Aynı seed için bütün oyuncular aynı yolları görür. Kayıt açıldığında veya bölge yeniden yüklendiğinde ganimet çoğalmaz. Zorunlu duraklara mevcut yakıt bütçesiyle ulaşılır.
 
 ## Faz 4 — Animasyon, his ve okunurluk (1–2 hafta)
 
 **Senior:** Kapı, oturma, kazı ve eşya bırakma geçişlerini kesilme ve ağ gecikmesi altında iyileştir. Kamera eğrilerini, görüş sınırlarını ve etkileşim geri bildirimini test et.
 
-**Junior:** Eksik geçiş pozlarını ve temas noktalarını hazırla. Eller, ayaklar, kafa, cam ve kamera kesişmelerini kayıt üzerinden kontrol et. Ortam sesleri ve görsel geri bildirim ekle.
+**Görsel ve ses.** Eksik geçiş pozlarını ve temas noktalarını hazırla. Eller, ayaklar, kafa, cam ve kamera kesişmelerini kayıt üzerinden kontrol et. Biyom sınırlarında bitki örtüsü, zemin, sis ve ortam sesini kademeli değiştir. Kavşaklara yön ve mesafe tabelaları koy.
 
 **Geçiş testi:** Yerel ve uzak oyuncu görüntülerinde belirgin kesişme, teleport veya kayıp gövde görülmez. Etkileşim mesafesi tutarlıdır.
 

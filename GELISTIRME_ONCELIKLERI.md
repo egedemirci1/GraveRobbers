@@ -1,26 +1,36 @@
 # Grave Robbers — Sıradaki geliştirme işleri
 
-## Faz 1 · Fiziksel eşya ve kasa
+Bu liste [ana yol haritasındaki](YOL_HARITASI.md) ilk iki fazı ayrıntılandırır. İşaretli maddeler kodda mevcut. Oyun içi doğrulamalar ayrı satırlarda takip edilir.
 
-- [ ] Yerden alma ve E ile kontrollü bırakma animasyonlarını tamamla.
-- [ ] Kamyonet kasasına eşya koyma ve geri alma etkileşimi ekle.
+## 1 · İki oyuncuyla ilk istasyon
+
+- [ ] Prototype sahnesinde Fixed Seed değerini 7319 yap. Host ve misafir aynı bölgeleri ve yol ayrımlarını görmeli.
+- [ ] İlk 540 m sınırını iki yönde geç. Bir oyuncu ilk bölgede beklerken diğeri ilerlesin. Geri dönüşte zemin ve eşyalar yerinde kalmalı.
+- [ ] İlk istasyonda durup F ile ikmal yap. Her iki ekranda depo 60 L olmalı.
+- [ ] Son istasyonda Y ile devamı, ayrı bir turda N tuşuna iki kez basarak menüye dönüşü doğrula.
+- [ ] Resume From Last Station ile yeniden başlat. Seed ve sıradaki bölge korunmalı. Envanter henüz kayıt kapsamında değil.
+
+## 2 · Fiziksel eşya ve kasa
+
+- [x] Yerden alma ve E ile ayakta kürek bırakma animasyonlarını ekle.
+- [ ] Mevcut fiziksel bırakma ve alma işlemlerini kasada kürek, bidon ve ganimetle dene.
 - [ ] El, eşya ve hedef konumunu animasyon boyunca eşleştir.
 - [ ] Yükün sürüş sırasında kasada kalmasını iki oyuncuyla test et.
-- [ ] Aynı eşyayı iki oyuncu almak istediğinde sunucu tek sahip seçsin.
+- [ ] İki oyuncu aynı anda E tuşuna bastığında eşyanın tek oyuncuda kaldığını doğrula.
 
 İlk örnek kürek ve bir buluntu olsun. GDD fiziksel taşımayı esas alıyor. Kişisel envanter veya çanta ihtiyacını oyun testinden sonra değerlendirin.
 
-## Faz 2 · Yakıt
+## 3 · Yakıt
 
-- [ ] Araç kapasitesi ve mevcut yakıtı sunucuda tut.
-- [ ] Gerçek sürüş mesafesine göre tüketim hesapla.
-- [ ] Alınabilir ve kasaya konabilir yakıt bidonu ekle.
-- [ ] Depo kapağı ve bidonla doldurma etkileşimini kur.
-- [ ] Doldurma animasyonunu yakıt aktarımıyla eşleştir.
-- [ ] Araç göstergesine yakıt seviyesi ve düşük yakıt uyarısı ekle.
+- [x] Depo miktarını sunucuda yönet ve sürüş mesafesine göre tüket.
+- [x] Bidon, kapak, doldurma animasyonu ve dolum çubuğunu bağla.
+- [x] Analog gösterge, düşük yakıt lambası, ses ve motor kesilmesini ekle.
+- [ ] İleri ve geri toplam 100 m sürüşte yaklaşık 1 L tüketim, parkta sıfır tüketim bekle. Sürücü değişiminde miktarı karşılaştır.
+- [ ] 55 L depoya 20 L bidondan doldur. Depoda 60 L, bidonda 15 L kalmalı.
+- [ ] 12 L ve 6 L uyarılarını kontrol et. 0 L'de ileri ve geri çekiş kesilmeli, fren ve direksiyon çalışmalı.
 - [ ] Yakıt bitince motor davranışını ve kurtarma seçeneğini test et.
 
-## Faz 3 · Mezar ve ganimet
+## 4 · Mezar ve ganimet
 
 - [ ] Mezar için kazılabilir durum ve ilerleme ekle.
 - [ ] Mevcut kazma animasyonunu ilerlemeye bağla.
@@ -28,12 +38,12 @@
 - [ ] Tamamlanan kazıda fiziksel ganimeti yalnız bir kez üret.
 - [ ] Ganimeti kasaya taşıyarak iki oyuncuyla test et.
 
-## Faz 4 · Tam oyun döngüsü
+## 5 · Tam oyun döngüsü
 
 - [ ] Mezarlığa git, kaz, ganimeti yükle.
 - [ ] İstasyonda sat ve yakıt al.
 - [ ] Sonraki durağa ilerle ve bitişi doğrula.
-- [ ] Yeni turda yakıtı, eşyaları ve mezar durumlarını sıfırla.
+- [ ] Yeni oyun, döngüye devam ve kayıt açma işlemlerini ayrı doğrula. Yalnızca yeni oyunda ilerlemeyi sıfırla.
 
 ## İş bölümü
 
@@ -43,8 +53,6 @@
 | Yakıt ve ağ senkronizasyonu | Bidon, depo kapağı ve istasyon modelleri |
 | Animasyon ve kamera entegrasyonu | Blender pozları ve görsel kontrol |
 
-## İlk iş
+## Hata kaydı
 
-Kasaya eşya koyma ve geri alma akışını tamamlayın. Ardından yakıt bidonunu aynı taşıma sistemine bağlayın. Her faz sonunda host ve misafirle aynı akışı deneyin.
-
-Genel plan için [YOL_HARITASI.md](YOL_HARITASI.md) dosyasına bakın.
+Her hata için commit, seed, bölge, oyuncu sayısı, host veya misafir, tekrar adımları, beklenen sonuç ve gözlenen sonucu yaz. İlerlemeyi durduran sorunları ilk sıraya al.
