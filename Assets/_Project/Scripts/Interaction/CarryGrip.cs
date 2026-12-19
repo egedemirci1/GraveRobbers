@@ -5,7 +5,7 @@ namespace GraveRobbers.Interaction
 {
     public static class CarryGrip
     {
-        public static void Apply(Transform player, LootItem loot, float digPhase = -1f)
+        public static void Apply(Transform player, LootItem loot, float digPhase = -1f, float release = 0f)
         {
             BoxCollider box = loot.CarryBox;
             if (box == null)
@@ -45,8 +45,8 @@ namespace GraveRobbers.Interaction
                     Vector3 grip = axis + right * .085f + forward * .425f;
                     grip.y = shoulders - .245f;
                     Vector3 support = rotation * (l - r);
-                    Vector3 rightOffset = WeaponGrip.WristOffset(rightHand, forward, Vector3.up);
-                    Vector3 leftOffset = WeaponGrip.WristOffset(left, forward, right);
+                    Vector3 rightOffset = CanWrist(rightHand, forward, Vector3.up);
+                    Vector3 leftOffset = CanWrist(left, forward, right);
                     // Translate the rigid can, preserving both contacts on shorter avatars.
                     for (int i = 0; i < 4; i++)
                     {
@@ -65,6 +65,13 @@ namespace GraveRobbers.Interaction
                     Quaternion orientation = Quaternion.LookRotation(shaft, -forward + Vector3.up * .5f);
                     Vector3 grip = axis + right * .30f + forward * .24f;
                     grip.y = shoulders - .39f;
+                    if (release > 0f)
+                    {
+                        // Ease the D grip clear of the capsule before opening the hands.
+                        grip += (forward * .18f + Vector3.up * .15f - right * .025f) * release;
+                        shaft = Vector3.Slerp(shaft, (-right + Vector3.up * .12f).normalized, release);
+                        orientation = Quaternion.LookRotation(shaft, Vector3.Slerp(orientation * Vector3.up, -forward, release));
+                    }
                     if (digPhase >= 0 && digPhase < 1)
                     {
                         // Wind up, drive the tip down, lever the blade back, then recover.
@@ -162,6 +169,10 @@ namespace GraveRobbers.Interaction
             PlantSide(left, rear, -right, forward, half);
             PlantSide(rightHand, rear, right, forward, half);
         }
+
+        // The palm surface on the four player meshes is 39 mm from the hand bone.
+        internal static Vector3 CanWrist(Transform hand, Vector3 fingers, Vector3 normal) =>
+            WeaponGrip.WristOffset(hand, fingers, normal) - normal * .009f;
 
         static float PosePitch(float pitch)
         {

@@ -9,8 +9,53 @@ namespace GraveRobbers.Interaction
 {
     public partial class PickupSystem
     {
+        Vector3 _lastFuelPosition;
+        bool _trackingFuel;
+        double _nextFuelSync;
+        int _publishedFuel;
+        float _driveSpeed;
+        double _driveSampleTime;
+
+        void SampleDriveDistance(Vector3 position)
+        {
+            var seats = VehicleSeatRig.Seats;
+            if (seats == null || SeatedIndex < 0 || SeatedIndex >= seats.Length ||
+                !seats[SeatedIndex].IsDriverSeat || VehicleSeatRig.IndexOf(OwnerClientId) != SeatedIndex)
+                return;
+
+            var tank = FuelFiller.Current;
+            if (!tank) return;
+            if (!_trackingFuel)
+            {
+                _trackingFuel = true;
+                _driveSpeed = 0;
+                _driveSampleTime = NetworkManager.ServerTime.Time;
+                _lastFuelPosition = position;
+                _publishedFuel = tank.Millilitres;
+                return;
+            }
+
+            Vector3 delta = position - _lastFuelPosition;
+            // Ignore suspension travel and stationary vibration. Rebase after a teleport.
+            float metres = new Vector2(delta.x, delta.z).magnitude;
+            double now = NetworkManager.ServerTime.Time;
+            _driveSpeed = metres / Mathf.Max(.03f, (float)(now - _driveSampleTime));
+            _driveSampleTime = now;
+            if (metres >= .015f)
+            {
+                _lastFuelPosition = position;
+                if (metres < 10f) tank.Consume(metres);
+            }
+            if (_publishedFuel == tank.Millilitres) return;
+            if (!tank.Empty && metres >= .015f && now < _nextFuelSync) return;
+            _publishedFuel = tank.Millilitres;
+            _nextFuelSync = now + .2;
+            ApplyFillerClientRpc(tank.Open, tank.Millilitres, false);
+        }
+
         void TickDrive()
         {
+            UpdateFuelAlert();
             PickupVehicle vehicle = PickupVehicle.Current;
             if (vehicle == null || playerController == null)
                 return;
@@ -33,6 +78,8 @@ namespace GraveRobbers.Interaction
         [ServerRpc]
         void SubmitVehicleStateServerRpc(Vector3 position, Quaternion rotation, float steer, float spin)
         {
+            SampleDriveDistance(position);
+            if (!IsClient) PickupVehicle.Current?.ApplyRemote(position, rotation, steer, spin);
             ApplyVehicleStateClientRpc(position, rotation, steer, spin);
         }
 

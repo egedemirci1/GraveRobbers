@@ -190,8 +190,8 @@ MonoBehaviour:
   weight: 1
   shovel: 0
   fuelCan: 1
-  leftPalm: {x: -0.195, y: 0.39, z: -0.02}
-  rightPalm: {x: 0.015, y: 0.6075, z: 0}
+  leftPalm: {x: -0.195, y: 0.39, z: 0.052}
+  rightPalm: {x: 0.015, y: 0.63, z: 0}
   carryEuler: {x: 0, y: 0, z: 0}
   rightPalmOnSide: 0
   flashPoint: {x: 0, y: 0, z: 0}
@@ -248,6 +248,38 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7387199820468522705, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 120
+      objectReference: {fileID: 0}
+    - target: {fileID: -7387199820468522705, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.6475
+      objectReference: {fileID: 0}
+    - target: {fileID: -6685615479188573486, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 118.75
+      objectReference: {fileID: 0}
+    - target: {fileID: -6685615479188573486, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.0725
+      objectReference: {fileID: 0}
+    - target: {fileID: -6685615479188573486, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.58125
+      objectReference: {fileID: 0}
+    - target: {fileID: -5644818681355544288, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 118.75
+      objectReference: {fileID: 0}
+    - target: {fileID: -5644818681355544288, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.1025
+      objectReference: {fileID: 0}
+    - target: {fileID: -5644818681355544288, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.58125
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: ceb816a60c3a88444b5fca5835070966, type: 3}
       propertyPath: m_Name

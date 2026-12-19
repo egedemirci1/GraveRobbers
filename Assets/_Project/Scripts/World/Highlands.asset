@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c58f6eb3f6a8fa5498ae94f3ea8708a8, type: 3}
+  m_Name: Highlands
+  m_EditorClassIdentifier: Assembly-CSharp::GraveRobbers.World.BiomeData
+  kind: 2
+  title: "DA\u011E GE\xC7\u0130D\u0130"
+  ground: {r: 0.44313726, g: 0.49019608, b: 0.5019608, a: 1}
+  road: {r: 0.27058825, g: 0.29803923, b: 0.32941177, a: 1}
+  shoulder: {r: 0.59607846, g: 0.62352943, b: 0.6392157, a: 1}
+  foliage: {r: 0.15294118, g: 0.27058825, b: 0.28235295, a: 1}
+  secondary: {r: 0.23529412, g: 0.33333334, b: 0.34117648, a: 1}
+  curves: 1.36
+  grades: 1.75
+  trees: 480
+  cemetery: {fileID: 0}
+  station: {fileID: 0}

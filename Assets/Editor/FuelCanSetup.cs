@@ -13,8 +13,24 @@ public static class FuelCanSetup
     public static void ConfigureGrip(LootItem loot)
     {
         loot.fuelCan = true;
-        loot.rightPalm = new Vector3(.015f, .6075f, 0);
-        loot.leftPalm = new Vector3(-.195f, .39f, -.02f);
+        loot.rightPalm = new Vector3(.015f, .63f, 0);
+        loot.leftPalm = new Vector3(-.195f, .39f, .052f);
+        // Leave a 14 cm wide slot for the widest rig. FBX local Z is vertical.
+        foreach (Transform part in loot.GetComponentsInChildren<Transform>(true))
+        {
+            if (part.name == "Handle grip")
+            {
+                part.localPosition = new Vector3(.015f, .6475f, 0);
+                part.localScale = new Vector3(120, 100, 100);
+            }
+            else if (part.name == "Handle left" || part.name == "Handle right")
+            {
+                part.localPosition = new Vector3(part.name == "Handle left" ? .1025f : -.0725f, .58125f, 0);
+                part.localScale = new Vector3(100, 100, 118.75f);
+            }
+            else continue;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(part);
+        }
     }
 
     [MenuItem("GraveRobbers/Setup Fuel Can")]

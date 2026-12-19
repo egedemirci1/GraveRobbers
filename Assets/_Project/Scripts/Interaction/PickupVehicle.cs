@@ -248,6 +248,14 @@ namespace GraveRobbers.Interaction
                 }
             }
 
+            // Cut propulsion only. Opposite input must still brake a rolling truck.
+            var tank = FuelFiller.Current;
+            if (tank && tank.Empty)
+            {
+                motor = 0f;
+                brake = Mathf.Max(brake, CoastBrake);
+            }
+
             float rpm = 0f;
             int rpmCount = 0;
             for (int i = 0; i < _wheels.Length; i++)

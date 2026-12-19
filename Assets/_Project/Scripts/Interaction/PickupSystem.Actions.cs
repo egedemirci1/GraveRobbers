@@ -13,6 +13,14 @@ namespace GraveRobbers.Interaction
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
+            if (_lookFiller != null)
+            {
+                if (kb != null && kb.eKey.wasPressedThisFrame)
+                    RequestFillerServerRpc(false, _lookFiller.Open);
+                else if (mouse != null && mouse.leftButton.wasPressedThisFrame && _lookFiller.Open)
+                    RequestFillerServerRpc(true, true);
+                return;
+            }
             if (kb != null && kb.eKey.wasPressedThisFrame)
             {
                 if (_lookDoor != null && !_doorReachable)

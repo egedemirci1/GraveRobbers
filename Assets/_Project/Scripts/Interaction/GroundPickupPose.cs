@@ -76,11 +76,19 @@ namespace GraveRobbers.Interaction
         {
             Vector3 carryPosition = loot.transform.position;
             Quaternion carryRotation = loot.transform.rotation;
-            float lift = Ease(.38f, 1f, phase);
-            float reach = Ease(0f, .38f, phase);
+            bool can = loot.fuelCan;
+            float lift = Ease(can ? .48f : .38f, 1f, phase);
+            float reach = Ease(0f, can ? .32f : .38f, phase);
             Vector3 position = Vector3.Lerp(start, carryPosition, lift)
                 + Vector3.up * (.06f * Mathf.Sin(lift * Mathf.PI));
             Quaternion rotation = Quaternion.Slerp(startRotation, carryRotation, lift);
+            if (can)
+            {
+                // Raise the weight before drawing it in, then settle into the carry pose.
+                float arc = Mathf.Sin(lift * Mathf.PI);
+                position.y += .045f * arc;
+                rotation *= Quaternion.AngleAxis(-5f * arc, Vector3.right);
+            }
             if (animator != null)
             {
                 Transform left = animator.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -88,9 +96,11 @@ namespace GraveRobbers.Interaction
                 if (left && right && arms.Left.Valid && arms.Right.Valid)
                 {
                     Quaternion delta = rotation * Quaternion.Inverse(carryRotation);
-                    var l = Contact(left, -1, loot, animator.transform, startRotation, position,
+                    var l = can ? CanContact(left, false, loot, position, rotation, phase) :
+                        Contact(left, -1, loot, animator.transform, startRotation, position,
                         rotation, carryPosition, delta, lift);
-                    var r = Contact(right, 1, loot, animator.transform, startRotation, position,
+                    var r = can ? CanContact(right, true, loot, position, rotation, phase) :
+                        Contact(right, 1, loot, animator.transform, startRotation, position,
                         rotation, carryPosition, delta, lift);
                     // Move both shoulders together before solving the arms. A clamped
                     // wrist alone leaves the object floating below the fingertips.
@@ -102,13 +112,35 @@ namespace GraveRobbers.Interaction
                     }
                     if (shift.sqrMagnitude > .000001f)
                         LowerBody(animator, Vector3.ClampMagnitude(shift, .65f) * reach * (1f - Ease(.75f, 1f, lift)));
+                    Vector3 side = animator.transform.right * (can ? .24f / .42f : .3f);
                     MoveHand(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
-                        HumanBodyBones.LeftHand, arms.Left, l, reach, -Vector3.up - animator.transform.right * .3f);
+                        HumanBodyBones.LeftHand, arms.Left, l, can ? Ease(.06f, .43f, phase) : reach, -Vector3.up - side);
                     MoveHand(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
-                        HumanBodyBones.RightHand, arms.Right, r, reach, -Vector3.up + animator.transform.right * .3f);
+                        HumanBodyBones.RightHand, arms.Right, r, reach, -Vector3.up + side);
                 }
             }
             loot.PlaceAt(position, rotation);
+        }
+
+        static Pose CanContact(Transform hand, bool handle, LootItem loot,
+            Vector3 position, Quaternion rotation, float phase)
+        {
+            Vector3 point = handle ? loot.rightPalm : loot.leftPalm;
+            Quaternion basis = rotation * Quaternion.Inverse(Quaternion.Euler(loot.carryEuler));
+            Vector3 fingers = basis * Vector3.forward;
+            Vector3 normal = basis * (handle ? Vector3.up : Vector3.right);
+            Vector3 wrist = position + rotation * Vector3.Scale(point, loot.transform.lossyScale)
+                + CarryGrip.CanWrist(hand, fingers, normal);
+            // Enter the opening from behind, then press up against the bar.
+            if (handle)
+            {
+                wrist -= fingers * (.14f * (1f - Ease(.29f, .42f, phase)));
+                wrist -= normal * (.006f * (1f - Ease(.40f, .46f, phase)));
+            }
+            else
+                wrist -= normal * (.055f * (1f - Ease(.31f, .45f, phase)));
+            WeaponGrip.PoseHand(hand, fingers, normal);
+            return new Pose(wrist, hand.rotation);
         }
 
         static Pose Contact(Transform hand, int sign, LootItem loot, Transform player,

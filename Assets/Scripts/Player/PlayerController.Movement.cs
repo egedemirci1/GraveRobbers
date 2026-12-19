@@ -138,7 +138,7 @@ namespace GraveRobbers.Player
             if (grounded && _velocity.y < 0f)
                 _velocity.y = groundedStickForce;
 
-            bool pickingUp = _pickup != null && _pickup.IsGroundPickingUp;
+            bool pickingUp = _pickup != null && (_pickup.IsGroundPickingUp || _pickup.IsPouring);
             Vector2 moveInput = pickingUp ? Vector2.zero : _moveAction.ReadValue<Vector2>();
             Vector3 move = transform.right * moveInput.x + transform.forward * moveInput.y;
             if (move.sqrMagnitude > 1f)

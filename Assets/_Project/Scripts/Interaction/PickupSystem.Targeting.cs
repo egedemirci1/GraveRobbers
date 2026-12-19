@@ -40,7 +40,8 @@ namespace GraveRobbers.Interaction
                 }
             }
 
-            if (didHit)
+            UpdateFillerTarget(didHit ? hit : default);
+            if (didHit && _lookFiller == null)
             {
                 VehicleDoor door = hit.collider.GetComponentInParent<VehicleDoor>();
                 if (door != null && hit.distance <= doorRange)
@@ -77,21 +78,9 @@ namespace GraveRobbers.Interaction
 
             bool reachable = nextDoor != null && nextDoor.CanReach(transform.position, transform.rotation,
                 playerController != null && playerController.IsSeated);
-            bool aimed = reachable || nextSeat != null || nextLoot != null;
-            if (_lookDoor != nextDoor || _doorReachable != reachable || _lookSeat != nextSeat || _crosshairOnLoot != aimed)
-            {
-                _lookDoor = nextDoor;
-                _doorReachable = reachable;
-                _lookSeat = nextSeat;
-                if (_hudRoot == null)
-                    EnsureHud();
-                SetCrosshairLoot(aimed);
-            }
-            else
-            {
-                _lookDoor = nextDoor;
-                _lookSeat = nextSeat;
-            }
+            _lookDoor = nextDoor;
+            _doorReachable = reachable;
+            _lookSeat = nextSeat;
         }
 
     }

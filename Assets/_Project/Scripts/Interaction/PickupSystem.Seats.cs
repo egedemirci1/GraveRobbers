@@ -74,6 +74,7 @@ namespace GraveRobbers.Interaction
             }
             if (!IsOwner) return;
             bool wasDriving = _driving;
+            _seatHintUntil = Time.unscaledTime + (entering ? SeatedPose.EnterTime : 0f) + 2f;
             _driving = seat.IsDriverSeat;
             if (_driving)
                 PickupVehicle.Current?.SetLocalDriver(true);

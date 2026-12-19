@@ -47,8 +47,6 @@ namespace GraveRobbers.Interaction
             NetworkManager.ServerTime.Time < _pickupStart + GroundPickupTime;
         bool InTransit => NetworkManager.ServerTime.Time < _busyUntil;
 
-        static readonly Color CrosshairGlow = new Color(1f, 0.78f, 0.25f, 1f);
-        static Sprite _dotSprite;
 
         LootItem _lookTarget;
         VehicleDoor _lookDoor;
@@ -58,15 +56,12 @@ namespace GraveRobbers.Interaction
         double _nextShot;
         const double DigDuration = .92;
         readonly NetworkVariable<double> _digStart = new(-1d);
+        readonly NetworkVariable<double> _pourStart = new(-1d);
         internal float DigPhase => IsSpawned && _digStart.Value >= 0 && SeatedIndex < 0
             ? (float)((NetworkManager.ServerTime.Time - _digStart.Value) / DigDuration)
             : -1f;
         GameObject _hudRoot;
-        Image _crosshairDot;
-        Image _crosshairGlow;
-        RectTransform _crosshairDotRect;
-        RectTransform _crosshairGlowRect;
-        bool _crosshairOnLoot;
+        InteractionPrompt _prompt;
         bool _driving;
         float _driveSend;
 
@@ -87,6 +82,7 @@ namespace GraveRobbers.Interaction
             _busyUntil = 0;
             _doorUntil = 0;
             _pickupStart = -1;
+            _dropShovel = null;
             _heldLootRef.OnValueChanged += OnHeldChanged;
 
             if (playerController == null)
@@ -112,6 +108,7 @@ namespace GraveRobbers.Interaction
             {
                 VehicleDoorRig.Ensure();
                 SendDoorSnapshot(OwnerClientId);
+                SendFillerSnapshot(OwnerClientId);
             }
 
             RefreshCarrySpeed();
@@ -119,6 +116,8 @@ namespace GraveRobbers.Interaction
 
         public override void OnNetworkDespawn()
         {
+            PickupEngineAudio.SetDriver(this, false);
+            EndPour();
             _heldLootRef.OnValueChanged -= OnHeldChanged;
             _seatIndex.OnValueChanged -= OnSeatChanged;
 
@@ -132,6 +131,8 @@ namespace GraveRobbers.Interaction
             if (IsOwner)
             {
                 ClearHighlight();
+                if (_fuelChime && _fuelChime.clip) Destroy(_fuelChime.clip);
+                _lastFuelAlert = 0;
                 if (_hudRoot != null)
                     Destroy(_hudRoot);
             }
@@ -139,10 +140,23 @@ namespace GraveRobbers.Interaction
             base.OnNetworkDespawn();
         }
 
-        void OnHeldChanged(NetworkObjectReference previous, NetworkObjectReference current) => RefreshCarrySpeed();
+        void OnHeldChanged(NetworkObjectReference previous, NetworkObjectReference current)
+        {
+            RefreshCarrySpeed();
+            _heldHintUntil = Time.unscaledTime + 3f;
+        }
 
         void OnSeatChanged(int previous, int current)
         {
+            _trackingFuel = false;
+            if (current >= 0)
+            {
+                PickupVehicle.Ensure();
+                VehicleSeatRig.Ensure();
+            }
+            var seats = VehicleSeatRig.Seats;
+            PickupEngineAudio.SetDriver(this, current >= 0 && seats != null &&
+                current < seats.Length && seats[current].IsDriverSeat);
             if (playerController != null && !IsOwner)
                 playerController.SetRemoteSeatCollision(current >= 0);
         }
@@ -180,24 +194,33 @@ namespace GraveRobbers.Interaction
             LootItem loot = null;
             bool carrying = IsSpawned && _heldLootRef.Value.TryGet(out NetworkObject held)
                 && held.TryGetComponent(out loot) && loot.IsHeld.Value && loot.HeldByClientId.Value == OwnerClientId;
+            float pickupPhase = !carrying || _pickupStart < 0 ? 1f : Mathf.Clamp01(
+                (float)(NetworkManager.ServerTime.Time - _pickupStart) / GroundPickupTime);
+            float dropPhase = ShovelDropPhase;
             if (_hands != null && _curlIndex >= 0)
             {
                 var seats = VehicleSeatRig.Seats;
                 int index = SeatedIndex;
                 bool gripping = index >= 0 && seats != null && index < seats.Length &&
                     seats[index] != null && seats[index].IsDriverSeat;
-                _hands.SetBlendShapeWeight(_curlIndex, gripping ? 100f :
-                    carrying && loot.leftPalm != loot.rightPalm ? 90f : 0f);
+                float curl = carrying && loot.leftPalm != loot.rightPalm ? 90f : 0f;
+                if (dropPhase >= 0)
+                    curl = 90f * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.14f, ReleaseAt, dropPhase)));
+                if (carrying && loot.fuelCan)
+                    curl *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.40f, .48f, pickupPhase));
+                _hands.SetBlendShapeWeight(_curlIndex, gripping ? 100f : curl);
             }
-            if (carrying)
+            if (dropPhase >= 0)
+                PoseShovelDrop(dropPhase, carrying && loot == _dropShovel);
+            else if (carrying)
             {
                 float phase = loot.IsShovel ? DigPhase : -1f;
-                float pickupPhase = _pickupStart < 0 ? 1f : Mathf.Clamp01(
-                    (float)(NetworkManager.ServerTime.Time - _pickupStart) / GroundPickupTime);
                 var pose = pickupPhase < 1f ? GroundPickupPose.Prepare(transform, pickupPhase,
                     _pickupPosition.y - transform.position.y) : null;
                 var arms = GroundPickupPose.CaptureArms(pose);
                 CarryGrip.Apply(transform, loot, phase);
+                if (loot.fuelCan && IsPouring)
+                    PresentPour(loot);
                 if (pickupPhase < 1f)
                     GroundPickupPose.Apply(pose, loot, _pickupPosition, _pickupRotation, pickupPhase, arms);
                 else if (_pickupStart >= 0)
@@ -216,6 +239,7 @@ namespace GraveRobbers.Interaction
 
         void Update()
         {
+            if (IsSpawned) TickPour();
             if (IsSpawned && IsServer && _leaving >= 0 && !InTransit)
             {
                 VehicleSeatRig.Release(OwnerClientId);
@@ -229,15 +253,9 @@ namespace GraveRobbers.Interaction
             AdvancePickupStep();
             UpdateLookTarget();
             TickDrive();
-            if (_crosshairOnLoot)
-            {
-                float pulse = 0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 2.2f);
-                ApplyCrosshairVisual(pulse);
-            }
-            else if (_lookDoor != null)
-                ApplyCrosshairVisual(.25f);
+            UpdatePrompt();
 
-            if (!InTransit && _leaving < 0 && NetworkManager.ServerTime.Time >= _doorUntil)
+            if (!InTransit && !IsPouring && _leaving < 0 && NetworkManager.ServerTime.Time >= _doorUntil)
                 HandleInput();
         }
 

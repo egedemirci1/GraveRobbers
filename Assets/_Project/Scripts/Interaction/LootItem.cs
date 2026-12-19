@@ -47,6 +47,8 @@ namespace GraveRobbers.Interaction
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        internal readonly NetworkVariable<ushort> FuelMillilitres = new(20000);
+
         Rigidbody _body;
         public BoxCollider CarryBox { get; private set; }
         CharacterController _carrier;
