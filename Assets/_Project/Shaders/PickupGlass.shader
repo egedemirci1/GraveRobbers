@@ -3,7 +3,7 @@ Shader "GraveRobbers/PickupGlass"
     Properties
     {
         _Tint ("Tint", Color) = (0.32, 0.48, 0.54, 1)
-        _Inside ("Interior opacity", Range(0,1)) = 0.18
+        _Inside ("Interior opacity", Range(0,1)) = 0.56
         _Outside ("Exterior opacity", Range(0,1)) = 0.56
     }
     SubShader
@@ -41,7 +41,7 @@ Shader "GraveRobbers/PickupGlass"
             half4 Frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 half3 view = GetWorldSpaceNormalizeViewDir(i.positionWS);
-                half3 normal = normalize(i.normalWS);
+                half3 normal = normalize(i.normalWS) * IS_FRONT_VFACE(face, 1.0h, -1.0h);
                 half rim = pow(1.0h - saturate(abs(dot(view, normal))), 3.0h);
                 half3 ray = reflect(-view, normal);
                 half3 sky = GlossyEnvironmentReflection(ray, 0.18h, 1.0h);

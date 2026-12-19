@@ -23,7 +23,7 @@ Kamyonetinizle ıssız mezarlıklara ve terk edilmiş binalara girip ses çıkar
 - Oyuncu ayrımı: Her oyuncu OwnerClientId % 4 ile sabit renge boyanır (mavi / turuncu / yeşil / mor).
 - Eşya sahipliği: Loot server-authoritative. Aynı eşyaya eşzamanlı alma isteklerinde server ilk gelen ServerRpc'yi kabul eder, sonrakileri reddeder. Her oyuncu kendi elindeki eşyayı bağımsız taşır.
 - Disconnect: Sadece disconnect olan oyuncunun tuttuğu eşya yere bırakılır; diğer oyuncuların taşıdığı loot etkilenmez.
-- Fizik: Loot fizikleri yalnızca server'da simüle edilir; client'lar alma/bırakma/fırlatma için istek gönderir.
+- Eşya fiziğini sunucu yönetir. Oyuncular alma ve bırakma isteği gönderir.
 
 # 1. Core Game Loop (Çekirdek Oyun Döngüsü)
 
@@ -48,7 +48,7 @@ Dar iç mekanlar, kapı kırma vs maymuncuk. Ağır kasalar ileride 2+ oyuncu bi
 
 ## 2.4. Fiziksel Eşya Taşıma (Prototype)
 
-- Pick / Drop / Throw (E / E / LMB).
+- E ile al ve bırak. Sol tık kürekle kazı, silahla ateş için kullanılır.
 - Tek elde tek eşya; ağırlığa göre hafif hız düşüşü.
 - Tutma: Server kinematic + NetworkObject.TrySetParent(HoldPoint); bırakınca parent kalkar, fizik açılır.
 
@@ -56,7 +56,7 @@ Dar iç mekanlar, kapı kırma vs maymuncuk. Ağır kasalar ileride 2+ oyuncu bi
 
 - Oyuncunun birincil silahı vardır. Elde taşınabilir eşya varken ateş edilemez.
 - Eşya alınca silah yere düşmez. Sırta veya bele kılıflanır ve oyuncuda kalır; başka oyuncu bu silahı alamaz.
-- Eşya bırakılınca (E) veya fırlatılınca (sol tık) silah ele geri gelir.
+- Eşya E ile bırakılınca silah ele geri gelir.
 - El doluyken yazı "E - Bırak" olur. Ateş tuşuna basılırsa kısa süre "Ellerin dolu" görünür. Mermi göstergesi el doluyken gizlenir.
 - Nişangah sürekli açıktır ve ortada beyaz bir noktadır. Bakış, yerde duran ve kimsenin tutmadığı taşınabilir bir eşyanın üzerindeyken nokta parlar.
 
