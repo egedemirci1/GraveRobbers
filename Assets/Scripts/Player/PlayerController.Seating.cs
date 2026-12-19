@@ -1,0 +1,108 @@
+using GraveRobbers.Networking;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace GraveRobbers.Player
+{
+    public partial class PlayerController
+    {
+        public bool IsSeated { get; private set; }
+        public Vector2 MoveAxes { get; private set; }
+
+        // Remote players use the replicated seat index to disable their
+        // physical blocker while inside the vehicle. Their controller stays off.
+        public void SetRemoteSeatCollision(bool seated)
+        {
+            if (IsOwner)
+                return;
+            if (_controller != null)
+                _controller.enabled = false;
+            if (_blocker != null)
+                _blocker.enabled = !seated;
+        }
+
+        public void BeginSeat(Vector3 feetPosition, Quaternion rotation, Collider seat, Transform truck)
+        {
+            IsSeated = true;
+            _digTilt = _digTiltVelocity = 0;
+            _digEyeOffset = _digEyeVelocity = Vector3.zero;
+            if (_camera != null && _camera.transform != cameraTransform)
+                _camera.transform.localRotation = Quaternion.identity;
+            _velocity = Vector3.zero;
+            _jumpQueued = false;
+            _sprinting = false;
+            IgnoreSeat(seat);
+
+            if (_controller != null)
+                _controller.enabled = false;
+            if (_blocker != null)
+                _blocker.enabled = false;
+
+            _seatTruck = truck;
+            _seatYaw = 0f;
+            if (truck != null)
+            {
+                _seatLocalPos = truck.InverseTransformPoint(feetPosition);
+                _seatLocalRot = Quaternion.Inverse(truck.rotation) * rotation;
+            }
+
+            transform.SetPositionAndRotation(feetPosition, rotation);
+            _pitch = 0f;
+            if (IsOwner && IsSpawned)
+                _lookPitch.Value = 0;
+            if (cameraTransform != null)
+                cameraTransform.localRotation = Quaternion.identity;
+
+            _animSpeed.Value = 0f;
+            _animSprint.Value = false;
+            _animGrounded.Value = true;
+            if (_walkAnimation == null)
+                _walkAnimation = GetComponent<PlayerWalkAnimation>();
+            _walkAnimation?.SetLocomotion(0f, false, true);
+        }
+
+        public void EndSeat(Vector3 feetPosition, Quaternion rotation)
+        {
+            IsSeated = false;
+            _seatTruck = null;
+            _velocity = Vector3.zero;
+            _jumpQueued = false;
+            Vector3 flatForward = Vector3.ProjectOnPlane(rotation * Vector3.forward, Vector3.up);
+            if (flatForward.sqrMagnitude < 0.0001f)
+                flatForward = Vector3.forward;
+            rotation = Quaternion.LookRotation(flatForward.normalized, Vector3.up);
+            transform.SetPositionAndRotation(feetPosition, rotation);
+            if (cameraTransform != null)
+                cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            IgnoreSeat(null);
+
+            if (_blocker != null)
+                _blocker.enabled = true;
+            if (_controller != null && IsOwner)
+                _controller.enabled = true;
+        }
+
+        void IgnoreSeat(Collider seat)
+        {
+            if (_seatCollider != null)
+            {
+                if (_controller != null)
+                    Physics.IgnoreCollision(_controller, _seatCollider, false);
+                if (_blocker != null)
+                    Physics.IgnoreCollision(_blocker, _seatCollider, false);
+            }
+
+            _seatCollider = seat;
+            if (seat == null)
+                return;
+
+            if (_controller != null)
+                Physics.IgnoreCollision(_controller, seat, true);
+            if (_blocker != null)
+                Physics.IgnoreCollision(_blocker, seat, true);
+        }
+
+
+    }
+}
