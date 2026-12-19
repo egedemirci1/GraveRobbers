@@ -16,7 +16,7 @@ namespace GraveRobbers.Interaction
 
         void Start()
         {
-            _nm = FindFirstObjectByType<NetworkManager>();
+            _nm = FindAnyObjectByType<NetworkManager>();
             if (_nm == null)
             {
                 Debug.LogError("LootSpawner: NetworkManager not found.");

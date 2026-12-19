@@ -45,6 +45,7 @@ namespace GraveRobbers.Interaction
         Quaternion _remoteRot;
 
         public static PickupVehicle Current => _current;
+        public Transform SteeringWheel => _steering;
         public bool HasAuthority => _authority;
 
         public static void Ensure()
@@ -314,7 +315,8 @@ namespace GraveRobbers.Interaction
 
             if (_steering != null)
             {
-                float wheelAngle = -_steer / 32f * 200f;
+                // Visual travel for a two-handed grip without crossing the arms.
+                float wheelAngle = -Mathf.Clamp(_steer / 32f, -1f, 1f) * 35f;
                 _steering.localRotation = _steeringRest * Quaternion.AngleAxis(wheelAngle, _steeringAxis);
             }
         }

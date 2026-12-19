@@ -1,0 +1,218 @@
+using UnityEngine;
+
+namespace GraveRobbers.Interaction
+{
+    // Procedural pickup presentation. The server owns the pickup and its timing.
+    public static class GroundPickupPose
+    {
+        public struct ArmFrame
+        {
+            public Quaternion Upper, Lower, Hand;
+            public bool Valid;
+        }
+
+        public struct Arms
+        {
+            public ArmFrame Left, Right;
+        }
+
+        public static Arms CaptureArms(Animator animator)
+        {
+            if (animator == null) return default;
+            return new Arms
+            {
+                Left = CaptureArm(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand),
+                Right = CaptureArm(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand)
+            };
+        }
+
+        static ArmFrame CaptureArm(Animator animator, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones hand)
+        {
+            Transform u = animator.GetBoneTransform(upper), l = animator.GetBoneTransform(lower),
+                h = animator.GetBoneTransform(hand);
+            if (u == null || l == null || h == null) return default;
+            return new ArmFrame { Upper = u.localRotation, Lower = l.localRotation, Hand = h.localRotation, Valid = true };
+        }
+
+        static float Ease(float a, float b, float t)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
+        }
+
+        public static Animator Prepare(Transform player, float phase, float pickupHeight)
+        {
+            Transform character = player.Find("Character");
+            if (character == null) return null;
+            Animator animator = character.GetComponentInChildren<Animator>(true);
+            if (animator == null || !animator.isHuman || !animator.isActiveAndEnabled)
+                return null;
+
+            float bend = Ease(0f, .42f, phase) * (1f - Ease(.48f, 1f, phase));
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Transform leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            Transform rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (hips == null || spine == null || leftFoot == null || rightFoot == null)
+                return null;
+
+            Vector3 left = leftFoot.position, right = rightFoot.position;
+            Quaternion leftRot = leftFoot.rotation, rightRot = rightFoot.rotation;
+            hips.position += (-Vector3.up * .22f + player.forward * .06f) * bend;
+            float low = Mathf.InverseLerp(.65f, .03f, pickupHeight);
+            float ground = Mathf.InverseLerp(.22f, .04f, pickupHeight);
+            hips.rotation = Quaternion.AngleAxis((42f * low + 21f * ground) * bend, player.right) * hips.rotation;
+            spine.rotation = Quaternion.AngleAxis((38f - 5f * low) * bend, player.right) * spine.rotation;
+            Solve(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
+                HumanBodyBones.LeftFoot, left, player.forward);
+            Solve(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
+                HumanBodyBones.RightFoot, right, player.forward);
+            leftFoot.rotation = leftRot;
+            rightFoot.rotation = rightRot;
+            return animator;
+        }
+
+        public static void Apply(Animator animator, LootItem loot, Vector3 start,
+            Quaternion startRotation, float phase, Arms arms)
+        {
+            Vector3 carryPosition = loot.transform.position;
+            Quaternion carryRotation = loot.transform.rotation;
+            float lift = Ease(.38f, 1f, phase);
+            float reach = Ease(0f, .38f, phase);
+            Vector3 position = Vector3.Lerp(start, carryPosition, lift)
+                + Vector3.up * (.06f * Mathf.Sin(lift * Mathf.PI));
+            Quaternion rotation = Quaternion.Slerp(startRotation, carryRotation, lift);
+            if (animator != null)
+            {
+                Transform left = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                Transform right = animator.GetBoneTransform(HumanBodyBones.RightHand);
+                if (left && right && arms.Left.Valid && arms.Right.Valid)
+                {
+                    Quaternion delta = rotation * Quaternion.Inverse(carryRotation);
+                    var l = Contact(left, -1, loot, animator.transform, startRotation, position,
+                        rotation, carryPosition, delta, lift);
+                    var r = Contact(right, 1, loot, animator.transform, startRotation, position,
+                        rotation, carryPosition, delta, lift);
+                    // Move both shoulders together before solving the arms. A clamped
+                    // wrist alone leaves the object floating below the fingertips.
+                    Vector3 shift = Vector3.zero;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        shift += MissingReach(left, l.position, shift);
+                        shift += MissingReach(right, r.position, shift);
+                    }
+                    if (shift.sqrMagnitude > .000001f)
+                        LowerBody(animator, Vector3.ClampMagnitude(shift, .65f) * reach * (1f - Ease(.75f, 1f, lift)));
+                    MoveHand(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
+                        HumanBodyBones.LeftHand, arms.Left, l, reach, -Vector3.up - animator.transform.right * .3f);
+                    MoveHand(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
+                        HumanBodyBones.RightHand, arms.Right, r, reach, -Vector3.up + animator.transform.right * .3f);
+                }
+            }
+            loot.PlaceAt(position, rotation);
+        }
+
+        static Pose Contact(Transform hand, int sign, LootItem loot, Transform player,
+            Quaternion startRotation, Vector3 position, Quaternion rotation,
+            Vector3 carryPosition, Quaternion delta, float lift)
+        {
+            Pose carry = new Pose(position + delta * (hand.position - carryPosition), delta * hand.rotation);
+            if (!loot.IsShovel && loot.leftPalm != loot.rightPalm) return carry;
+
+            Vector3 touch, fingers, normal;
+            if (loot.IsShovel)
+            {
+                // Start with an overhand grip on the shaft, then slide to the carry grips.
+                Vector3 axis = rotation * Vector3.forward;
+                float order = Vector3.Dot(startRotation * Vector3.forward, player.right) > 0 ? 1 : -1;
+                touch = position + axis * (-.13f + sign * order * .14f);
+                normal = Vector3.ProjectOnPlane(Vector3.down, axis).normalized;
+                if (normal.sqrMagnitude < .01f) normal = rotation * Vector3.down;
+                fingers = Vector3.Cross(axis, normal) * -order;
+                touch -= normal * .018f;
+            }
+            else
+            {
+                // Pick the accessible edge on the two side faces of an upright box.
+                Vector3 half = Vector3.Scale(loot.CarryBox.size, loot.transform.lossyScale) * .5f;
+                Vector3 local = Quaternion.Inverse(startRotation) * player.right;
+                Vector3 side = Mathf.Abs(local.x) > Mathf.Abs(local.z)
+                    ? Vector3.right * Mathf.Sign(local.x) : Vector3.forward * Mathf.Sign(local.z);
+                Vector3 front = Vector3.Cross(side, Vector3.up);
+                Vector3 point = Vector3.Scale(loot.CarryBox.center, loot.transform.lossyScale)
+                    + Vector3.Scale(half, side * sign - front) + front * .08f
+                    + Vector3.up * Mathf.Min(.10f, half.y * .5f);
+                touch = position + rotation * point;
+                normal = rotation * (-side * sign);
+                fingers = rotation * (front + Vector3.down * .6f).normalized;
+            }
+            Transform end = hand.Find(hand.name + "_end");
+            float palm = end ? Vector3.Distance(hand.position, end.position) * .5f : .08f;
+            WeaponGrip.PoseHand(hand, fingers, normal);
+            float transition = Ease(.08f, .88f, lift);
+            return new Pose(Vector3.Lerp(touch - fingers * palm - normal * .03f, carry.position, transition),
+                Quaternion.Slerp(hand.rotation, carry.rotation, transition));
+        }
+
+        static Vector3 MissingReach(Transform hand, Vector3 target, Vector3 shift)
+        {
+            Transform elbow = hand.parent, shoulder = elbow.parent;
+            float reach = Vector3.Distance(shoulder.position, elbow.position)
+                + Vector3.Distance(elbow.position, hand.position) - .01f;
+            Vector3 delta = target - shoulder.position - shift;
+            return delta - Vector3.ClampMagnitude(delta, reach);
+        }
+
+        static void LowerBody(Animator animator, Vector3 shift)
+        {
+            Transform l = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            Transform r = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            Pose left = new Pose(l.position, l.rotation), right = new Pose(r.position, r.rotation);
+            Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            shift.y = Mathf.Max(shift.y, Mathf.Min(left.position.y, right.position.y) + .34f - hips.position.y);
+            hips.position += shift;
+            Solve(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
+                HumanBodyBones.LeftFoot, left.position, animator.transform.forward - animator.transform.right * .3f);
+            Solve(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
+                HumanBodyBones.RightFoot, right.position, animator.transform.forward + animator.transform.right * .3f);
+            l.rotation = left.rotation;
+            r.rotation = right.rotation;
+        }
+
+        static void MoveHand(Animator animator, HumanBodyBones upper, HumanBodyBones lower,
+            HumanBodyBones end, ArmFrame frame, Pose contact, float weight, Vector3 pole)
+        {
+            Transform hand = animator.GetBoneTransform(end);
+            animator.GetBoneTransform(upper).localRotation = frame.Upper;
+            animator.GetBoneTransform(lower).localRotation = frame.Lower;
+            hand.localRotation = frame.Hand;
+            Vector3 target = Vector3.Lerp(hand.position, contact.position, weight);
+            Quaternion handRot = Quaternion.Slerp(hand.rotation, contact.rotation, weight);
+            Solve(animator, upper, lower, end, target, pole);
+            hand.rotation = handRot;
+        }
+        static void Solve(Animator animator, HumanBodyBones upperBone, HumanBodyBones lowerBone,
+            HumanBodyBones endBone, Vector3 target, Vector3 pole)
+        {
+            Transform upper = animator.GetBoneTransform(upperBone);
+            Transform lower = animator.GetBoneTransform(lowerBone);
+            Transform end = animator.GetBoneTransform(endBone);
+            if (upper == null || lower == null || end == null) return;
+            Vector3 direction = target - upper.position;
+            float distance = direction.magnitude;
+            float a = Vector3.Distance(upper.position, lower.position);
+            float b = Vector3.Distance(lower.position, end.position);
+            if (distance < .001f || a < .001f || b < .001f) return;
+            direction /= distance;
+            distance = Mathf.Clamp(distance, Mathf.Abs(a - b) + .001f, a + b - .001f);
+            Vector3 bend = Vector3.ProjectOnPlane(pole, direction).normalized;
+            if (bend.sqrMagnitude < .001f) return;
+            float along = (a * a + distance * distance - b * b) / (2f * distance);
+            float height = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
+            Vector3 joint = upper.position + direction * along + bend * height;
+            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, joint - upper.position) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(end.position - lower.position,
+                upper.position + direction * distance - lower.position) * lower.rotation;
+        }
+    }
+}
+

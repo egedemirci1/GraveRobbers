@@ -223,7 +223,7 @@ namespace GraveRobbers.Interaction
             if (named != null)
                 return named.transform;
 
-            MeshFilter[] filters = UnityEngine.Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None);
+            MeshFilter[] filters = UnityEngine.Object.FindObjectsByType<MeshFilter>();
             for (int i = 0; i < filters.Length; i++)
             {
                 if (filters[i].name.IndexOf("Koltuk", StringComparison.OrdinalIgnoreCase) < 0)

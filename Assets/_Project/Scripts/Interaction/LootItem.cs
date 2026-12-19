@@ -12,6 +12,9 @@ namespace GraveRobbers.Interaction
     public class LootItem : NetworkBehaviour
     {
         [SerializeField] float weight = 1f;
+        [SerializeField] bool shovel;
+        public bool fuelCan;
+        public bool IsShovel => shovel;
         [Header("Palm contacts in prefab space (both zero for boxes)")]
         public Vector3 leftPalm;
         public Vector3 rightPalm;
@@ -200,7 +203,7 @@ namespace GraveRobbers.Interaction
             if (!IsServer)
                 return false;
 
-            // First writer wins â€” server processes RPCs one at a time.
+            // First writer wins — server processes RPCs one at a time.
             if (IsHeld.Value)
                 return false;
 
@@ -219,7 +222,7 @@ namespace GraveRobbers.Interaction
         }
 
         /// <summary>Server only. Drops only if this client currently holds the item.</summary>
-        public bool ServerTryEndHold(ulong holderClientId, Vector3 throwImpulse)
+        public bool ServerTryEndHold(ulong holderClientId)
         {
             if (!IsServer)
                 return false;
@@ -228,7 +231,7 @@ namespace GraveRobbers.Interaction
                 return false;
 
             // A long held prop can extend behind the hands. Clear the carrier before physics resumes.
-            if (_carrier != null && CarryBox != null && IsWeapon)
+            if (_carrier != null && CarryBox != null && (IsWeapon || IsShovel))
             {
                 Vector3 forward = _carrier.transform.forward;
                 Vector3 axis = _carrier.transform.TransformPoint(_carrier.center);
@@ -246,9 +249,6 @@ namespace GraveRobbers.Interaction
             _body.detectCollisions = true;
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
-
-            if (throwImpulse.sqrMagnitude > 0.001f)
-                _body.AddForce(throwImpulse, ForceMode.Impulse);
 
             IsHeld.Value = false;
             HeldByClientId.Value = ulong.MaxValue;

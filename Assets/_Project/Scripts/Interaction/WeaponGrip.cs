@@ -66,7 +66,33 @@ namespace GraveRobbers.Interaction
             PoseHand(hand, fingers, -outward);
         }
 
-        static void PoseHand(Transform hand, Vector3 fingerWorld, Vector3 palmWorld)
+        internal static Vector3 WristOffset(Transform hand, Vector3 fingers, Vector3 normal)
+        {
+            Transform end = hand ? hand.Find(hand.name + "_end") : null;
+            float length = end ? Vector3.Distance(hand.position, end.position) * .5f : .08f;
+            return -fingers * length - normal * .03f;
+        }
+
+        internal static Vector3 ReachCorrection(Transform hand, Vector3 target)
+        {
+            if (!hand || !hand.parent || !hand.parent.parent) return Vector3.zero;
+            Transform elbow = hand.parent;
+            Vector3 shoulder = elbow.parent.position;
+            float reach = Vector3.Distance(shoulder, elbow.position)
+                + Vector3.Distance(elbow.position, hand.position) - .01f;
+            Vector3 delta = target - shoulder;
+            return Vector3.ClampMagnitude(delta, reach) - delta;
+        }
+
+        internal static void FixedWrist(Transform hand, Vector3 target, Vector3 fingers, Vector3 normal, Vector3 side)
+        {
+            if (!hand || !hand.parent || !hand.parent.parent) return;
+            Transform upper = hand.parent.parent;
+            SolveTwoBone(upper, hand.parent, hand, target, upper.position + side * .24f + Vector3.down * .42f);
+            PoseHand(hand, fingers, normal);
+        }
+
+        internal static void PoseHand(Transform hand, Vector3 fingerWorld, Vector3 palmWorld)
         {
             if (hand == null)
                 return;

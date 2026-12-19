@@ -5,7 +5,7 @@ namespace GraveRobbers.Interaction
 {
     public static class CarryGrip
     {
-        public static void Apply(Transform player, LootItem loot)
+        public static void Apply(Transform player, LootItem loot, float digPhase = -1f)
         {
             BoxCollider box = loot.CarryBox;
             if (box == null)
@@ -39,6 +39,68 @@ namespace GraveRobbers.Interaction
                 Quaternion local = Quaternion.Euler(loot.carryEuler);
                 Vector3 l = local * Vector3.Scale(loot.leftPalm, scale);
                 Vector3 r = local * Vector3.Scale(loot.rightPalm, scale);
+                if (loot.fuelCan)
+                {
+                    // Place the wrist in the open handle and brace the tank with the other hand.
+                    Vector3 grip = axis + right * .085f + forward * .425f;
+                    grip.y = shoulders - .245f;
+                    Vector3 support = rotation * (l - r);
+                    Vector3 rightOffset = WeaponGrip.WristOffset(rightHand, forward, Vector3.up);
+                    Vector3 leftOffset = WeaponGrip.WristOffset(left, forward, right);
+                    // Translate the rigid can, preserving both contacts on shorter avatars.
+                    for (int i = 0; i < 4; i++)
+                    {
+                        grip += WeaponGrip.ReachCorrection(left, grip + support + leftOffset);
+                        grip += WeaponGrip.ReachCorrection(rightHand, grip + rightOffset);
+                    }
+                    loot.PlaceAt(grip - rotation * r, rotation * local);
+                    WeaponGrip.FixedWrist(rightHand, grip + rightOffset, forward, Vector3.up, right);
+                    WeaponGrip.FixedWrist(left, grip + support + leftOffset, forward, right, -right);
+                    return;
+                }
+                if (loot.IsShovel)
+                {
+                    // Right hand on the D grip, left hand on the wrapped shaft.
+                    Vector3 shaft = (-right * .83f + forward * .46f + Vector3.up * .31f).normalized;
+                    Quaternion orientation = Quaternion.LookRotation(shaft, -forward + Vector3.up * .5f);
+                    Vector3 grip = axis + right * .30f + forward * .24f;
+                    grip.y = shoulders - .39f;
+                    if (digPhase >= 0 && digPhase < 1)
+                    {
+                        // Wind up, drive the tip down, lever the blade back, then recover.
+                        float lift = Ease(digPhase, 0, .24f);
+                        float strike = Ease(digPhase, .24f, .48f);
+                        float scoop = Ease(digPhase, .54f, .77f);
+                        float recover = Ease(digPhase, .77f, 1f);
+                        float lean = strike * (1 - recover);
+                        Transform spine = Find(character, "spine.001");
+                        if (spine != null)
+                            spine.rotation = rotation * Quaternion.Euler(lean * (53 - 38 * scoop),
+                                (lift * 12 - strike * 18 - scoop * 9) * (1 - recover), 0)
+                                * Quaternion.Inverse(rotation) * spine.rotation;
+
+                        Vector3 handle = Vector3.Lerp(new Vector3(.28f, 1.44f, .23f),
+                            new Vector3(.075f, 1.08f, .39f), strike);
+                        handle = Vector3.Lerp(handle, new Vector3(.28f, .96f, .19f), scoop);
+                        float weight = lift * (1 - recover);
+                        grip = Vector3.Lerp(grip, player.position + rotation * handle, weight);
+                        Vector3 direction = Vector3.Slerp(new Vector3(-.58f, -.21f, .79f),
+                            new Vector3(-.09f, -.97f, .23f), strike);
+                        direction = Vector3.Slerp(direction, new Vector3(-.51f, -.22f, .83f), scoop);
+                        Quaternion swing = Quaternion.LookRotation(rotation * direction, -forward);
+                        orientation = Quaternion.Slerp(orientation, swing, weight);
+                        shaft = orientation * Vector3.forward;
+                        // Slide the supporting hand up the shaft to keep both arms in reach.
+                        l.z -= .32f * lean * (1 - scoop);
+                    }
+                    Vector3 offset = orientation * (l - r);
+                    grip = WeaponGrip.ReachableContact(left, grip + offset) - offset;
+                    grip = WeaponGrip.ReachableContact(rightHand, grip);
+                    loot.PlaceAt(grip - orientation * r, orientation);
+                    WeaponGrip.Plant(left, grip + offset, Vector3.down, forward, -right, Vector3.down);
+                    WeaponGrip.Plant(rightHand, grip, orientation * Vector3.up, shaft, right, Vector3.down);
+                    return;
+                }
                 if (loot.IsWeapon)
                 {
                     // Follow the avatar's facing. Anchor the hands, not the end of the box.
@@ -111,6 +173,9 @@ namespace GraveRobbers.Interaction
             float range = pitch > 0f ? 24f : 33f;
             return Mathf.Sign(pitch) * (start + range * (float)System.Math.Tanh(excess / range));
         }
+
+        static float Ease(float phase, float start, float end) =>
+            Mathf.SmoothStep(0, 1, Mathf.InverseLerp(start, end, phase));
 
         static void PlantSide(Transform hand, Vector3 rear, Vector3 side, Vector3 forward, Vector3 half)
         {

@@ -14,7 +14,7 @@ namespace GraveRobbers.Player
         SkinnedMeshRenderer _torso;
         bool _lookingDown;
 
-        public void Bind()
+        public void Bind(Camera ownerCamera)
         {
             var skin = GetComponentInChildren<SkinnedMeshRenderer>();
             if (!skin || !skin.sharedMesh || !skin.sharedMesh.isReadable || _body)
@@ -25,12 +25,14 @@ namespace GraveRobbers.Player
             var weights = original.boneWeights;
             var headBone = new bool[bones.Length];
             var armBone = new bool[bones.Length];
+            var shoulderBone = new bool[bones.Length];
             for (int i = 0; i < bones.Length; i++)
             {
                 if (!bones[i]) continue;
                 string bone = bones[i].name;
                 headBone[i] = bone is "spine.005" or "spine.006" or "spine.006_end" or "Head";
                 armBone[i] = bone.StartsWith("upper_arm.") || bone.StartsWith("forearm.") || bone.StartsWith("hand.");
+                shoulderBone[i] = bone.StartsWith("shoulder.");
             }
 
             _arms = Instantiate(original);
@@ -50,9 +52,12 @@ namespace GraveRobbers.Player
                     bool hidden = headBone[weights[indices[i]].boneIndex0] ||
                                   headBone[weights[indices[i + 1]].boneIndex0] ||
                                   headBone[weights[indices[i + 2]].boneIndex0];
-                    bool arm = armBone[weights[indices[i]].boneIndex0] &&
-                               armBone[weights[indices[i + 1]].boneIndex0] &&
-                               armBone[weights[indices[i + 2]].boneIndex0];
+                    // Sleeve triangles often span the chest, shoulder and upper arm.
+                    // Use all skin weights so these faces stay with the visible arms.
+                    float wa = Influence(weights[indices[i]], armBone, shoulderBone);
+                    float wb = Influence(weights[indices[i + 1]], armBone, shoulderBone);
+                    float wc = Influence(weights[indices[i + 2]], armBone, shoulderBone);
+                    bool arm = Mathf.Max(wa, Mathf.Max(wb, wc)) >= .55f && wa + wb + wc >= 1.35f;
                     var part = hidden ? head : arm ? arms : body;
                     part.Add(indices[i]);
                     part.Add(indices[i + 1]);
@@ -63,9 +68,29 @@ namespace GraveRobbers.Player
                 _head.SetTriangles(head, sub, false);
             }
 
-            CreateSection(skin, _head);
+            var headSection = CreateSection(skin, _head);
+            int headLayer = LayerMask.NameToLayer("LocalPlayerHead");
+            if (ownerCamera && headLayer >= 0)
+            {
+                headSection.gameObject.layer = headLayer;
+                ownerCamera.cullingMask &= ~(1 << headLayer);
+                // The owner's camera also culls this layer from its shadow pass.
+                // Keep one shadow caster on the same visible layer as the body.
+                headSection.shadowCastingMode = ShadowCastingMode.Off;
+                var caster = CreateSection(skin, _head);
+                caster.name = "Local head shadow caster";
+                caster.gameObject.layer = skin.gameObject.layer;
+            }
             _torso = CreateSection(skin, _body);
             skin.sharedMesh = _arms;
+            skin.updateWhenOffscreen = true;
+        }
+
+        static float Influence(BoneWeight w, bool[] arms, bool[] shoulders)
+        {
+            float Value(int index) => arms[index] ? 1f : shoulders[index] ? .65f : 0f;
+            return w.weight0 * Value(w.boneIndex0) + w.weight1 * Value(w.boneIndex1)
+                + w.weight2 * Value(w.boneIndex2) + w.weight3 * Value(w.boneIndex3);
         }
 
         static SkinnedMeshRenderer CreateSection(SkinnedMeshRenderer skin, Mesh mesh)
@@ -86,10 +111,10 @@ namespace GraveRobbers.Player
         {
             if (!_torso) return;
             // Switch before the waist enters the frame. Hysteresis avoids flicker near the threshold.
-            bool show = pitch > (_lookingDown ? 28f : 34f);
-            if (_lookingDown == show) return;
-            _lookingDown = show;
-            _torso.shadowCastingMode = show ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+            _lookingDown = pitch > (_lookingDown ? 28f : 34f);
+            var mode = _lookingDown ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+            if (_torso.shadowCastingMode != mode)
+                _torso.shadowCastingMode = mode;
         }
 
         void OnDestroy()

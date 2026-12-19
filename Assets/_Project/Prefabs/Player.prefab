@@ -350,11 +350,7 @@ MonoBehaviour:
   holdPoint: {fileID: 3953662550825693707}
   rayOrigin: {fileID: 6377982416593174085}
   playerController: {fileID: 1629743391254410501}
-  pickupRange: 3
   doorRange: 3.5
-  serverMaxDistance: 3.75
-  doorServerMaxDistance: 5.5
-  throwForce: 14
   lootMask:
     serializedVersion: 2
     m_Bits: 64

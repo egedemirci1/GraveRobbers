@@ -76,7 +76,7 @@ namespace GraveRobbers.Interaction
                 _doors[i] = BuildDoor(found[i], truck, i);
         }
 
-        public static void SetOpen(int index, bool open)
+        public static void SetOpen(int index, bool open, float duration = 0, float elapsed = 0)
         {
             Ensure();
             if (_doors == null || index < 0 || index >= _doors.Length)
@@ -85,7 +85,7 @@ namespace GraveRobbers.Interaction
             if (_open != null && index < _open.Length)
                 _open[index] = open;
 
-            _doors[index].SetOpen(open);
+            _doors[index].SetOpen(open, duration, elapsed);
         }
 
         static VehicleDoor BuildDoor(Transform door, Transform truck, int index)
@@ -103,7 +103,7 @@ namespace GraveRobbers.Interaction
                 vehicleDoor = door.gameObject.AddComponent<VehicleDoor>();
 
             vehicleDoor.Index = index;
-            vehicleDoor.Configure(door, OutwardYaw(door, truck));
+            vehicleDoor.Configure(door, OutwardYaw(door, truck), truck);
             return vehicleDoor;
         }
 
@@ -131,7 +131,7 @@ namespace GraveRobbers.Interaction
             if (named != null)
                 return named.transform;
 
-            MeshFilter[] filters = UnityEngine.Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None);
+            MeshFilter[] filters = UnityEngine.Object.FindObjectsByType<MeshFilter>();
             for (int i = 0; i < filters.Length; i++)
             {
                 if (filters[i].name.IndexOf("Door", StringComparison.OrdinalIgnoreCase) < 0)

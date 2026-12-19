@@ -17,6 +17,7 @@ namespace GraveRobbers.Interaction
 
         public int Index { get; set; }
         public bool IsDriverSeat { get; private set; }
+        public bool IsFrontSeat { get; private set; }
         public Transform Truck => _truck;
         public Vector3 InteractionPoint => _truck != null ? _truck.TransformPoint(_interactLocal) : transform.position;
         public Vector3 SitFeet => _truck != null ? _truck.TransformPoint(_sitLocal) : transform.position;
@@ -63,11 +64,20 @@ namespace GraveRobbers.Interaction
         }
         public Collider SeatCollider { get; private set; }
 
+        public bool CanSitFrom(Vector3 feet, bool seated)
+        {
+            Vector3 delta = SitFeet - feet;
+            float vertical = Mathf.Abs(Vector3.Dot(delta, Vector3.up));
+            float horizontal = Vector3.ProjectOnPlane(delta, Vector3.up).magnitude;
+            return vertical <= 1.25f && horizontal <= (seated ? 1.15f : 1.35f);
+        }
+
         public void Configure(Transform truck, Vector3 face, bool frontSeat)
         {
             var renderer = GetComponent<Renderer>();
             Bounds bounds = renderer != null ? renderer.bounds : new Bounds(transform.position, Vector3.one * 0.5f);
             _truck = truck;
+            IsFrontSeat = frontSeat;
             IsDriverSeat = name.IndexOf("sol", StringComparison.OrdinalIgnoreCase) >= 0;
             _interactLocal = truck.InverseTransformPoint(bounds.center);
 
@@ -76,7 +86,9 @@ namespace GraveRobbers.Interaction
             float halfAlong = Mathf.Abs(extents.x * up.x) + Mathf.Abs(extents.y * up.y) + Mathf.Abs(extents.z * up.z);
             float centerAlong = Vector3.Dot(bounds.center, up);
             float bottom = centerAlong - halfAlong;
-            float cushion = bottom + halfAlong * 2f * 0.30f;
+            // The seat mesh includes the backrest. Its cushion is near the
+            // middle of the full mesh height.
+            float cushion = bottom + halfAlong * 2f * 0.50f + 0.04f;
             // The rig is scaled to the 1.8m capsule, so the old roof sink puts
             // the head under the cushion. Hips sit on the seat instead.
             const float hipHeight = 0.72f;
