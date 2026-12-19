@@ -1,0 +1,272 @@
+using GraveRobbers.Player;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+
+namespace GraveRobbers.Interaction
+{
+    public partial class PickupSystem
+    {
+        [ServerRpc]
+        void RequestPickupServerRpc(NetworkObjectReference lootRef, ServerRpcParams rpcParams = default)
+        {
+            if (!lootRef.TryGet(out NetworkObject lootNet) ||
+                !lootNet.TryGetComponent(out LootItem loot))
+                return;
+
+            if (!CanPickupItem(loot)) return;
+
+            if (InTransit || SeatedIndex >= 0 || !TryPickupApproach(loot, out Vector3 contact))
+                return;
+
+            if (holdPoint == null)
+                return;
+
+            bool moveRightItemToLeft = _serverHeld && _serverHeld.OneHanded &&
+                _serverLeftHeld == null && loot.CanFireOneHanded;
+
+            // First ServerRpc processed for this loot wins; others get false.
+            Vector3 position = loot.transform.position;
+            Quaternion rotation = loot.transform.rotation;
+            if (!loot.ServerTryBeginHold(holdPoint, OwnerClientId))
+                return;
+
+            bool leftHand = _serverHeld && (!_serverLeftHeld || _serverLeftHeld == _serverHeld);
+            if (moveRightItemToLeft)
+            {
+                LootItem previousRight = _serverHeld;
+                _serverHeld = loot;
+                _heldLootRef.Value = loot.NetworkObject;
+                _serverLeftHeld = previousRight;
+                _leftHeldLootRef.Value = previousRight.NetworkObject;
+            }
+            else if (leftHand)
+            {
+                _serverLeftHeld = loot;
+                _leftHeldLootRef.Value = loot.NetworkObject;
+            }
+            else
+            {
+                _serverHeld = loot;
+                _heldLootRef.Value = loot.NetworkObject;
+                if (!loot.OneHanded && _serverLeftHeld == null)
+                {
+                    _serverLeftHeld = loot;
+                    _leftHeldLootRef.Value = loot.NetworkObject;
+                }
+            }
+            if (SeatedIndex < 0)
+            {
+                double start = NetworkManager.ServerTime.Time;
+                _busyUntil = start + GroundPickupTime;
+                BeginGroundPickupClientRpc(start, position, rotation, contact);
+                SetPickupAnimationItemClientRpc(loot.NetworkObject);
+            }
+        }
+
+        [ClientRpc]
+        void SetPickupAnimationItemClientRpc(NetworkObjectReference lootRef)
+        {
+            _pickupAnimationItem = lootRef.TryGet(out NetworkObject net) &&
+                net.TryGetComponent(out LootItem item) ? item : null;
+        }
+
+        [ClientRpc]
+        void BeginGroundPickupClientRpc(double start, Vector3 position, Quaternion rotation, Vector3 contact)
+        {
+            _pickupStart = start;
+            _pickupPosition = position;
+            _pickupRotation = rotation;
+            _busyUntil = start + GroundPickupTime;
+            Vector3 offset = Vector3.ProjectOnPlane(contact - transform.position, Vector3.up);
+            _stepDirection = offset.sqrMagnitude > .001f ? offset.normalized : Vector3.zero;
+            _stepDistance = PickupStep(offset.magnitude, contact, transform.position);
+            _stepApplied = 0f;
+        }
+
+        void AdvancePickupStep()
+        {
+            if (!IsGroundPickingUp || playerController == null || playerController.IsSeated) return;
+            var controller = GetComponent<CharacterController>();
+            if (controller == null || !controller.enabled) return;
+            float phase = Mathf.Clamp01((float)(NetworkManager.ServerTime.Time - _pickupStart) / (GroundPickupTime * .32f));
+            float distance = _stepDistance * Mathf.SmoothStep(0f, 1f, phase);
+            controller.Move(_stepDirection * Mathf.Max(0f, distance - _stepApplied));
+            _stepApplied = distance;
+        }
+
+        [ServerRpc]
+        void RequestDropServerRpc()
+        {
+            LootItem drop = _serverLeftHeld && _serverLeftHeld != _serverHeld ? _serverLeftHeld : _serverHeld;
+            if (InTransit || !drop || SeatedIndex >= 0 || IsPouring ||
+                DigPhase is >= 0f and < 1f || NetworkManager.ServerTime.Time < _doorUntil) return;
+            StartGroundDrop(drop);
+        }
+
+        [ServerRpc]
+        void RequestDigServerRpc(NetworkObjectReference expected)
+        {
+            double now = NetworkManager.ServerTime.Time;
+            if (_serverHeld == null || !_serverHeld.IsShovel || !_serverHeld.IsHeld.Value ||
+                _serverHeld.HeldByClientId.Value != OwnerClientId || SeatedIndex >= 0 ||
+                InTransit || now < _doorUntil || now < _digStart.Value + DigDuration ||
+                !expected.TryGet(out NetworkObject item) || item != _serverHeld.NetworkObject)
+                return;
+            _digStart.Value = now;
+        }
+
+        void ServerReleaseHeld()
+        {
+            ServerReleaseHeld(_serverHeld);
+        }
+
+        void ServerReleaseHeld(LootItem loot)
+        {
+            if (!IsServer || loot == null || (loot != _serverHeld && loot != _serverLeftHeld))
+                return;
+
+            ClearHeldReference(loot);
+            _digStart.Value = -1d;
+            loot.ServerTryEndHold(OwnerClientId);
+        }
+
+        void ClearHeldReference(LootItem loot)
+        {
+            if (loot == _serverHeld)
+            {
+                _serverHeld = null;
+                _heldLootRef.Value = default;
+            }
+            if (loot == _serverLeftHeld)
+            {
+                // Return the support hand without releasing or duplicating the gun.
+                _serverLeftHeld = _serverHeld && _serverHeld.IsWeapon ? _serverHeld : null;
+                _leftHeldLootRef.Value = _serverLeftHeld ? new NetworkObjectReference(_serverLeftHeld.NetworkObject) : default;
+            }
+            if (_serverHeld == null && _serverLeftHeld != null)
+            {
+                _serverHeld = _serverLeftHeld;
+                _heldLootRef.Value = _serverHeld.NetworkObject;
+                _serverLeftHeld = null;
+                _leftHeldLootRef.Value = default;
+            }
+            if (_serverHeld == null && _serverLeftHeld == null)
+                RestoreHolsteredWeapon();
+        }
+
+        void ServerHolsterWeapon(LootItem weapon)
+        {
+            if (!IsServer || !weapon || weapon != _serverHeld || weapon != _serverLeftHeld ||
+                _serverHolsteredWeapon != null) return;
+            _serverHeld = null;
+            _serverLeftHeld = null;
+            _heldLootRef.Value = default;
+            _leftHeldLootRef.Value = default;
+            _serverHolsteredWeapon = weapon;
+            _holsteredWeaponRef.Value = weapon.NetworkObject;
+        }
+
+        void RestoreHolsteredWeapon()
+        {
+            if (!IsServer || _serverHeld != null || _serverLeftHeld != null || !_serverHolsteredWeapon)
+                return;
+            _serverHeld = _serverHolsteredWeapon;
+            _serverLeftHeld = _serverHolsteredWeapon;
+            _heldLootRef.Value = _serverHeld.NetworkObject;
+            _leftHeldLootRef.Value = _serverLeftHeld.NetworkObject;
+            _serverHolsteredWeapon = null;
+            _holsteredWeaponRef.Value = default;
+        }
+
+        void ServerReleaseHolsteredWeapon()
+        {
+            var weapon = _serverHolsteredWeapon;
+            if (!IsServer || !weapon) return;
+            _serverHolsteredWeapon = null;
+            _holsteredWeaponRef.Value = default;
+            weapon.ServerTryEndHold(OwnerClientId);
+        }
+
+        bool IsServerHolding(LootItem loot) => loot && (loot == _serverHeld || loot == _serverLeftHeld);
+
+        bool CanPickupItem(LootItem loot)
+        {
+            LootItem current = HeldItem;
+            LootItem right = RightHeldItem;
+            if (!loot || loot.IsHeld.Value) return false;
+            if (right && right.IsWeapon)
+                return (!LeftHeldItem || LeftHeldItem == right) && loot.OneHanded && !loot.IsWeapon;
+            if (!HasFreeHand) return false;
+            if (!IsHolding) return !HolsteredWeapon || loot.OneHanded;
+            bool firearmFitsRight = loot.CanFireOneHanded &&
+                (!right || (right.OneHanded && HasFreeHand));
+            return current && current.OneHanded &&
+                (loot.OneHanded || firearmFitsRight);
+        }
+
+        bool IsWithinReach(LootItem loot) => TryPickupApproach(loot, out _);
+
+        static float PickupStep(float distance, Vector3 contact, Vector3 feet)
+        {
+            float reach = CargoBed.Contains(contact) ? 1.25f : contact.y - feet.y >= .75f ? .95f : .62f;
+            return Mathf.Clamp(distance - reach, 0f, .95f);
+        }
+
+        bool TryPickupApproach(LootItem loot, out Vector3 contact)
+        {
+            contact = default;
+            if (!loot || !loot.CarryBox || loot.IsHeld.Value)
+                return false;
+
+            Vector3 feet = transform.position;
+            Vector3 eye = feet + Vector3.up * 1.6f;
+            contact = loot.CarryBox.ClosestPoint(eye);
+            float height = contact.y - feet.y;
+            Vector3 offset = Vector3.ProjectOnPlane(contact - feet, Vector3.up);
+            float distance = offset.magnitude;
+            if (height < -.35f || height > 2.1f || distance > PickupReach) return false;
+
+            // Only a load inside the open bed can be reached over the rail.
+            if (CargoBed.Contains(contact))
+            {
+                Vector3 above = contact;
+                above.y = Mathf.Max(eye.y, contact.y);
+                if (!ClearReach(loot, eye, above) || !ClearReach(loot, above, contact)) return false;
+            }
+            else if (!ClearReach(loot, eye, contact)) return false;
+
+            float step = PickupStep(distance, contact, feet);
+            Vector3 direction = distance > .01f ? offset.normalized : transform.forward;
+            Quaternion facing = Quaternion.LookRotation(direction);
+            if (step > 0f && !SpaceFree(loot, feet + direction * (step * .5f) + Vector3.up * 1.02f,
+                new Vector3(.32f, .72f, step * .5f + .32f), facing)) return false;
+
+            Vector3 stance = feet + direction * step;
+            // A high pickup reaches over the bed rail. A low pickup bends at the hips.
+            if (height >= .75f)
+                return SpaceFree(loot, stance + direction * .28f + Vector3.up * 1.59f,
+                    new Vector3(.25f, .19f, .31f), facing);
+            return RoomToBend(loot, stance, facing);
+        }
+
+        readonly RaycastHit[] _pickupHits = new RaycastHit[16];
+
+        bool ClearReach(LootItem loot, Vector3 from, Vector3 to)
+        {
+            Vector3 sight = to - from;
+            if (sight.sqrMagnitude < .000001f) return true;
+            int count = Physics.RaycastNonAlloc(from, sight, _pickupHits, sight.magnitude,
+                ~0, QueryTriggerInteraction.Ignore);
+            if (count == _pickupHits.Length) return false;
+            for (int i = 0; i < count; i++)
+            {
+                var obstacle = _pickupHits[i].collider.transform;
+                if (!obstacle.IsChildOf(loot.transform) && !obstacle.IsChildOf(transform)) return false;
+            }
+            return true;
+        }
+    }
+}

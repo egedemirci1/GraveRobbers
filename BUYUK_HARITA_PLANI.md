@@ -25,7 +25,7 @@ Bu belge bir geliştirme planıdır. Aşağıdaki mesafeler ve süreler ilk oyun
 
 - `Prototype > Seeded Route` üzerinde `Fixed Seed` sıfırken sunucu yeni bir seed seçer. Editör önizlemesi bu durumda 7319 kullanır. `Preview Region` sıfırdan başlar. Bileşenin menüsünden **Preview route** ile seçilen bölgeyi oluştur, **Clear route preview** ile kaldır.
 - Her bölge 4 × 540 m uzunluğunda. Beş bölge bir döngü oluşturur. 10,8 km yolun ileri eksendeki uzunluğudur. Virajlar, yol ayrımları ve geri dönüşler sürüş mesafesini değiştirir.
-- [Orman](Assets/_Project/Scripts/World/Forest.asset), [kırsal](Assets/_Project/Scripts/World/Farmland.asset) ve [dağ](Assets/_Project/Scripts/World/Highlands.asset) ayarları ayrı varlıklardır. Aynı biyom tekrar geldiğinde bölüm numarası yol ve dekoru değiştirir. İlerleyen döngülerde virajlar en fazla %20 sertleşir.
+- [Orman](Assets/_Project/Data/Biomes/Forest.asset), [kırsal](Assets/_Project/Data/Biomes/Farmland.asset) ve [dağ](Assets/_Project/Data/Biomes/Highlands.asset) ayarları ayrı varlıklardır. Aynı biyom tekrar geldiğinde bölüm numarası yol ve dekoru değiştirir. İlerleyen döngülerde virajlar en fazla %20 sertleşir.
 - Sürücü her bölgenin sonunda istasyon hizasında durup **F** ile ücretsiz yakıt alabilir. Son istasyonda **Y** yeni döngüyü açar, **N** tuşuna üç saniye içinde iki kez basmak ekibi menüye döndürür.
 - **F** ve **Y**, sunucunun yerel ayarlarında seed ve sıradaki bölgeyi saklar. `Resume From Last Station` açıkken `Fixed Seed` sıfırsa veya kayıtla eşleşirse sonraki oturum o bölgeden başlar. Bu rota kaydı envanter, araç konumu, para, yakıt veya ganimet durumunu saklamaz.
 - Yükleme 540 m uzunluğundaki yol parçalarıyla başlar. Araç, oyuncular ve sunucudaki bırakılmış eşyalar ilgili parçaları etkin tutar. Çok sayıda dağınık eşya için uyuyan nesneleri kayda alma ve performans ölçümü hâlâ gereklidir.
@@ -34,7 +34,7 @@ Bu belge bir geliştirme planıdır. Aşağıdaki mesafeler ve süreler ilk oyun
 
 Prototype sahnesini açık tutup Play Mode dışında **Grave Robbers → Map Validator** penceresini aç. Başlangıç seed'ini, adedi ve döngüyü seçip **Validate** düğmesine bas. Tek bir seed için adedi 1 yap. Her seed için beş bölge taranır. Tarama sırasında biyom ve yakıt ayarlarını sabit tut.
 
-- [RouteGraph](Assets/_Project/Scripts/World/RouteGraph.cs) yolun her iki kolunda metre aralıklarıyla genişliği, eğimi, yatay viraj yarıçapını, bölüm birleşimlerini ve durak girişlerini denetler. Alt sınırlar 6 m genişlik ve 20 m yarıçap, üst sınır %12 eğimdir.
+- [RouteGraph](Assets/_Project/Scripts/Runtime/World/RouteGraph.cs) yolun her iki kolunda metre aralıklarıyla genişliği, eğimi, yatay viraj yarıçapını, bölüm birleşimlerini ve durak girişlerini denetler. Alt sınırlar 6 m genişlik ve 20 m yarıçap, üst sınır %12 eğimdir.
 - Her bölgedeki dört bölümden en az birinde ayrım vardır. Her ayrım duraklardan önce birleşir. İlk üretim başarısızsa üç yeni varyasyon ve ardından düşük eğimli bir yedek denenir. Yakıt yetmezse bölgenin tamamı yedek düzende tekrar ölçülür.
 - En uzun kolların toplamına iki mezarlık ve istasyon manevraları için 72 m eklenir. Yakıtın %20'si ayrıldıktan sonra başlangıç için 32 m, önceki istasyondan geliş için 60 m düşülür. Daha düşük bütçe tüm bölgelere uygulanır. Böylece kayıt sonrası başlangıç yakıtı da hesaba katılır.
 - **Blocked** doğrulamayı geçemeyen seed sayısıdır. **Retried sections** yeniden üretilen bölüm sayısıdır ve yedekleri de içerir. Oyun sırasında istemci, plan özeti sunucuyla uyuşmazsa yeni bölümleri yüklemeyi durdurup konsola hata yazar.
@@ -42,9 +42,9 @@ Prototype sahnesini açık tutup Play Mode dışında **Grave Robbers → Map Va
 
 ### Önceki prototip ve geçiş hedefi
 
-- [RouteLayout.cs](Assets/_Project/Scripts/World/RouteLayout.cs) her 540 metrelik parçanın yolunu ve eğimini belirler. Uygun parçalarda mezarlık 370, istasyon 480. metrededir. Mevcut yol ayrımları yeniden birleşir.
-- [SeededRoute.cs](Assets/_Project/Scripts/World/SeededRoute.cs) sunucunun seçtiği seed'i paylaşıyor. Sabit seed ile tekrar üretme ve editör önizlemesini koru.
-- [RouteBuilder.cs](Assets/_Project/Scripts/World/RouteBuilder.cs) bir seferde tek bir yol parçasını kurar. [RouteMesh.cs](Assets/_Project/Scripts/World/RouteMesh.cs) ile üretilen zemin, yol ve dekor için yükleme maliyetini ölç. Hedef bütçe aşılırsa aşağıdaki hücre düzenine geç.
+- [RouteLayout.cs](Assets/_Project/Scripts/Runtime/World/RouteLayout.cs) her 540 metrelik parçanın yolunu ve eğimini belirler. Uygun parçalarda mezarlık 370, istasyon 480. metrededir. Mevcut yol ayrımları yeniden birleşir.
+- [SeededRoute.cs](Assets/_Project/Scripts/Runtime/World/SeededRoute.cs) sunucunun seçtiği seed'i paylaşıyor. Sabit seed ile tekrar üretme ve editör önizlemesini koru.
+- [RouteBuilder.cs](Assets/_Project/Scripts/Runtime/World/RouteBuilder.cs) bir seferde tek bir yol parçasını kurar. [RouteMesh.cs](Assets/_Project/Scripts/Runtime/World/RouteMesh.cs) ile üretilen zemin, yol ve dekor için yükleme maliyetini ölç. Hedef bütçe aşılırsa aşağıdaki hücre düzenine geç.
 - Mevcut sürüş, kasa, kapı, yakıt ve etkileşim sistemlerini ilk bölgeye bağla. Mezarlık ve istasyon şu anda geçici geometri. Satış, kazı ödülü ve kayıt sistemleri ayrı işler.
 
 ## 3. Seed hangi kararları değiştirecek?
@@ -76,7 +76,7 @@ Bu örnekte yol ağı 4,65 km. Garajdan şapel üzerinden istasyona 1,7 km, iki 
 
 ## 4. Yakıt ve geri dönüş güvencesi
 
-[Prototype sahnesindeki](Assets/Scenes/Prototype.unity) ayarlar 60 L depo, 30 L başlangıç ve litre başına 100 m. Tam depo 6 km, başlangıç 3 km, 20 L bidon 2 km ek menzil sağlar.
+[Prototype sahnesindeki](Assets/_Project/Scenes/Prototype.unity) ayarlar 60 L depo, 30 L başlangıç ve litre başına 100 m. Tam depo 6 km, başlangıç 3 km, 20 L bidon 2 km ek menzil sağlar.
 
 - İlk garantili ikmal noktası en fazla 2,4 km uzaklıkta olsun. Sonraki güvenli duraklara tam depoyla gidilen zorunlu etaplar 4,8 km'yi geçmesin. Böylece doğrudan rotada en az %20 pay kalır.
 - Hesaba zorunlu mezarlık sapmalarını, dönüş yolunu ve kapalı köprüleri kat. İstasyondaki yakıtın satın alınabilir olduğunu da doğrula. İlk garantili ödül bir sonraki zorunlu etabın eksik yakıtını karşılamalı.

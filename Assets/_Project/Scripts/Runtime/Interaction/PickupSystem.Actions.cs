@@ -1,0 +1,137 @@
+using GraveRobbers.Player;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+
+namespace GraveRobbers.Interaction
+{
+    public partial class PickupSystem
+    {
+        void HandleInput()
+        {
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+            if (_lookFiller != null)
+            {
+                if (kb != null && kb.eKey.wasPressedThisFrame)
+                    RequestFillerServerRpc(false, _lookFiller.Open);
+                else if (mouse != null && mouse.leftButton.wasPressedThisFrame && _lookFiller.Open)
+                    RequestFillerServerRpc(true, true);
+                return;
+            }
+            if (SeatedIndex >= 0 && _lookSeat && kb != null && kb.qKey.wasPressedThisFrame)
+            {
+                RequestSitServerRpc(_lookSeat.Index);
+                return;
+            }
+            if (SeatedIndex < 0 && kb != null && kb.eKey.wasPressedThisFrame)
+            {
+                if (_lookBed)
+                {
+                    if (_bedSpace && DropItem is LootItem cargoItem)
+                        RequestLoadServerRpc(cargoItem.NetworkObject, _bedAim);
+                    return;
+                }
+                if (_lookDoor != null && !_doorReachable)
+                    return;
+                if (_lookDoor != null && _doorReachable)
+                    RequestToggleDoorServerRpc(_lookDoor.Index);
+                else if (_lookSeat != null)
+                    RequestSitServerRpc(_lookSeat.Index);
+                else if (_lookTarget != null && CanPickupItem(_lookTarget))
+                    RequestPickupServerRpc(_lookTarget.NetworkObject);
+                else if (IsHolding)
+                    RequestDropServerRpc();
+                return;
+            }
+
+            if (kb != null && kb.rKey.wasPressedThisFrame &&
+                _heldLootRef.Value.TryGet(out NetworkObject reloadRef) &&
+                reloadRef.TryGetComponent(out LootItem reloadWeapon) && reloadWeapon.IsWeapon)
+                RequestReloadServerRpc(reloadRef);
+
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame &&
+                _heldLootRef.Value.TryGet(out NetworkObject held) && held.TryGetComponent(out LootItem item))
+            {
+                Vector3 dir = rayOrigin != null ? rayOrigin.forward : transform.forward;
+                if (item.IsShovel && SeatedIndex < 0)
+                    RequestDigServerRpc(held);
+                else if (item.IsWeapon)
+                    RequestFireServerRpc(held, dir);
+            }
+        }
+
+        [ServerRpc]
+        void RequestFireServerRpc(NetworkObjectReference expected, Vector3 direction)
+        {
+            if (InTransit || SeatedIndex >= 0 || NetworkManager.ServerTime.Time < _doorUntil || _serverHeld == null || !_serverHeld.IsWeapon || !_serverHeld.IsHeld.Value ||
+                _serverHeld.HeldByClientId.Value != OwnerClientId ||
+                !expected.TryGet(out NetworkObject item) || item != _serverHeld.NetworkObject ||
+                _serverHeld.MagazineAmmo.Value == 0 || Time.timeAsDouble < _nextShot ||
+                !(direction.sqrMagnitude is > .9f and < 1.1f))
+                return;
+
+            bool singleHand = _serverLeftHeld && _serverLeftHeld != _serverHeld;
+            if (singleHand && !_serverHeld.CanShootWithLeftOccupied) return;
+
+            _nextShot = Time.timeAsDouble + .1;
+            Vector3 origin = rayOrigin != null ? rayOrigin.position : transform.position + Vector3.up * 1.6f;
+            Vector3 shotDirection = direction.normalized;
+            if (singleHand)
+            {
+                Quaternion aim = Quaternion.LookRotation(shotDirection);
+                Vector2 spread = Random.insideUnitCircle * Mathf.Tan(_serverHeld.OneHandSpreadDegrees * Mathf.Deg2Rad);
+                shotDirection = (shotDirection + aim * new Vector3(spread.x, spread.y, 0f)).normalized;
+            }
+            _serverHeld.ServerConsumeRound();
+            float nearest = 100f;
+            RaycastHit hit = default;
+            foreach (var candidate in Physics.RaycastAll(origin, shotDirection, nearest, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (candidate.distance >= nearest || candidate.transform.IsChildOf(transform) ||
+                    candidate.collider.transform.IsChildOf(item.transform))
+                    continue;
+                nearest = candidate.distance;
+                hit = candidate;
+            }
+
+            if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
+                hit.rigidbody.AddForceAtPosition(shotDirection * 2f, hit.point, ForceMode.Impulse);
+            _serverHeld.PlayShotClientRpc(OwnerClientId, hit.point, hit.normal);
+        }
+
+        [ServerRpc]
+        void RequestReloadServerRpc(NetworkObjectReference expected)
+        {
+            if (InTransit || SeatedIndex >= 0 || NetworkManager.ServerTime.Time < _doorUntil || !_serverHeld || !_serverHeld.IsWeapon || !_serverHeld.IsHeld.Value ||
+                _serverHeld.HeldByClientId.Value != OwnerClientId ||
+                !expected.TryGet(out NetworkObject item) || item != _serverHeld.NetworkObject ||
+                (_serverLeftHeld && _serverLeftHeld != _serverHeld) ||
+                _serverHeld.MagazineAmmo.Value >= _serverHeld.MagazineCapacity ||
+                _serverHeld.ReserveAmmo.Value == 0)
+                return;
+
+            _reloadItem = _serverHeld;
+            _reloadStart.Value = NetworkManager.ServerTime.Time;
+            _busyUntil = _reloadStart.Value + ReloadDuration;
+        }
+
+        void TickReload()
+        {
+            if (!_reloadItem || _reloadStart.Value < 0 ||
+                NetworkManager.ServerTime.Time < _reloadStart.Value + ReloadDuration)
+                return;
+
+            LootItem weapon = _reloadItem;
+            _reloadItem = null;
+            _reloadStart.Value = -1d;
+            _busyUntil = NetworkManager.ServerTime.Time;
+            if (_serverHeld == weapon && weapon.IsHeld.Value && weapon.HeldByClientId.Value == OwnerClientId &&
+                (!_serverLeftHeld || _serverLeftHeld == weapon))
+                weapon.ServerReloadMagazine();
+        }
+
+    }
+}
