@@ -190,6 +190,7 @@ namespace GraveRobbers.Interaction
             }
 
             BuildChassis(truck);
+            CargoBed.AlignFloor(truck);
             Vector3 center = hubSum / Mathf.Max(1, _wheels.Length);
             center -= truck.InverseTransformDirection(truck.up) * 0.25f;
             _body.centerOfMass = center;

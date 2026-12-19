@@ -10,7 +10,7 @@ namespace GraveRobbers.Interaction
     /// </summary>
     public static class VehicleDoorRig
     {
-        const float OpenDegrees = 72f;
+        const float OpenDegrees = 82f;
 
         static VehicleDoor[] _doors;
         static bool[] _open;

@@ -254,7 +254,7 @@ namespace GraveRobbers.Player
             _animator.SetFloat(SpeedParam, speed);
             _animator.SetBool(SprintParam, running);
             _animator.SetBool(GroundedParam, grounded);
-            _animator.SetBool(CarryParam, _pickup != null && _pickup.IsHolding && !armed);
+            _animator.SetBool(CarryParam, _pickup != null && !_pickup.HasFreeHand && !armed);
             _animator.SetBool(ArmedParam, armed);
 
             if (!grounded)

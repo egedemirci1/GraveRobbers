@@ -30,6 +30,16 @@ Bu belge bir geliştirme planıdır. Aşağıdaki mesafeler ve süreler ilk oyun
 - **F** ve **Y**, sunucunun yerel ayarlarında seed ve sıradaki bölgeyi saklar. `Resume From Last Station` açıkken `Fixed Seed` sıfırsa veya kayıtla eşleşirse sonraki oturum o bölgeden başlar. Bu rota kaydı envanter, araç konumu, para, yakıt veya ganimet durumunu saklamaz.
 - Yükleme 540 m uzunluğundaki yol parçalarıyla başlar. Araç, oyuncular ve sunucudaki bırakılmış eşyalar ilgili parçaları etkin tutar. Çok sayıda dağınık eşya için uyuyan nesneleri kayda alma ve performans ölçümü hâlâ gereklidir.
 
+### Seed kontrolü
+
+Prototype sahnesini açık tutup Play Mode dışında **Grave Robbers → Map Validator** penceresini aç. Başlangıç seed'ini, adedi ve döngüyü seçip **Validate** düğmesine bas. Tek bir seed için adedi 1 yap. Her seed için beş bölge taranır. Tarama sırasında biyom ve yakıt ayarlarını sabit tut.
+
+- [RouteGraph](Assets/_Project/Scripts/World/RouteGraph.cs) yolun her iki kolunda metre aralıklarıyla genişliği, eğimi, yatay viraj yarıçapını, bölüm birleşimlerini ve durak girişlerini denetler. Alt sınırlar 6 m genişlik ve 20 m yarıçap, üst sınır %12 eğimdir.
+- Her bölgedeki dört bölümden en az birinde ayrım vardır. Her ayrım duraklardan önce birleşir. İlk üretim başarısızsa üç yeni varyasyon ve ardından düşük eğimli bir yedek denenir. Yakıt yetmezse bölgenin tamamı yedek düzende tekrar ölçülür.
+- En uzun kolların toplamına iki mezarlık ve istasyon manevraları için 72 m eklenir. Yakıtın %20'si ayrıldıktan sonra başlangıç için 32 m, önceki istasyondan geliş için 60 m düşülür. Daha düşük bütçe tüm bölgelere uygulanır. Böylece kayıt sonrası başlangıç yakıtı da hesaba katılır.
+- **Blocked** doğrulamayı geçemeyen seed sayısıdır. **Retried sections** yeniden üretilen bölüm sayısıdır ve yedekleri de içerir. Oyun sırasında istemci, plan özeti sunucuyla uyuşmazsa yeni bölümleri yüklemeyi durdurup konsola hata yazar.
+- Bu kontrol sürüş fiziğini, yeni prefab çarpışmalarını ve çok oyunculu oturumu sınamaz. Üretici değiştiği için önceki sürümdeki bir seed yeni sürümde farklı yol verebilir.
+
 ### Önceki prototip ve geçiş hedefi
 
 - [RouteLayout.cs](Assets/_Project/Scripts/World/RouteLayout.cs) her 540 metrelik parçanın yolunu ve eğimini belirler. Uygun parçalarda mezarlık 370, istasyon 480. metrededir. Mevcut yol ayrımları yeniden birleşir.

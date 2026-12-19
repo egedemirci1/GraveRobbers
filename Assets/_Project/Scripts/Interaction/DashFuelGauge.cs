@@ -7,7 +7,7 @@ namespace GraveRobbers.Interaction
         const float Sweep = 66f;
         static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        readonly MaterialPropertyBlock _bulb = new();
+        MaterialPropertyBlock _bulb;
         FuelFiller _tank;
         Transform _needle;
         Renderer _lamp;
@@ -23,6 +23,7 @@ namespace GraveRobbers.Interaction
 
         internal void Bind(FuelFiller tank)
         {
+            _bulb ??= new MaterialPropertyBlock();
             _tank = tank;
             _needle = transform.Find("FuelNeedle");
             _lamp = transform.Find("ReserveLamp").GetComponent<Renderer>();

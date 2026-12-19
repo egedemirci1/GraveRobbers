@@ -9,6 +9,38 @@ namespace GraveRobbers.Interaction
 {
     public partial class PickupSystem
     {
+        bool _exitQueued;
+        bool _closeAfterEntry;
+
+        void CompleteBoarding()
+        {
+            if (!_closeAfterEntry || InTransit) return;
+            var door = SeatedDoor();
+            if (door && door.Moving) return;
+            _closeAfterEntry = false;
+            if (_leaving < 0 && door && door.IsOpen)
+                UseDoor(door, false, true);
+        }
+
+        bool HandleSeatExit()
+        {
+            if (SeatedIndex < 0 || InTransit || _leaving >= 0 || IsPouring)
+            {
+                _exitQueued = false;
+                return false;
+            }
+            if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+                _exitQueued = true;
+            if (!_exitQueued) return false;
+
+            // A tap during a door swing should survive until the animation finishes.
+            var door = SeatedDoor();
+            if (NetworkManager.ServerTime.Time < _doorUntil || (door && door.Moving)) return true;
+            _exitQueued = false;
+            RequestStandServerRpc();
+            return true;
+        }
+
         static VehicleDoor DoorFor(VehicleSeat seat)
         {
             VehicleDoorRig.Ensure();
@@ -28,27 +60,45 @@ namespace GraveRobbers.Interaction
         [ServerRpc]
         void RequestSitServerRpc(int seatIndex, ServerRpcParams rpcParams = default)
         {
+            TrySit(seatIndex, rpcParams.Receive.SenderClientId);
+        }
+
+        static bool CanOccupy(VehicleSeat seat, LootItem item) =>
+            seat && (!item || (item.OneHanded && !seat.IsDriverSeat));
+
+        void TrySit(int seatIndex, ulong senderId)
+        {
             if (InTransit || _leaving >= 0) return;
             VehicleSeatRig.Ensure();
             VehicleSeat[] seats = VehicleSeatRig.Seats;
             if (seats == null || seatIndex < 0 || seatIndex >= seats.Length)
                 return;
 
-            ulong senderId = rpcParams.Receive.SenderClientId;
             if (!NetworkManager.ConnectedClients.TryGetValue(senderId, out var client) || client.PlayerObject == null)
                 return;
 
-            if (!seats[seatIndex].CanSitFrom(client.PlayerObject.transform.position, _seatIndex.Value >= 0))
-                return;
+            if (!CanOccupy(seats[seatIndex], _serverHeld) || IsPouring ||
+                NetworkManager.ServerTime.Time < _doorUntil) return;
 
             bool entering = _seatIndex.Value < 0;
-            if (entering && DoorFor(seats[seatIndex]) is VehicleDoor door && (!door.IsOpen || door.Moving))
+            var door = entering ? DoorFor(seats[seatIndex]) : null;
+            Vector3 feet = client.PlayerObject.transform.position;
+            if (entering ? !CanBoard(seats[seatIndex], door, feet) : !seats[seatIndex].CanSitFrom(feet, true))
                 return;
             if (!VehicleSeatRig.TryClaim(seatIndex, senderId))
                 return;
 
             double start = NetworkManager.ServerTime.Time;
-            if (entering) _busyUntil = start + SeatedPose.EnterTime;
+            if (entering)
+            {
+                if (door && !door.IsOpen)
+                {
+                    UseDoor(door, true, false);
+                    start = _doorUntil - SeatedPose.EntryOverlap;
+                }
+                _busyUntil = start + SeatedPose.EnterTime;
+                _closeAfterEntry = true;
+            }
             _seatIndex.Value = seatIndex;
             SitClientRpc(seatIndex, entering, start, client.PlayerObject.transform.position, client.PlayerObject.transform.rotation);
         }
@@ -74,7 +124,7 @@ namespace GraveRobbers.Interaction
             }
             if (!IsOwner) return;
             bool wasDriving = _driving;
-            _seatHintUntil = Time.unscaledTime + (entering ? SeatedPose.EnterTime : 0f) + 2f;
+            _exitQueued = false;
             _driving = seat.IsDriverSeat;
             if (_driving)
                 PickupVehicle.Current?.SetLocalDriver(true);
@@ -98,8 +148,9 @@ namespace GraveRobbers.Interaction
             if (door != null && door.Moving) return;
             if (door != null && !door.IsOpen)
             {
-                UseDoor(door, true, true);
-                start = _doorUntil;
+                UseDoor(door, true, true, exiting: true);
+                // Start turning as the door clears the outer knee, before the hand releases.
+                start = _doorUntil - SeatedPose.ExitOverlap;
             }
             _leaving = seatIndex;
             _busyUntil = start + SeatedPose.ExitTime;
@@ -115,7 +166,7 @@ namespace GraveRobbers.Interaction
             _leaving = index;
             _busyUntil = start + SeatedPose.ExitTime;
             var seat = seats[index];
-            _pose.BeginTransition(seat, true, start, seat.ExitFeet, seat.ExitRotation);
+            _pose.BeginTransition(seat, true, start, seat.ExitFeet, seat.ExitRotation, _doorUntil > start);
             if (IsOwner && _driving)
             {
                 PickupVehicle.Current?.SetLocalDriver(false);
@@ -146,6 +197,25 @@ namespace GraveRobbers.Interaction
                 PickupVehicle.Current?.SetLocalDriver(false);
             _driving = false;
             playerController.EndSeat(seat.ExitFeet, seat.ExitRotation);
+        }
+
+        void CompleteExit()
+        {
+            var door = SeatedDoor();
+            if (door && door.Moving) return;
+            if (door && door.IsOpen)
+            {
+                // Keep the feet planted and the seat reserved through the closing stroke.
+                UseDoor(door, false, false, exiting: true);
+                _busyUntil = _doorUntil;
+                return;
+            }
+
+            int index = _leaving;
+            VehicleSeatRig.Release(OwnerClientId);
+            _seatIndex.Value = -1;
+            _leaving = -1;
+            StandClientRpc(index);
         }
 
     }

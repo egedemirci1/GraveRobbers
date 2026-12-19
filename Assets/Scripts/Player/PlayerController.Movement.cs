@@ -95,7 +95,7 @@ namespace GraveRobbers.Player
 
         void HandleLook()
         {
-            if (cameraTransform == null)
+            if (cameraTransform == null || (_pickup != null && _pickup.IsPlacing))
                 return;
 
             // Esc ile bilinçli açıldıysa bakışı durdur; kilit başarısız olsa bile bakış çalışsın.
@@ -138,7 +138,7 @@ namespace GraveRobbers.Player
             if (grounded && _velocity.y < 0f)
                 _velocity.y = groundedStickForce;
 
-            bool pickingUp = _pickup != null && (_pickup.IsGroundPickingUp || _pickup.IsPouring);
+            bool pickingUp = _pickup != null && (_pickup.IsGroundPickingUp || _pickup.IsPlacing || _pickup.IsPouring);
             Vector2 moveInput = pickingUp ? Vector2.zero : _moveAction.ReadValue<Vector2>();
             Vector3 move = transform.right * moveInput.x + transform.forward * moveInput.y;
             if (move.sqrMagnitude > 1f)

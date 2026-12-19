@@ -24,6 +24,7 @@ namespace GraveRobbers.Interaction
             }
 
             _nm.OnServerStarted += SpawnAll;
+            if (_nm.IsServer) SpawnAll();
         }
 
         void OnDestroy()
@@ -40,11 +41,24 @@ namespace GraveRobbers.Interaction
             if (lootPrefabs == null || lootPrefabs.Length == 0 || spawnPositions == null)
                 return;
 
+            // Slot zero keeps the original prop beside the fuel can.
+            var samples = new GameObject[spawnPositions.Length];
+            if (gameObject.scene.name == "Prototype")
+            {
+                foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
+                {
+                    if (!entry.Prefab || !entry.Prefab.TryGetComponent(out Heirloom item)) continue;
+                    int slot = item.PrototypeSlot;
+                    if (slot > 0 && slot < samples.Length) samples[slot] = entry.Prefab;
+                }
+            }
             for (int i = 0; i < spawnPositions.Length; i++)
             {
                 GameObject prefab = lootPrefabs[i % lootPrefabs.Length];
                 if (prefab == null)
                     continue;
+                if (samples[i] && prefab.name is "Loot_Small" or "Loot_Medium" or "Loot_Large")
+                    prefab = samples[i];
 
                 GameObject instance = Instantiate(prefab, spawnPositions[i], Quaternion.identity);
                 var netObj = instance.GetComponent<NetworkObject>();

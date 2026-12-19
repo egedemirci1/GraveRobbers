@@ -8,6 +8,9 @@ namespace GraveRobbers.Interaction
         [SerializeField, Min(0)] float startingLitres = 30f;
         [SerializeField, Min(1)] float metresPerLitre = 100f;
         public int CapacityMl => Mathf.Max(1, capacityLitres) * 1000;
+        internal float RouteBudget(bool departure) =>
+            (departure ? Mathf.Clamp(startingLitres, 0, capacityLitres) : capacityLitres)
+            * Mathf.Max(1, metresPerLitre) * .8f;
         public int Millilitres { get; private set; }
         public float Fraction => (float)Millilitres / CapacityMl;
         public bool Empty => Millilitres == 0;

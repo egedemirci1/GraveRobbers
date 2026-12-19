@@ -67,6 +67,11 @@ namespace GraveRobbers.Interaction
 
         public bool IsHolding => _heldLootRef.Value.TryGet(out NetworkObject _);
 
+        internal LootItem HeldItem => _heldLootRef.Value.TryGet(out NetworkObject obj)
+            && obj.TryGetComponent(out LootItem item) ? item : null;
+
+        public bool HasFreeHand => !IsHolding || (HeldItem is LootItem item && item.OneHanded);
+
         public bool IsHoldingWeapon =>
             _heldLootRef.Value.TryGet(out NetworkObject held)
             && held.TryGetComponent(out LootItem loot)
@@ -79,10 +84,12 @@ namespace GraveRobbers.Interaction
                 gameObject.AddComponent<SeatedPose>();
             _pose = GetComponent<SeatedPose>();
             _leaving = -1;
+            _closeAfterEntry = _exitQueued = false;
             _busyUntil = 0;
             _doorUntil = 0;
             _pickupStart = -1;
-            _dropShovel = null;
+            _placing = null;
+            _noRoomUntil = 0;
             _heldLootRef.OnValueChanged += OnHeldChanged;
 
             if (playerController == null)
@@ -196,7 +203,8 @@ namespace GraveRobbers.Interaction
                 && held.TryGetComponent(out loot) && loot.IsHeld.Value && loot.HeldByClientId.Value == OwnerClientId;
             float pickupPhase = !carrying || _pickupStart < 0 ? 1f : Mathf.Clamp01(
                 (float)(NetworkManager.ServerTime.Time - _pickupStart) / GroundPickupTime);
-            float dropPhase = ShovelDropPhase;
+            float dropPhase = IsPlacing ? PlacementPhase : -1f;
+            if (dropPhase >= 0) pickupPhase = dropPhase;
             if (_hands != null && _curlIndex >= 0)
             {
                 var seats = VehicleSeatRig.Seats;
@@ -204,14 +212,16 @@ namespace GraveRobbers.Interaction
                 bool gripping = index >= 0 && seats != null && index < seats.Length &&
                     seats[index] != null && seats[index].IsDriverSeat;
                 float curl = carrying && loot.leftPalm != loot.rightPalm ? 90f : 0f;
+                if (carrying && loot.TryGetComponent<Heirloom>(out _))
+                    curl = HeirloomGrip.Curl(loot, pickupPhase);
                 if (dropPhase >= 0)
-                    curl = 90f * (1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.14f, ReleaseAt, dropPhase)));
+                    curl *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(ReleasePhase, .52f, dropPhase));
                 if (carrying && loot.fuelCan)
                     curl *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.40f, .48f, pickupPhase));
                 _hands.SetBlendShapeWeight(_curlIndex, gripping ? 100f : curl);
             }
             if (dropPhase >= 0)
-                PoseShovelDrop(dropPhase, carrying && loot == _dropShovel);
+                PosePlacement(dropPhase, carrying && loot == _placing);
             else if (carrying)
             {
                 float phase = loot.IsShovel ? DigPhase : -1f;
@@ -233,29 +243,29 @@ namespace GraveRobbers.Interaction
                     ? (float)(NetworkManager.ServerTime.Time - _pickupStart) / GroundPickupTime : -1f;
                 float size = carrying && loot.CarryBox != null
                     ? loot.CarryBox.size.y * loot.transform.lossyScale.y : 0f;
-                playerController.ApplyGroundPickupCamera(cameraPhase, _pickupPosition, size);
+                if (dropPhase >= 0)
+                    playerController.ApplyGroundPickupCamera(dropPhase, _placement.position, _placementSize);
+                else
+                    playerController.ApplyGroundPickupCamera(cameraPhase, _pickupPosition, size);
             }
         }
 
         void Update()
         {
             if (IsSpawned) TickPour();
+            if (IsSpawned && IsServer) CompleteBoarding();
             if (IsSpawned && IsServer && _leaving >= 0 && !InTransit)
-            {
-                VehicleSeatRig.Release(OwnerClientId);
-                _seatIndex.Value = -1;
-                StandClientRpc(_leaving);
-                _leaving = -1;
-            }
+                CompleteExit();
             if (!IsOwner || !IsSpawned)
                 return;
 
             AdvancePickupStep();
             UpdateLookTarget();
             TickDrive();
+            bool exiting = HandleSeatExit();
             UpdatePrompt();
 
-            if (!InTransit && !IsPouring && _leaving < 0 && NetworkManager.ServerTime.Time >= _doorUntil)
+            if (!exiting && !InTransit && !IsPouring && _leaving < 0 && NetworkManager.ServerTime.Time >= _doorUntil)
                 HandleInput();
         }
 

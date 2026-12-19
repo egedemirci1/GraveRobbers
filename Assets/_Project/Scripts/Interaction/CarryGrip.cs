@@ -34,8 +34,21 @@ namespace GraveRobbers.Interaction
                 : player.position.y + 1.46f;
             Vector3 rear = axis + forward * near;
 
+            if (loot.OneHanded)
+            {
+                Vector3 hip = axis;
+                hip.y = shoulders - .50f;
+                HeirloomGrip.CarryRight(loot, rightHand, hip, rotation, 0f);
+                return;
+            }
+
             if (loot.leftPalm != loot.rightPalm)
             {
+                if (loot.TryGetComponent<Heirloom>(out _))
+                {
+                    HeirloomGrip.Carry(loot, left, rightHand, rear, shoulders, rotation);
+                    return;
+                }
                 Quaternion local = Quaternion.Euler(loot.carryEuler);
                 Vector3 l = local * Vector3.Scale(loot.leftPalm, scale);
                 Vector3 r = local * Vector3.Scale(loot.rightPalm, scale);

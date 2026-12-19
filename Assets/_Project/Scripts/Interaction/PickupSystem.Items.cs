@@ -19,7 +19,7 @@ namespace GraveRobbers.Interaction
                 !lootNet.TryGetComponent(out LootItem loot))
                 return;
 
-            if (InTransit || !IsWithinReach(loot))
+            if (InTransit || SeatedIndex >= 0 || !IsWithinReach(loot))
                 return;
 
             if (holdPoint == null)
@@ -69,14 +69,9 @@ namespace GraveRobbers.Interaction
         [ServerRpc]
         void RequestDropServerRpc()
         {
-            if (InTransit || _serverHeld == null) return;
-            if (_serverHeld.IsShovel && SeatedIndex < 0)
-            {
-                if (DigPhase is >= 0f and < 1f || NetworkManager.ServerTime.Time < _doorUntil) return;
-                StartShovelDrop(_serverHeld);
-                return;
-            }
-            ServerReleaseHeld();
+            if (InTransit || !_serverHeld || SeatedIndex >= 0 || IsPouring ||
+                DigPhase is >= 0f and < 1f || NetworkManager.ServerTime.Time < _doorUntil) return;
+            StartGroundDrop(_serverHeld);
         }
 
         [ServerRpc]

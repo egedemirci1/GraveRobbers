@@ -78,7 +78,7 @@ namespace GraveRobbers.Interaction
             Bounds bounds = renderer != null ? renderer.bounds : new Bounds(transform.position, Vector3.one * 0.5f);
             _truck = truck;
             IsFrontSeat = frontSeat;
-            IsDriverSeat = name.IndexOf("sol", StringComparison.OrdinalIgnoreCase) >= 0;
+            IsDriverSeat = frontSeat && name.IndexOf("sol", StringComparison.OrdinalIgnoreCase) >= 0;
             _interactLocal = truck.InverseTransformPoint(bounds.center);
 
             Vector3 up = truck.up.sqrMagnitude > 0.001f ? truck.up.normalized : Vector3.up;
@@ -112,7 +112,8 @@ namespace GraveRobbers.Interaction
             right.Normalize();
             float side = Vector3.Dot(bounds.center - truck.position, right);
             float sideSign = Mathf.Abs(side) < 0.01f ? 1f : Mathf.Sign(side);
-            Vector3 exit = bounds.center + right * (sideSign * 1.4f);
+            // Land behind the swept panel, with the capsule clear of the open door.
+            Vector3 exit = bounds.center + right * (sideSign * 1.4f) - flatFace * (frontSeat ? .39f : .36f);
             Vector3 exitFeet = exit + up * (bottom - centerAlong);
             RaycastHit[] groundHits = Physics.RaycastAll(exit + up * 3f, -up, 8f, ~0, QueryTriggerInteraction.Ignore);
             float nearest = float.MaxValue;

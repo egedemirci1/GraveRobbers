@@ -11,6 +11,8 @@ namespace GraveRobbers.Interaction
         static readonly Color Ink = new Color32(35, 29, 24, 255);
         RectTransform _root, _keys, _meter, _fill;
         CanvasGroup _group;
+        CanvasGroup _exitHint;
+        bool _showExit;
         Text _title, _reading, _key, _action, _secondary;
         RectTransform _keycap, _mouse, _leftRule, _rightRule;
         Font _font;
@@ -45,7 +47,31 @@ namespace GraveRobbers.Interaction
             _fill.pivot = new Vector2(0, .5f);
             _fill.anchorMin = _fill.anchorMax = new Vector2(0, .5f);
             _fill.anchoredPosition = Vector2.zero;
+            BuildExitHint();
         }
+
+        void BuildExitHint()
+        {
+            // Keep this outside the fading aim prompt, including at a fuel station.
+            var row = Rect(transform, "Vehicle exit", 180, 36);
+            row.anchoredPosition = new Vector2(0, -127);
+            _exitHint = row.gameObject.AddComponent<CanvasGroup>();
+            _exitHint.alpha = 0;
+            _exitHint.blocksRaycasts = false;
+            _exitHint.interactable = false;
+            var shade = Rect(row, "Contrast", 230, 78).gameObject.AddComponent<RawImage>();
+            shade.texture = _shade;
+            shade.raycastTarget = false;
+            var key = Panel(row, "Key", 25, 25, Paper);
+            key.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0, -2);
+            Label(key, "Letter", 17, Ink, true, false).text = "E";
+            var action = Label(row, "Action", 21, Paper);
+            action.text = "Araçtan in";
+            key.anchoredPosition = new Vector2(-Mathf.Round(action.preferredWidth / 2) - 5, 0);
+            action.rectTransform.anchoredPosition = new Vector2(16, 0);
+        }
+
+        public void SetExitHint(bool visible) => _showExit = visible;
 
         public void Show(string title, string key, string action, string secondary = null,
             string reading = null, float level = 0)
@@ -96,6 +122,13 @@ namespace GraveRobbers.Interaction
 
         void LateUpdate()
         {
+            if (_showExit)
+            {
+                var row = (RectTransform)_exitHint.transform;
+                float y = !_visible ? -127f : _meter.gameObject.activeSelf ? -193f : -168f;
+                row.anchoredPosition = new Vector2(0, Mathf.Lerp(row.anchoredPosition.y, y, 16f * Time.unscaledDeltaTime));
+            }
+            _exitHint.alpha = Mathf.MoveTowards(_exitHint.alpha, _showExit ? .9f : 0f, Time.unscaledDeltaTime * 7);
             float target = _visible ? 1 : 0;
             if (_visibility == target) return;
             _visibility = Mathf.MoveTowards(_visibility, target, Time.unscaledDeltaTime * (_visible ? 8 : 6));

@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Video;
-using System.Collections;
 
 namespace GraveRobbers.MainMenu
 {
@@ -40,24 +39,22 @@ namespace GraveRobbers.MainMenu
             player.waitForFirstFrame = true;
             player.isLooping = true;
             player.errorReceived += OnVideoError;
-            StartCoroutine(StartVideo());
+            player.prepareCompleted += OnPrepared;
+            player.Prepare();
         }
 
-        IEnumerator StartVideo()
+        void OnPrepared(VideoPlayer source)
         {
-            player.Prepare();
-            float deadline = Time.realtimeSinceStartup + 15f;
-            while (!player.isPrepared && Time.realtimeSinceStartup < deadline)
-                yield return null;
-            if (!player.isPrepared)
-            {
-                Debug.LogWarning("Menu video unavailable; keeping still background.", this);
-                yield break;
-            }
-            player.Play();
-            while (player.frame < 0 && Time.realtimeSinceStartup < deadline)
-                yield return null;
-            if (player.frame < 0) yield break;
+            source.prepareCompleted -= OnPrepared;
+            source.frameReady += OnFirstFrame;
+            source.sendFrameReadyEvents = true;
+            source.Play();
+        }
+
+        void OnFirstFrame(VideoPlayer source, long frameIndex)
+        {
+            source.frameReady -= OnFirstFrame;
+            source.sendFrameReadyEvents = false;
             image.texture = texture;
             ready = true;
             nextFlicker = Time.unscaledTime + Random.Range(7f, 15f);
@@ -65,6 +62,9 @@ namespace GraveRobbers.MainMenu
 
         void OnVideoError(VideoPlayer source, string message)
         {
+            source.prepareCompleted -= OnPrepared;
+            source.frameReady -= OnFirstFrame;
+            source.sendFrameReadyEvents = false;
             ready = false;
             image.texture = fallback;
             Debug.LogWarning("Menu video: " + message, this);
@@ -87,7 +87,14 @@ namespace GraveRobbers.MainMenu
 
         void OnDestroy()
         {
-            if (player != null) player.errorReceived -= OnVideoError;
+            if (player != null)
+            {
+                player.prepareCompleted -= OnPrepared;
+                player.frameReady -= OnFirstFrame;
+                player.errorReceived -= OnVideoError;
+                player.Stop();
+                player.targetTexture = null;
+            }
             if (texture != null) { texture.Release(); Destroy(texture); }
             if (effect != null) Destroy(effect);
         }

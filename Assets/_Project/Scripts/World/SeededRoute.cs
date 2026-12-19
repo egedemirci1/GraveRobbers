@@ -77,10 +77,12 @@ namespace GraveRobbers.World
         void Generate(int seed)
         {
             ClearGenerated();
+            ResetPlan();
             if (!Application.isPlaying)
             {
+                if (!Prepare(seed, 1)) return;
                 int start = previewRegion * RouteSection.PerBiome;
-                for (int i = start; i < start + RouteSection.PerBiome; i++) Build(seed, i);
+                for (int i = start; i < start + RouteSection.PerBiome; i++) Build(i);
             }
             else Refresh();
             Debug.Log($"[Route] Seed {seed}", this);
@@ -104,16 +106,16 @@ namespace GraveRobbers.World
             return palette;
         }
 
-        void Build(int seed, int index)
+        void Build(int index)
         {
-            var section = new RouteSection(seed, index, biomes);
-            var biome = section.Biome;
+            var layout = _regions[index / RouteSection.PerBiome][index % RouteSection.PerBiome];
+            var biome = layout.Section.Biome;
             var root = new GameObject($"{index:00} - {biome.title}");
             if (!Application.isPlaying) root.hideFlags = HideFlags.DontSave;
             root.transform.SetParent(transform, false);
             root.transform.localPosition = Vector3.forward * ((index - _origin.Value) * RouteLayout.End);
             _chunks.Add(index, root);
-            new RouteBuilder(section).Build(root.transform, Palette(biome),
+            new RouteBuilder(layout).Build(root.transform, Palette(biome),
                 biome.cemetery ? biome.cemetery : cemeteryPrefab, biome.station ? biome.station : stationPrefab);
         }
 
@@ -150,6 +152,7 @@ namespace GraveRobbers.World
 
         void Refresh()
         {
+            if (!Prepare(Seed, Loop)) return;
             _needed.Clear();
             if (PickupVehicle.Current) Include(PickupVehicle.Current.transform, true);
             foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
@@ -160,7 +163,7 @@ namespace GraveRobbers.World
             }
             if (_needed.Count == 0) _needed.Add(_origin.Value);
             foreach (int i in _needed)
-                if (!_chunks.ContainsKey(i)) Build(Seed, i);
+                if (!_chunks.ContainsKey(i)) Build(i);
             _remove.Clear();
             foreach (int i in _chunks.Keys)
                 if (!_needed.Contains(i)) _remove.Add(i);

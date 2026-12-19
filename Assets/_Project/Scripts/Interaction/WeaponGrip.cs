@@ -153,7 +153,7 @@ namespace GraveRobbers.Interaction
             return Vector3.ProjectOnPlane(candidate, fingerLocal).normalized;
         }
 
-        static void SolveTwoBone(Transform upper, Transform forearm, Transform hand, Vector3 target, Vector3 pole)
+        internal static void SolveTwoBone(Transform upper, Transform forearm, Transform hand, Vector3 target, Vector3 pole)
         {
             float upperLen = Vector3.Distance(upper.position, forearm.position);
             float foreLen = Vector3.Distance(forearm.position, hand.position);

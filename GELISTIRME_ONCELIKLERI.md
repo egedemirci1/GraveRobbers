@@ -25,7 +25,7 @@ Bu liste [ana yol haritasındaki](YOL_HARITASI.md) ilk iki fazı ayrıntılandı
 - [x] Depo miktarını sunucuda yönet ve sürüş mesafesine göre tüket.
 - [x] Bidon, kapak, doldurma animasyonu ve dolum çubuğunu bağla.
 - [x] Analog gösterge, düşük yakıt lambası, ses ve motor kesilmesini ekle.
-- [ ] İleri ve geri toplam 100 m sürüşte yaklaşık 1 L tüketim, parkta sıfır tüketim bekle. Sürücü değişiminde miktarı karşılaştır.
+- [ ] İleri ve geri toplam 100 m sürüşte yaklaşık 1 L tüketim, parkta sıfır tüketim bekle. Sürücü değişiminde miktarı karşılaştır.eş
 - [ ] 55 L depoya 20 L bidondan doldur. Depoda 60 L, bidonda 15 L kalmalı.
 - [ ] 12 L ve 6 L uyarılarını kontrol et. 0 L'de ileri ve geri çekiş kesilmeli, fren ve direksiyon çalışmalı.
 - [ ] Yakıt bitince motor davranışını ve kurtarma seçeneğini test et.

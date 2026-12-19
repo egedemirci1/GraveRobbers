@@ -23,7 +23,7 @@ namespace GraveRobbers.World
         public readonly BiomeData Biome;
         public bool HasStation => Index % PerBiome == PerBiome - 1;
         public bool HasCemetery => Index % PerBiome == 1 || Index % PerBiome == 2;
-        public bool Fork => Index % PerBiome == 0 || (Index % PerBiome == 2 && (Seed & 1) == 0);
+        public bool Fork { get; }
         public int Loop => Index / PerLoop + 1;
 
         static int Mix(int seed, int index)
@@ -37,10 +37,14 @@ namespace GraveRobbers.World
             }
         }
 
-        public RouteSection(int seed, int index, BiomeData[] biomes)
+        public RouteSection(int seed, int index, BiomeData[] biomes, int attempt = 0)
         {
             Index = index;
             Seed = Mix(seed, index);
+            int local = index % PerBiome;
+            int mask = 1 + Mix(seed, index - local) % 15;
+            Fork = (mask & (1 << local)) != 0;
+            if (attempt != 0) Seed = Mix(Seed, attempt);
             int loop = index / PerLoop;
             int first = (Mix(seed, 0) % 3 + loop % 3) % 3;
             int direction = 1 + Mix(seed, loop + 1) % 2;

@@ -22,39 +22,70 @@ namespace GraveRobbers.World
             }
         }
 
-        public RouteLayout(RouteSection section)
+        public RouteSection Section => _section;
+        readonly float _rise;
+
+        public RouteLayout(RouteSection section, int attempt)
         {
             _section = section;
             var rng = new Stream(section.Seed);
             float difficulty = Mathf.Min(1.2f, 1 + (section.Loop - 1) * .05f);
-            _bend = rng.Range(11, 21) * section.Biome.curves * difficulty;
-            _sweep = rng.Range(8, 17) * section.Biome.curves;
-            _crest = rng.Range(3, 6) * section.Biome.grades;
+            bool safe = attempt == RouteGraph.Fallback;
+            float factor = Mathf.Pow(.88f, attempt);
+            _bend = safe ? 8 : rng.Range(11, 21) * section.Biome.curves * difficulty * factor;
+            _sweep = safe ? 7 : rng.Range(8, 17) * section.Biome.curves * factor;
+            _crest = safe ? 2 : rng.Range(3, 6) * section.Biome.grades * factor;
             _side = rng.Range(0, 1) < .5f ? -1 : 1;
-            _longWay = rng.Range(43, 60);
-            _exit = section.HasStation ? 0 : rng.Range(-18, 18);
+            _longWay = safe ? 32 : rng.Range(43, 60) * Mathf.Max(.72f, factor);
+            _exit = section.HasStation || safe ? 0 : rng.Range(-18, 18);
+            _rise = safe ? 2 : Mathf.Min(4.45f, 4.1f * section.Biome.grades) * factor;
         }
 
         static float Ease(float z, float a, float b) =>
             Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, z));
 
-        public float Spine(float z) =>
-            _side * (_bend * Ease(z, 8, 65) - (_bend + _sweep) * Ease(z, 65, 139)
-            + _sweep * Ease(z, 285, 344)) + _exit * (Ease(z, 396, 458) - Ease(z, 458, 535))
-            + (_section.Fork ? 0 : _side * _bend * (Ease(z, 140, 218) - Ease(z, 218, 285)));
+        // Mesh rows and validation share the same one-metre samples.
+        readonly struct Profile
+        {
+            public readonly float Bend, Sweep, Return, Exit, Solo, Crest, Split, Rise;
+            public Profile(float z)
+            {
+                Bend = Ease(z, 8, 65);
+                Sweep = Ease(z, 65, 139);
+                Return = Ease(z, 285, 344);
+                Exit = Ease(z, 396, 458) - Ease(z, 458, 535);
+                Solo = Ease(z, 140, 218) - Ease(z, 218, 285);
+                Crest = Ease(z, 14, 100) - Ease(z, 255, 344);
+                Split = Ease(z, 116, 204) * (1 - Ease(z, 211, 299));
+                Rise = Ease(z, 147, 205) * (1 - Ease(z, 211, 268));
+            }
+        }
 
-        public float Height(float z) => _crest * (Ease(z, 14, 100) - Ease(z, 255, 344))
-            + (_section.HasStation ? 0 : 3 * (Ease(z, 396, 458) - Ease(z, 458, 535)));
+        static readonly Profile[] Rows = new Profile[End + 1];
+        static RouteLayout()
+        {
+            for (int i = 0; i <= End; i++) Rows[i] = new Profile(i);
+        }
+
+        static Profile At(float z) => z == (int)z && z >= 0 && z <= End ? Rows[(int)z] : new Profile(z);
+        float Spine(in Profile row) =>
+            _side * (_bend * row.Bend - (_bend + _sweep) * row.Sweep + _sweep * row.Return)
+            + _exit * row.Exit + (_section.Fork ? 0 : _side * _bend * row.Solo);
+        float Height(in Profile row) => _crest * row.Crest + (_section.HasStation ? 0 : 3 * row.Exit);
+        public float Spine(float z) => Spine(At(z));
+        public float Height(float z) => Height(At(z));
 
         public float Lane(float z, int side)
         {
-            if (!_section.Fork) return Spine(z);
-            float split = Ease(z, 116, 204) * (1 - Ease(z, 211, 299));
-            return Spine(z) + side * split * (side == _side ? _longWay : 15f);
+            var row = At(z);
+            return Spine(row) + (!_section.Fork ? 0 : side * row.Split * (side == _side ? _longWay : 15f));
         }
 
-        public float LaneHeight(float z, int side) => Height(z) + (side == _side ? 6f : -2f) * Mathf.Min(1.2f, _section.Biome.grades)
-            * Ease(z, 147, 205) * (1 - Ease(z, 211, 268));
+        public float LaneHeight(float z, int side)
+        {
+            var row = At(z);
+            return Height(row) + (!_section.Fork ? 0 : (side == _side ? _rise : -_rise * .35f) * row.Rise);
+        }
 
         public float Apron(float z, int side)
         {

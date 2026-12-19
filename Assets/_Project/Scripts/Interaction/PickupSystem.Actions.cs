@@ -21,20 +21,21 @@ namespace GraveRobbers.Interaction
                     RequestFillerServerRpc(true, true);
                 return;
             }
-            if (kb != null && kb.eKey.wasPressedThisFrame)
+            if (SeatedIndex >= 0 && _lookSeat && kb != null && kb.qKey.wasPressedThisFrame)
             {
+                RequestSitServerRpc(_lookSeat.Index);
+                return;
+            }
+            if (SeatedIndex < 0 && kb != null && kb.eKey.wasPressedThisFrame)
+            {
+                if (_lookBed)
+                {
+                    if (_bedSpace) RequestLoadServerRpc(_heldLootRef.Value, _bedAim);
+                    return;
+                }
                 if (_lookDoor != null && !_doorReachable)
                     return;
-                if (playerController != null && playerController.IsSeated)
-                {
-                    if (_lookDoor != null && _doorReachable)
-                        RequestToggleDoorServerRpc(_lookDoor.Index);
-                    else if (_lookSeat != null)
-                        RequestSitServerRpc(_lookSeat.Index);
-                    else
-                        RequestStandServerRpc();
-                }
-                else if (_lookDoor != null && _doorReachable)
+                if (_lookDoor != null && _doorReachable)
                     RequestToggleDoorServerRpc(_lookDoor.Index);
                 else if (_lookSeat != null)
                     RequestSitServerRpc(_lookSeat.Index);
@@ -59,7 +60,7 @@ namespace GraveRobbers.Interaction
         [ServerRpc]
         void RequestFireServerRpc(NetworkObjectReference expected, Vector3 direction)
         {
-            if (_serverHeld == null || !_serverHeld.IsWeapon || !_serverHeld.IsHeld.Value ||
+            if (InTransit || _serverHeld == null || !_serverHeld.IsWeapon || !_serverHeld.IsHeld.Value ||
                 _serverHeld.HeldByClientId.Value != OwnerClientId ||
                 !expected.TryGet(out NetworkObject item) || item != _serverHeld.NetworkObject ||
                 Time.timeAsDouble < _nextShot || !(direction.sqrMagnitude is > .9f and < 1.1f))

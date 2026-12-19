@@ -71,13 +71,25 @@ namespace GraveRobbers.Interaction
             return animator;
         }
 
-        public static void Apply(Animator animator, LootItem loot, Vector3 start,
-            Quaternion startRotation, float phase, Arms arms)
+        internal sealed class PlacementContacts
         {
+            public Pose Left, Right;
+            public bool Released, Valid;
+        }
+
+        public static void Apply(Animator animator, LootItem loot, Vector3 start,
+            Quaternion startRotation, float phase, Arms arms) =>
+            Apply(animator, loot, start, startRotation, phase, arms, null);
+
+        internal static void Apply(Animator animator, LootItem loot, Vector3 start,
+            Quaternion startRotation, float phase, Arms arms, PlacementContacts contacts)
+        {
+            bool released = contacts != null && contacts.Released;
             Vector3 carryPosition = loot.transform.position;
             Quaternion carryRotation = loot.transform.rotation;
             bool can = loot.fuelCan;
-            float lift = Ease(can ? .48f : .38f, 1f, phase);
+            bool heirloom = loot.TryGetComponent<Heirloom>(out _);
+            float lift = Ease(can ? .48f : heirloom ? .46f : .38f, 1f, phase);
             float reach = Ease(0f, can ? .32f : .38f, phase);
             Vector3 position = Vector3.Lerp(start, carryPosition, lift)
                 + Vector3.up * (.06f * Mathf.Sin(lift * Mathf.PI));
@@ -96,30 +108,72 @@ namespace GraveRobbers.Interaction
                 if (left && right && arms.Left.Valid && arms.Right.Valid)
                 {
                     Quaternion delta = rotation * Quaternion.Inverse(carryRotation);
-                    var l = can ? CanContact(left, false, loot, position, rotation, phase) :
+                    bool single = loot.OneHanded;
+                    var l = released ? contacts.Left : single ? default(Pose) : can ? CanContact(left, false, loot, position, rotation, phase) :
+                        heirloom ? HeirloomGrip.Pickup(left, -1, loot, animator.transform,
+                            position, rotation, lift, phase) :
                         Contact(left, -1, loot, animator.transform, startRotation, position,
                         rotation, carryPosition, delta, lift);
-                    var r = can ? CanContact(right, true, loot, position, rotation, phase) :
+                    var r = released ? contacts.Right : single ? RightPickup(right, loot, animator.transform, position,
+                        rotation, carryPosition, delta, lift) : can ? CanContact(right, true, loot, position, rotation, phase) :
+                        heirloom ? HeirloomGrip.Pickup(right, 1, loot, animator.transform,
+                            position, rotation, lift, phase) :
                         Contact(right, 1, loot, animator.transform, startRotation, position,
                         rotation, carryPosition, delta, lift);
+                    // Keep the last hand targets while recovering, even if someone else picks up the prop.
+                    if (contacts != null && !released)
+                    {
+                        contacts.Valid = true;
+                        contacts.Left = l;
+                        contacts.Right = r;
+                    }
                     // Move both shoulders together before solving the arms. A clamped
                     // wrist alone leaves the object floating below the fingertips.
                     Vector3 shift = Vector3.zero;
                     for (int i = 0; i < 4; i++)
                     {
-                        shift += MissingReach(left, l.position, shift);
+                        if (!single) shift += MissingReach(left, l.position, shift);
                         shift += MissingReach(right, r.position, shift);
                     }
                     if (shift.sqrMagnitude > .000001f)
                         LowerBody(animator, Vector3.ClampMagnitude(shift, .65f) * reach * (1f - Ease(.75f, 1f, lift)));
-                    Vector3 side = animator.transform.right * (can ? .24f / .42f : .3f);
-                    MoveHand(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
-                        HumanBodyBones.LeftHand, arms.Left, l, can ? Ease(.06f, .43f, phase) : reach, -Vector3.up - side);
+                    Vector3 side = animator.transform.right * (can || heirloom ? .24f / .42f : .3f);
+                    if (!single)
+                        MoveHand(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
+                            HumanBodyBones.LeftHand, arms.Left, l, can ? Ease(.06f, .43f, phase) : reach, -Vector3.up - side);
+                    Vector3 pole = single ? animator.transform.rotation * new Vector3(.16f, -.42f, -.14f)
+                        : -Vector3.up + side;
                     MoveHand(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
-                        HumanBodyBones.RightHand, arms.Right, r, reach, -Vector3.up + side);
+                        HumanBodyBones.RightHand, arms.Right, r, reach, pole);
+                    if (single)
+                    {
+                        Quaternion grip = right.rotation;
+                        HeirloomGrip.AlignArm(right, right.right, Ease(.04f, .84f, lift));
+                        right.rotation = grip;
+                    }
                 }
             }
-            loot.PlaceAt(position, rotation);
+            if (!released) loot.PlaceAt(position, rotation);
+        }
+
+        static Pose RightPickup(Transform hand, LootItem loot, Transform player, Vector3 position,
+            Quaternion rotation, Vector3 carryPosition, Quaternion delta, float lift)
+        {
+            // Approach from above, then roll the palm under the rising item.
+            var box = loot.CarryBox;
+            Vector3 scale = loot.transform.lossyScale;
+            Vector3 centre = position + rotation * Vector3.Scale(box.center, scale);
+            Vector3 half = Vector3.Scale(box.size, scale) * .5f;
+            Vector3 up = Quaternion.Inverse(rotation) * Vector3.up;
+            float height = Vector3.Dot(half, new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)));
+            Vector3 fingers = player.forward;
+            Vector3 start = centre + Vector3.up * height + WeaponGrip.WristOffset(hand, fingers, Vector3.down);
+            Vector3 end = position + delta * (hand.position - carryPosition);
+            Quaternion endRotation = delta * hand.rotation;
+            WeaponGrip.PoseHand(hand, fingers, Vector3.down);
+            float t = Ease(.04f, .84f, lift);
+            Vector3 arc = player.right * ((half.x + .035f) * Mathf.Sin(t * Mathf.PI));
+            return new Pose(Vector3.Lerp(start, end, t) + arc, Quaternion.Slerp(hand.rotation, endRotation, t));
         }
 
         static Pose CanContact(Transform hand, bool handle, LootItem loot,

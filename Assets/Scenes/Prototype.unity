@@ -190,7 +190,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GraveRobbers.World.SeededRoute
   ShowTopMostFoldoutHeaderGroup: 1
-  fixedSeed: 0
+  fixedSeed: 7319
   surfaceTemplate: {fileID: 2100000, guid: 4740d54696122314cb240ee043a32927, type: 2}
   cemeteryPrefab: {fileID: 0}
   stationPrefab: {fileID: 0}
@@ -199,6 +199,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a30fb61b4d996da41a7a9339806a4b4b, type: 2}
   - {fileID: 11400000, guid: 72a80e6a29c77974fb92bdf50a19a632, type: 2}
   previewRegion: 0
+  resumeFromLastStation: 0
 --- !u!1 &70591134 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4e84140efc5e428438978405ca16745f, type: 3}

@@ -11,11 +11,11 @@ namespace GraveRobbers.World
         readonly RouteMesh _land = new(), _detail = new(), _props = new();
         RouteLayout.Stream _trees;
 
-        public RouteBuilder(RouteSection section)
+        public RouteBuilder(RouteLayout layout)
         {
-            _section = section;
-            _layout = new RouteLayout(section);
-            _trees = new RouteLayout.Stream(section.Seed ^ 0x53A917);
+            _section = layout.Section;
+            _layout = layout;
+            _trees = new RouteLayout.Stream(_section.Seed ^ 0x53A917);
         }
 
         public void Build(Transform parent, Material[] palette, GameObject cemetery, GameObject station)
@@ -96,7 +96,7 @@ namespace GraveRobbers.World
                 float z = _trees.Range(3, RouteLayout.End);
                 float x = _trees.Range(-105, 105);
                 float distance = Mathf.Min(Mathf.Abs(x - _layout.Lane(z, -1)), Mathf.Abs(x - _layout.Lane(z, 1)));
-                if (distance < 10 || (_section.HasCemetery && x < 0 && Mathf.Abs(z - RouteLayout.Cemetery) < 24 && x > -48) ||
+                if (distance < 11 || (_section.HasCemetery && x < 0 && Mathf.Abs(z - RouteLayout.Cemetery) < 24 && x > -48) ||
                     (_section.HasStation && z > 442 && x > 0 && x < 41)) continue;
                 if (_section.Biome.kind == BiomeKind.Farmland && Mathf.Abs(x) > 30) continue;
                 _props.Pine(SurfaceAt(x, z) - Vector3.up * .55f, _trees.Range(7, 17), _trees.Range(1.7f, 3.5f),
@@ -170,13 +170,17 @@ namespace GraveRobbers.World
                         }
                     }
                 }
-                var p = SurfaceAt(side * 43, side < 0 ? 76 : 416);
+                float offset = 43;
+                int center = side < 0 ? 76 : 416;
+                for (int z = center - 9; z <= center + 20; z++)
+                    offset = Mathf.Max(offset, side * _layout.Lane(z, side) + 20);
+                var p = SurfaceAt(side * offset, center);
                 _props.Box(p + Vector3.up * 2, new Vector3(12, 6, 16), Surface.Red);
                 _props.Box(p + Vector3.up * 5, new Vector3(13, .65f, 17), Surface.Roof);
                 _props.Box(p + Vector3.up * 5.7f, new Vector3(8, .85f, 17), Surface.Roof);
                 _props.Box(p + new Vector3(-side * 6, 1.8f, 0), new Vector3(.3f, 4, 5), Surface.Bark);
                 for (int i = 0; i < 7; i++)
-                    _props.Box(SurfaceAt(side * 34, p.z + i * 3) + Vector3.up * .55f,
+                    _props.Box(SurfaceAt(side * (offset - 9), p.z + i * 3) + Vector3.up * .55f,
                         new Vector3(2, 1.35f, 1.5f), Surface.Gold, i * 11);
             }
         }

@@ -8,6 +8,7 @@ namespace GraveRobbers.World
     {
         int Last => _loop.Value * RouteSection.PerLoop - 1;
         readonly NetworkVariable<bool> _finished = new(false);
+        readonly NetworkVariable<ulong> _planStamp = new(0);
         public bool Finished => _finished.Value;
         public int Loop => _loop.Value;
         bool _returning;
@@ -81,7 +82,10 @@ namespace GraveRobbers.World
         public void Decide(bool continueTrip)
         {
             if (!IsServer || !AtStation(out bool final) || !final) return;
-            if (continueTrip) _loop.Value++;
+            if (continueTrip)
+            {
+                if (Prepare(Seed, Loop + 1)) _loop.Value++;
+            }
             else _finished.Value = true;
         }
     }

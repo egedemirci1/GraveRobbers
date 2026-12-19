@@ -13,7 +13,17 @@ namespace GraveRobbers.Interaction
         Vector3 _handle, _inside, _normal;
         float _duration, _elapsed;
         public bool Moving => _elapsed < _duration;
-        public float Reach => Moving ? Sample(_curves.reach) : 0f;
+        public float Reach => Moving ? Sample(_curves.reach, SwingPhase) : 0f;
+        internal float SwingPhase => Moving ? Mathf.Clamp01(_elapsed / _duration) : 1f;
+        internal Vector3 FreeEdge
+        {
+            get
+            {
+                Vector3 handle = Contact(false) - Normal * .075f;
+                Vector3 along = Vector3.ProjectOnPlane(handle - transform.position, transform.up).normalized;
+                return handle + along * .15f + transform.up * .055f;
+            }
+        }
         public Vector3 Contact(bool inside) => transform.TransformPoint(inside ? _inside : _handle);
         public Vector3 Normal => transform.TransformDirection(_normal);
         public bool Left { get; private set; }
@@ -30,9 +40,9 @@ namespace GraveRobbers.Interaction
             return Vector3.Distance(contact, feet + up * height) <= (inside ? .95f : 1.05f);
         }
 
-        float Sample(float[] values)
+        static float Sample(float[] values, float phase)
         {
-            float f = Mathf.Clamp01(_elapsed / _duration) * (values.Length - 1);
+            float f = Mathf.Clamp01(phase) * (values.Length - 1);
             int i = (int)f;
             return Mathf.Lerp(values[i], values[Mathf.Min(i + 1, values.Length - 1)], f - i);
         }
@@ -91,7 +101,13 @@ namespace GraveRobbers.Interaction
 
         void ApplySwing()
         {
-            _angle = Mathf.Lerp(_from, _to, Moving ? Sample(_curves.swing) : 1f);
+            // The Blender swing occupies frames 7..23 of 30. Leave the hand
+            // approach intact and stretch the moving part through the release.
+            float t = Mathf.InverseLerp(.23f, .92f, SwingPhase);
+            // Opening eases into the stop. Closing gathers speed later in the pull.
+            t += (_open ? .22f : -.18f) * t * (1f - t);
+            float frame = Mathf.Lerp(7f, 23f, t);
+            _angle = Mathf.Lerp(_from, _to, Moving ? Sample(_curves.swing, frame / 30f) : 1f);
             _hinge.localRotation = _closed * Quaternion.Euler(0f, _angle, 0f);
         }
 

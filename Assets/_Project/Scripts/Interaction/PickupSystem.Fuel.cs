@@ -31,6 +31,7 @@ namespace GraveRobbers.Interaction
                 BeginPour(filler, amount);
                 return;
             }
+            if (_serverHeld && !_serverHeld.OneHanded && !_serverHeld.fuelCan) return;
             filler.SetState(!filler.Open, volume, false);
             ApplyFillerClientRpc(filler.Open, volume, false);
         }

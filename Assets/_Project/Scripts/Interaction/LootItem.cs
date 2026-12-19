@@ -4,6 +4,8 @@ using UnityEngine;
 
 namespace GraveRobbers.Interaction
 {
+    public enum CarryType { TwoHanded = 0, OneHanded = 1 }
+
     /// <summary>
     /// Server-authoritative loot. First successful claim wins; later pickups are rejected.
     /// </summary>
@@ -11,6 +13,9 @@ namespace GraveRobbers.Interaction
     [RequireComponent(typeof(Rigidbody))]
     public class LootItem : NetworkBehaviour
     {
+        [SerializeField] CarryType carryType;
+        public bool OneHanded => carryType == CarryType.OneHanded;
+
         [SerializeField] float weight = 1f;
         [SerializeField] bool shovel;
         public bool fuelCan;

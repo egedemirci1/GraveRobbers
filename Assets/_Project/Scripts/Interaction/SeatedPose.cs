@@ -9,7 +9,9 @@ namespace GraveRobbers.Interaction
         PickupSystem _pickup;
         Animator _animator;
         GraveRobbers.Player.PlayerController _player;
-        public const float EnterTime = .8f, ExitTime = .6f;
+        public const float EnterTime = .8f, ExitTime = .68f;
+        internal const float ExitDoorTime = .86f, ExitOverlap = .26f, CloseTime = .88f;
+        internal const float EntryDoorTime = .84f, EntryOverlap = .24f, InsideCloseTime = .78f;
         [System.Serializable]
         sealed class Tracks
         {
@@ -17,26 +19,30 @@ namespace GraveRobbers.Interaction
         }
         static Tracks _tracks;
         VehicleSeat _transition;
-        bool _exiting;
+        bool _exiting, _openingForExit;
         double _start;
         Vector3 _outside;
         Quaternion _facing;
         VehicleDoor _door;
         bool _inside, _left;
+        bool ClosingOutside => _transition && _exiting && _door && !_inside && !_door.IsOpen && _door.Moving;
 
         public void ReachForDoor(VehicleDoor door, bool inside)
         {
             _door = door;
             _inside = inside;
-            _left = inside ? door.Left : Vector3.Dot(door.Contact(false) - transform.position, transform.right) < 0;
+            _left = ClosingOutside ? !door.Left :
+                inside ? door.Left : Vector3.Dot(door.Contact(false) - transform.position, transform.right) < 0;
         }
 
-        public void BeginTransition(VehicleSeat seat, bool exiting, double start, Vector3 outside, Quaternion facing)
+        public void BeginTransition(VehicleSeat seat, bool exiting, double start, Vector3 outside, Quaternion facing,
+            bool openingForExit = false)
         {
             if (_tracks == null)
                 _tracks = JsonUtility.FromJson<Tracks>(Resources.Load<TextAsset>("PickupBoarding").text);
             _transition = seat;
             _exiting = exiting;
+            _openingForExit = openingForExit;
             _start = start;
             _outside = seat.Truck.InverseTransformPoint(outside);
             _facing = Quaternion.Inverse(seat.Truck.rotation) * facing;
@@ -47,6 +53,9 @@ namespace GraveRobbers.Interaction
             int i = Mathf.FloorToInt(frame);
             return Mathf.Lerp(track[i], track[Mathf.Min(i + 1, track.Length - 1)], frame - i);
         }
+
+        static float Ease(float from, float to, float elapsed) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, elapsed));
 
         void Awake()
         {
@@ -72,6 +81,7 @@ namespace GraveRobbers.Interaction
                 if (character != null) _animator = character.GetComponentInChildren<Animator>(true);
             }
             if (_animator == null || !_animator.isHuman || !_animator.isActiveAndEnabled) return;
+            if (_pickup.IsHolding) _left = true;
             Transform hand = _animator.GetBoneTransform(_left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
             if (hand == null) return;
             Transform elbow = hand.parent;
@@ -81,8 +91,22 @@ namespace GraveRobbers.Interaction
             Vector3 side = (_inside ? _door.transform.up : transform.up);
             Vector3 fingers = Vector3.Cross(normal, side) * (_left ? -1f : 1f);
             Vector3 guide = (_inside ? _door.transform.root.right : transform.right) * (_left ? -1f : 1f);
-            WeaponGrip.Plant(hand, _door.Contact(_inside), normal, fingers, guide, -side);
             float weight = _door.Reach;
+            if (ClosingOutside)
+            {
+                // Catch the trailing edge, pull it inward and let go before the latch.
+                var truck = _transition.Truck;
+                float phase = _door.SwingPhase;
+                Vector3 outward = truck.right * (_door.Left ? -1f : 1f);
+                Quaternion turn = Quaternion.Slerp(Quaternion.identity,
+                    Quaternion.FromToRotation(truck.forward, -outward), Ease(.28f, .78f, phase));
+                Vector3 curl = turn * truck.forward;
+                Vector3 palm = turn * -outward;
+                Vector3 wrist = _door.FreeEdge + WeaponGrip.WristOffset(hand, curl, palm);
+                WeaponGrip.FixedWrist(hand, wrist, curl, palm, -outward);
+                weight = Ease(0f, .23f, phase) * (1f - Ease(.55f, .85f, phase));
+            }
+            else WeaponGrip.Plant(hand, _door.Contact(_inside), normal, fingers, guide, -side);
             shoulder.localRotation = Quaternion.Slerp(a, shoulder.localRotation, weight);
             elbow.localRotation = Quaternion.Slerp(b, elbow.localRotation, weight);
             hand.localRotation = Quaternion.Slerp(c, hand.localRotation, weight);
@@ -126,6 +150,7 @@ namespace GraveRobbers.Interaction
             Quaternion facing = rotation;
             float sign = Mathf.Sign(Vector3.Dot(seat.InteractionPoint - seat.Truck.position, right));
             Quaternion torso = rotation;
+            float push = 0f, release = 0f, clearDoor = 0f, tuck = 0f;
             if (_transition == seat)
             {
                 float elapsed = (float)(_pickup.NetworkManager.ServerTime.Time - _start);
@@ -139,10 +164,39 @@ namespace GraveRobbers.Interaction
                 liftOut = Sample(_tracks.stepOut, frame);
                 outside = seat.Truck.TransformPoint(_outside);
                 facing = seat.Truck.rotation * _facing;
+                if (_exiting)
+                {
+                    // Pull knees back into the footwell before the outside foot swings out.
+                    float progress = Mathf.Clamp01(elapsed / ExitTime);
+                    clearDoor = Ease(0f, .32f, progress) * (1f - Ease(.68f, 1f, progress));
+                    tuck = Ease(_openingForExit ? ExitOverlap - ExitDoorTime : 0f,
+                        _openingForExit ? -.04f : .055f, elapsed) * (1f - Ease(.08f, .21f, elapsed));
+                }
                 // Slide through the doorway, duck under the roof and turn towards the opening.
                 torso = Quaternion.Slerp(facing, rotation, Mathf.Clamp01(body * 3f)) *
                     Quaternion.Euler(Sample(_tracks.duck, frame), sign * Sample(_tracks.turn, frame), 0);
+                if (_exiting && _openingForExit)
+                {
+                    // Negative time is the reach and push, before the first step.
+                    float reach = Ease(ExitOverlap - ExitDoorTime, .02f, elapsed);
+                    push = reach * (1f - Ease(.02f, .24f, elapsed));
+                    torso *= Quaternion.Euler(5f * push, 16f * sign * push, -7f * sign * push);
+                    // Release the wheel while the door hand is still on the handle.
+                    hands *= 1f - Ease(-.12f, .23f, elapsed);
+                    release = reach * (1f - Ease(ExitOverlap, .49f, elapsed));
+                }
                 if (!_exiting && elapsed >= EnterTime) _transition = null;
+            }
+            float close = 0, pull = 0;
+            if (ClosingOutside)
+            {
+                float phase = _door.SwingPhase;
+                // Lean in only while the panel is still open. Shift weight back
+                // ahead of the trailing edge, keeping the head outside its arc.
+                close = Ease(0, .23f, phase) * (1 - Ease(.29f, .61f, phase));
+                pull = Ease(.29f, .58f, phase) * (1 - Ease(.74f, .99f, phase));
+                torso *= Quaternion.Euler(16f * close - 8f * pull,
+                    -sign * (12f * close + 24f * pull), 0);
             }
             hips.rotation = torso * Quaternion.Inverse(transform.rotation) * hips.rotation;
             // Front cushion ends 0.62 m ahead of the seat origin. Keep the
@@ -150,8 +204,14 @@ namespace GraveRobbers.Interaction
             bool front = seat.IsFrontSeat;
             Vector3 hip = seat.SitFeet + (front ? up * .69f + forward * .163f : up * .72f);
             Vector3 standing = outside + up * .99f;
-            Vector3 doorway = seat.SitFeet + right * (sign * .59f) + up * .72f + forward * .13f;
+            Vector3 doorway = seat.SitFeet + right * (sign * .59f) + up * .72f
+                + forward * (front ? -.12f : -.22f);
             hip = Vector3.Lerp(Vector3.Lerp(standing, doorway, body), Vector3.Lerp(doorway, hip, body), body);
+            hip += right * (sign * (front ? .05f : .025f) * push);
+            hip -= forward * ((front ? .05f : .14f) * tuck);
+            hip -= forward * (clearDoor * (front ? .16f : .22f));
+            hip += (forward * .075f - up * .035f) * close;
+            hip += (right * (sign * .075f) - forward * .075f) * pull;
             hips.position = hip;
 
             Vector3 ankles = seat.SitFeet + (front ? forward * .696f + up * .262f : forward * .48f + up * .40f);
@@ -163,10 +223,19 @@ namespace GraveRobbers.Interaction
             float rightStep = sign < 0 ? inner : outer;
             Vector3 leftTarget = Vector3.Lerp(footBase - spread, ankles - stance, left) + up * (sign < 0 ? liftOut : liftIn);
             Vector3 rightTarget = Vector3.Lerp(footBase + spread, ankles + stance, rightStep) + up * (sign < 0 ? liftIn : liftOut);
+            // Route both feet behind the hinge throughout the doorway crossing.
+            leftTarget -= forward * (.34f * Mathf.Sin(Mathf.PI * left));
+            rightTarget -= forward * (.34f * Mathf.Sin(Mathf.PI * rightStep));
+            // Keep the outside knee inboard until the ankle has passed behind the hinge.
+            Vector3 retract = (forward * (front ? .16f : .23f) + right * (sign * .09f)) * tuck;
+            if (sign < 0) leftTarget -= retract;
+            else rightTarget -= retract;
+            Vector3 kneeGuide = Vector3.Lerp(torso * Vector3.forward, forward, tuck);
+            kneeOut = Vector3.Lerp(kneeOut, -.25f * right, tuck);
             Bend(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot,
-                leftTarget, torso * Vector3.forward - kneeOut);
+                leftTarget, kneeGuide - kneeOut);
             Bend(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot,
-                rightTarget, torso * Vector3.forward + kneeOut);
+                rightTarget, kneeGuide + kneeOut);
             Vector3 toeDirection = front ? Quaternion.AngleAxis(-56f, right) * forward : forward;
             PointFoot(HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes, Vector3.Slerp(facing * Vector3.forward, toeDirection, left));
             PointFoot(HumanBodyBones.RightFoot, HumanBodyBones.RightToes, Vector3.Slerp(facing * Vector3.forward, toeDirection, rightStep));
@@ -201,8 +270,25 @@ namespace GraveRobbers.Interaction
                 l.rotation = Quaternion.Slerp(rotL, l.rotation, hands);
                 r.rotation = Quaternion.Slerp(rotR, r.rotation, hands);
             }
+            var item = _pickup.HeldItem;
+            if (item && item.OneHanded && item.IsHeld.Value && item.HeldByClientId.Value == _pickup.OwnerClientId)
+                HeirloomGrip.CarryRight(item, r, hip, torso, body);
+            if (release > 0 && !_pickup.IsHolding)
+            {
+                // The door IK fades onto this bent arm instead of snapping back to the wheel.
+                bool nearLeft = sign < 0;
+                Transform hand = nearLeft ? l : r;
+                Vector3 follow = hip + right * (sign * .36f) + forward * .33f + up * .21f;
+                Quaternion rest = hand.rotation;
+                Bend(nearLeft ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm,
+                    nearLeft ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm,
+                    nearLeft ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand,
+                    Vector3.Lerp(hand.position, follow, release), right * sign - up);
+                WeaponGrip.PoseHand(hand, forward, right * sign);
+                hand.rotation = Quaternion.Slerp(rest, hand.rotation, release);
+            }
             if (_player != null)
-                _player.FollowSeatedEyes(facing, body);
+                _player.FollowSeatedEyes(Quaternion.Slerp(facing, torso, .45f * (close + pull)), body);
         }
 
         void GripWheel(Transform wheel, HumanBodyBones bone, Vector3 side, float sign)

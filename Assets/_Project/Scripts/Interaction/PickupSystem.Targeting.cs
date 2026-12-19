@@ -9,6 +9,8 @@ namespace GraveRobbers.Interaction
 {
     public partial class PickupSystem
     {
+        bool _nearGround;
+
         void UpdateLookTarget()
         {
             VehicleDoorRig.Ensure();
@@ -40,6 +42,10 @@ namespace GraveRobbers.Interaction
                 }
             }
 
+            // A shovel cue describes reach only. Digging itself has no terrain restriction.
+            _nearGround = didHit && !hit.rigidbody && hit.normal.y >= .7f &&
+                Mathf.Abs(hit.point.y - transform.position.y) <= .35f &&
+                (hit.point - transform.position).sqrMagnitude <= PickupReach * PickupReach;
             UpdateFillerTarget(didHit ? hit : default);
             if (didHit && _lookFiller == null)
             {
@@ -51,14 +57,15 @@ namespace GraveRobbers.Interaction
                 {
                     VehicleSeat seat = hit.collider.GetComponentInParent<VehicleSeat>();
                     if (seat != null && hit.distance <= seatRange &&
-                        seat.CanSitFrom(transform.position, playerController != null && playerController.IsSeated))
+                        (SeatedIndex >= 0 ? seat.CanSitFrom(transform.position, true) :
+                            CanBoard(seat, DoorFor(seat), transform.position)))
                         nextSeat = seat;
                     if (nextSeat != null && playerController != null && playerController.IsSeated &&
                         Vector3.Distance(transform.position, nextSeat.SitFeet) < 0.75f)
                         nextSeat = null;
                 }
 
-                if (nextDoor == null && nextSeat == null && !IsHolding && hit.distance <= PickupRayRange && ((lootMask.value & (1 << hit.collider.gameObject.layer)) != 0))
+                if (nextDoor == null && nextSeat == null && SeatedIndex < 0 && !IsHolding && hit.distance <= PickupRayRange && ((lootMask.value & (1 << hit.collider.gameObject.layer)) != 0))
                 {
                     nextLoot = hit.collider.GetComponentInParent<LootItem>();
                     if (nextLoot != null && (nextLoot.IsHeld.Value || !IsWithinReach(nextLoot)))
@@ -69,18 +76,26 @@ namespace GraveRobbers.Interaction
             if (_lookTarget != nextLoot)
             {
                 if (_lookTarget != null)
-                    _lookTarget.SetHighlight(false);
+                    HighlightTarget(_lookTarget, false);
 
                 _lookTarget = nextLoot;
                 if (_lookTarget != null)
-                    _lookTarget.SetHighlight(true);
+                    HighlightTarget(_lookTarget, true);
             }
 
-            bool reachable = nextDoor != null && nextDoor.CanReach(transform.position, transform.rotation,
-                playerController != null && playerController.IsSeated);
+            if (SeatedIndex >= 0) nextDoor = null;
+            var entrySeat = nextDoor ? SeatForDoor(nextDoor) : null;
+            bool reachable = CanBoard(entrySeat, nextDoor, transform.position);
             _lookDoor = nextDoor;
             _doorReachable = reachable;
             _lookSeat = nextSeat;
+            UpdateBedTarget(hit);
+        }
+
+        static void HighlightTarget(LootItem item, bool active)
+        {
+            if (item.TryGetComponent(out Heirloom collectible)) collectible.Highlight(active);
+            else item.SetHighlight(active);
         }
 
     }
