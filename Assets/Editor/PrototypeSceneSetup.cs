@@ -52,7 +52,7 @@ namespace GraveRobbers.Editor
             };
 
             Debug.Log(
-                "Co-op prototype ready (2-4 players): Host/Client, E pick/drop, LMB throw. " +
+                "Co-op prototype ready (2-4 players): Host/Client, E pick/drop, LMB dig/fire. " +
                 "Max 4 connections, 4 spawn points, ClientId colors.");
         }
 

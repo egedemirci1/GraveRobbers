@@ -116,8 +116,7 @@ namespace GraveRobbers.Editor
                 "OnValidate",
                 BindingFlags.Instance | BindingFlags.NonPublic);
             NetworkObject[] objects = Object.FindObjectsByType<NetworkObject>(
-                FindObjectsInactive.Include,
-                FindObjectsSortMode.None);
+                FindObjectsInactive.Include);
             foreach (NetworkObject networkObject in objects)
             {
                 if (networkObject.gameObject.scene == scene)
