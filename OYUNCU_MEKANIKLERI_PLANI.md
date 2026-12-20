@@ -26,7 +26,7 @@ Bu testler tam rota sürüşünü kapsamıyor. Sonraki ortak test seed 7319 ile 
 ### Faz B · Sağ elde tüfek, sol elde küçük eşya
 
 - [x] [Alma akışı](Assets/_Project/Scripts/Runtime/Interaction/PickupSystem.Items.cs#L35) küçük eşya alındığında tüfeği sağ elde tutuyor. Sol el boşalınca silahı tekrar destekliyor.
-- [x] [Tutuşta](Assets/_Project/Scripts/Runtime/Interaction/CarryGrip.cs#L137) namlu aşağı yöneliyor. Tek elle taşıma izni atış izninden ayrı.
+- [x] [Tutuşta](Assets/_Project/Scripts/Runtime/Interaction/CarryGrip.cs#L192) M4, AK74, Benelli M4 ve M107'nin namlusu tek ve çift elde imlecin hedeflediği noktaya yöneliyor. Tek elle ateşte saçılma ve geri tepme artıyor.
 - [ ] **Kabul** Yürürken ve dururken iki oyuncu da aynı elde aynı nesneyi görür. Sol el doluyken M4, AK74, Benelli M4 ve M107 sağ elle ateş edebilir. Sunucu şarjör değiştirmeyi ve araç kapısını açmayı engeller. Saat yere veya kasaya bırakılınca sol el tüfeğe döner. Tabanca ve Uzi tek elle ateş edebilir.
 
 ### Faz C · İki küçük eşyayla doğal yürüyüş

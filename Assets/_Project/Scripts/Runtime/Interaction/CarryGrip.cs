@@ -157,7 +157,7 @@ namespace GraveRobbers.Interaction
                     float kick = loot.Kick * (singleHandWeapon ? loot.OneHandRecoilMultiplier : 1f);
                     // Only the rendered pose eases out. Camera and network look retain their full range.
                     float posePitch = PosePitch(pitch - 7f * kick);
-                    // Keep the stock outside the torso and lower the muzzle across the right side.
+                    // Use the low carry pose to position the wrist clear of the torso.
                     lowered = Mathf.SmoothStep(0f, 1f, lowered);
                     posePitch = Mathf.Lerp(posePitch, Mathf.Clamp(17f + pitch * .65f - 7f * kick, -22f, 66f), lowered);
                     rotation *= Quaternion.Euler(Mathf.Lerp(posePitch, 18f, reload),
@@ -188,6 +188,26 @@ namespace GraveRobbers.Interaction
                         anchor += right * correction;
                         if (!singleHandWeapon)
                             anchor = WeaponGrip.ReachableContact(left, anchor + separation, right) - separation;
+                    }
+                    if (!loot.CanFireOneHanded && loot.CanShootWithLeftOccupied &&
+                        player.TryGetComponent(out PickupSystem pickup))
+                    {
+                        Quaternion look = Quaternion.LookRotation(forward) * Quaternion.Euler(pitch, 0f, 0f);
+                        Vector3 target = pickup.RifleTarget(loot, look * Vector3.forward);
+                        Vector3 muzzle = local * Vector3.Scale(loot.flashPoint, scale) - r;
+                        Quaternion recoil = Quaternion.Euler(-7f * kick, 0f, 0f);
+                        Quaternion aligned = AlignBarrel(look, anchor, muzzle, target) * recoil;
+                        if (!singleHandWeapon)
+                        {
+                            // Refit the support arm after aiming, then converge from the adjusted grip.
+                            separation = aligned * (l - r);
+                            Vector3 supported = WeaponGrip.ReachableContact(left, anchor + separation, right) - separation;
+                            anchor = Vector3.Lerp(supported, anchor, reload);
+                            aligned = AlignBarrel(look, anchor, muzzle, target) * recoil;
+                        }
+                        rotation = Quaternion.Slerp(aligned, rotation, reload);
+                        aim = rotation * Vector3.forward;
+                        down = rotation * Vector3.down;
                     }
                     Vector3 origin = anchor - rotation * r;
                     loot.PlaceAt(origin, rotation * local);
@@ -228,6 +248,17 @@ namespace GraveRobbers.Interaction
         // The palm surface on the four player meshes is 39 mm from the hand bone.
         internal static Vector3 CanWrist(Transform hand, Vector3 fingers, Vector3 normal) =>
             WeaponGrip.WristOffset(hand, fingers, normal) - normal * .009f;
+
+        static Quaternion AlignBarrel(Quaternion look, Vector3 grip, Vector3 muzzle, Vector3 target)
+        {
+            // Rotate about the palm. The barrel line is offset from the grip in both X and Y.
+            Vector3 delta = target - grip;
+            if (Vector3.Dot(delta, look * Vector3.forward) <= muzzle.z)
+                return look; // A surface inside the gun's length cannot be aimed at from the muzzle.
+
+            muzzle.z = Mathf.Sqrt(Mathf.Max(0f, delta.sqrMagnitude - muzzle.x * muzzle.x - muzzle.y * muzzle.y));
+            return Quaternion.FromToRotation(look * muzzle, delta) * look;
+        }
 
         static float PosePitch(float pitch)
         {

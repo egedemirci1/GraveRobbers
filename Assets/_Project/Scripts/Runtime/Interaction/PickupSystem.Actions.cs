@@ -77,7 +77,6 @@ namespace GraveRobbers.Interaction
             if (singleHand && !_serverHeld.CanShootWithLeftOccupied) return;
 
             _nextShot = Time.timeAsDouble + .1;
-            Vector3 origin = rayOrigin != null ? rayOrigin.position : transform.position + Vector3.up * 1.6f;
             Vector3 shotDirection = direction.normalized;
             if (singleHand)
             {
@@ -86,20 +85,48 @@ namespace GraveRobbers.Interaction
                 shotDirection = (shotDirection + aim * new Vector3(spread.x, spread.y, 0f)).normalized;
             }
             _serverHeld.ServerConsumeRound();
-            float nearest = 100f;
-            RaycastHit hit = default;
-            foreach (var candidate in Physics.RaycastAll(origin, shotDirection, nearest, ~0, QueryTriggerInteraction.Ignore))
+            var hit = TraceShot(shotDirection, item.transform, _serverLeftHeld);
+            if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
+                hit.rigidbody.AddForceAtPosition(shotDirection * 2f, hit.point, ForceMode.Impulse);
+            _serverHeld.PlayShotClientRpc(OwnerClientId, hit.point, hit.normal);
+        }
+
+        const float ShotRange = 100f;
+        readonly RaycastHit[] _shotHits = new RaycastHit[16];
+        Vector3 ShotOrigin => rayOrigin ? rayOrigin.position : transform.position + Vector3.up * 1.6f;
+
+        internal Vector3 RifleTarget(LootItem gun, Vector3 replicatedLook)
+        {
+            // Remote camera transforms don't follow the owner's pitch.
+            Vector3 direction = IsOwner && rayOrigin ? rayOrigin.forward : replicatedLook;
+            var hit = TraceShot(direction, gun.transform, LeftHeldItem);
+            return hit.collider ? hit.point : ShotOrigin + direction * ShotRange;
+        }
+
+        RaycastHit TraceShot(Vector3 direction, Transform gun, LootItem left)
+        {
+            var hits = _shotHits;
+            int count = Physics.RaycastNonAlloc(ShotOrigin, direction, hits, ShotRange, ~0, QueryTriggerInteraction.Ignore);
+            if (count == hits.Length)
             {
+                // A full buffer is not guaranteed to include the closest surface.
+                hits = Physics.RaycastAll(ShotOrigin, direction, ShotRange, ~0, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+
+            float nearest = ShotRange;
+            RaycastHit hit = default;
+            for (int i = 0; i < count; i++)
+            {
+                var candidate = hits[i];
                 if (candidate.distance >= nearest || candidate.transform.IsChildOf(transform) ||
-                    candidate.collider.transform.IsChildOf(item.transform))
+                    candidate.collider.transform.IsChildOf(gun) ||
+                    (left && candidate.collider.transform.IsChildOf(left.transform)))
                     continue;
                 nearest = candidate.distance;
                 hit = candidate;
             }
-
-            if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
-                hit.rigidbody.AddForceAtPosition(shotDirection * 2f, hit.point, ForceMode.Impulse);
-            _serverHeld.PlayShotClientRpc(OwnerClientId, hit.point, hit.normal);
+            return hit;
         }
 
         [ServerRpc]
