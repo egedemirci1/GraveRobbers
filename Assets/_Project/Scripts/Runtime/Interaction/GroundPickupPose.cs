@@ -112,6 +112,20 @@ namespace GraveRobbers.Interaction
                 position.y += .045f * arc;
                 rotation *= Quaternion.AngleAxis(-5f * arc, Vector3.right);
             }
+            if (contacts != null && !released && loot.IsWeapon)
+            {
+                // Ground placement lays the gun on its side (+X along the floor normal).
+                // A straight pivot interpolation can sweep the muzzle below the landing plane.
+                var box = loot.CarryBox;
+                Vector3 scale = loot.transform.lossyScale;
+                Vector3 half = Vector3.Scale(box.size, scale) * .5f;
+                Vector3 center = Vector3.Scale(box.center, scale);
+                Vector3 normal = startRotation * Vector3.right;
+                Vector3 up = Quaternion.Inverse(rotation) * normal;
+                float radius = Vector3.Dot(half, new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)));
+                Vector3 travel = position + rotation * center - (start + startRotation * center);
+                position += normal * Mathf.Max(0f, radius - half.x - Vector3.Dot(travel, normal));
+            }
             if (animator != null)
             {
                 Transform left = animator.GetBoneTransform(HumanBodyBones.LeftHand);

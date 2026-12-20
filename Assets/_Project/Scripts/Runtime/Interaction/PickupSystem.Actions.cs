@@ -13,13 +13,25 @@ namespace GraveRobbers.Interaction
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
+            // E remains contextual. G always requests a ground drop, even over another pickup.
+            if (SeatedIndex < 0 && IsHolding && kb != null && kb.gKey.wasPressedThisFrame)
+            {
+                RequestDropServerRpc();
+                return;
+            }
             if (_lookFiller != null)
             {
                 if (kb != null && kb.eKey.wasPressedThisFrame)
+                {
                     RequestFillerServerRpc(false, _lookFiller.Open);
-                else if (mouse != null && mouse.leftButton.wasPressedThisFrame && _lookFiller.Open)
+                    return;
+                }
+                if (mouse != null && mouse.leftButton.wasPressedThisFrame && _lookFiller.Open &&
+                    RightHeldItem && RightHeldItem.fuelCan)
+                {
                     RequestFillerServerRpc(true, true);
-                return;
+                    return;
+                }
             }
             if (SeatedIndex >= 0 && _lookSeat && kb != null && kb.qKey.wasPressedThisFrame)
             {

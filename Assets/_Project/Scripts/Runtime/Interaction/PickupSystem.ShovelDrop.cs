@@ -167,14 +167,15 @@ namespace GraveRobbers.Interaction
             return false;
         }
 
-        static bool FindFloor(LootItem item, Vector3 point, out RaycastHit floor)
+        bool FindFloor(LootItem item, Vector3 point, out RaycastHit floor)
         {
             floor = default;
             float nearest = float.PositiveInfinity;
             foreach (var hit in Physics.RaycastAll(point + Vector3.up * .65f, Vector3.down, 1.05f,
                 ~0, QueryTriggerInteraction.Ignore))
             {
-                if (hit.distance >= nearest || hit.collider.transform.IsChildOf(item.transform)) continue;
+                if (hit.distance >= nearest || hit.collider.transform.IsChildOf(item.transform) ||
+                    hit.collider.transform.IsChildOf(transform)) continue;
                 nearest = hit.distance;
                 floor = hit;
             }

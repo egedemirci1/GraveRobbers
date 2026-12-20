@@ -48,7 +48,7 @@ Dar iç mekanlar, kapı kırma vs maymuncuk. Ağır kasalar ileride 2+ oyuncu bi
 
 ## 2.4. Fiziksel Eşya Taşıma (Prototype)
 
-- E ile al ve bırak. Sol tık kürekle kazı, silahla ateş için kullanılır.
+- E ile al ve bırak. Başka bir etkileşime bakarken de G ile doğrudan yere bırak. İki farklı eşya varsa önce sol eldeki bırakılır. Sol tık kürekle kazı, silahla ateş için kullanılır.
 - Sağ ve sol el birbirinden bağımsız eşya yuvalarıdır. Tek elli eşya bir eli, iki elli eşya iki eli birden kullanır.
 - İki farklı tek elli eşya aynı anda taşınabilir. İki elli eşya tutulurken başka bir eşya alınamaz.
 - Kapı açma gibi el isteyen etkileşimler için en az bir el boş olmalıdır. İki el doluyken kapı açılamaz.
@@ -61,7 +61,7 @@ Dar iç mekanlar, kapı kırma vs maymuncuk. Ağır kasalar ileride 2+ oyuncu bi
 - Sol el boşken karakter tabanca ve Uzi’yi iki elle tutar. Sol elde cep saati gibi tek elli bir eşya varken sağ elle tek elle ateş edilebilir.
 - Tek elle ateş ederken nişan kararlılığı azalır, geri tepme artar ve mermi saçılması genişler. Bu ayarlar silah türüne göre düzenlenebilir olmalıdır. Sol el doluyken şarjör değiştirme/doldurma yapılamaz.
 - Sol el boşalınca tabanca veya Uzi otomatik olarak çift el tutuşuna geçer.
-- M4, AK74, Benelli M4 ve M107 sağ elde tek elle ateş edebilir. RPG7, M249 ve M2 için iki el gerekir. Küçük bir eşya alındığında tüfek sağ elde, namlusu aşağıda ve görüş alanında kalır. Sol el eşyayı taşır. Bu sırada şarjör değiştirilemez ve araç kapısı açılamaz. Eşya yere veya kasaya bırakılınca sol el tüfeği yeniden kavrar.
+- M4, AK74, Benelli M4 ve M107 sağ elde tek elle ateş edebilir. RPG7, M249 ve M2 ile ateş için iki el gerekir. Alma sırası ne olursa olsun tüfek sağ elde, küçük eşya sol elde kalır. Ateş edebilen tüfek imlecin hedefini izler. Sol el doluyken şarjör değiştirilemez ve araç kapısı açılamaz. Eşya yere veya kasaya bırakılınca sol el tüfeği yeniden kavrar.
 - Elde tabanca ve sol elde eşya varken iki el de dolu sayılır; araç kapısı açılamaz. Silah kılıflı ve yalnız bir elde eşya varken boş el kapı etkileşimi için kullanılabilir.
 - E ile bakılan alınabilir eşya boş ele alınır; eller doluysa eldeki eşya bırakılır. İki elli eşya için iki elin de boş olması gerekir.
 - Nişangah sürekli açıktır ve ortada beyaz bir noktadır. Bakış, yerde duran ve kimsenin tutmadığı taşınabilir bir eşyanın üzerindeyken nokta parlar.

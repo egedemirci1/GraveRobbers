@@ -22,10 +22,12 @@ Bu testler tam rota sürüşünü kapsamıyor. Sonraki ortak test seed 7319 ile 
 - [ ] Bidonu önden ve iki çapraz açıdan al. Eğilme, sapı kavrama ve doğrulma anlarını birinci şahıs kamerasından kaydet. Gövdenin ilk göründüğü kareyi belirle.
 - [x] [Kamera takibi](Assets/_Project/Scripts/Runtime/Player/PlayerController.Camera.cs#L76) bidonu alırken ve bırakırken baş ve göğsün eğilme öncesi ve sonrası konumlarını kullanıyor. Gövdenin görünürlük kuralı korunuyor.
 - [ ] **Kabul** Dört karakterde de gövde görüşü kapatmaz, eller ve bidon sapı görünür. Kamera doğrulurken sıçramaz. Saat ve kürek alma hareketleri bozulmaz.
+- [ ] Silahsız yürüyüşte 0°, 30°, 60° ve 85° aşağı bakışı kaydet. Gövde görünürlüğü geçişinde titreme ve kamera sıçramasını kontrol et.
+- [ ] Durma, yürüme, koşma ve dönüş sırasında kol-gövde kesişmesini dört karakterde incele. Yerel ve uzak oyuncu görüntülerini karşılaştır.
 
 ### Faz B · Sağ elde tüfek, sol elde küçük eşya
 
-- [x] [Alma akışı](Assets/_Project/Scripts/Runtime/Interaction/PickupSystem.Items.cs#L35) küçük eşya alındığında tüfeği sağ elde tutuyor. Sol el boşalınca silahı tekrar destekliyor.
+- [x] [El seçimi](Assets/_Project/Scripts/Runtime/Interaction/PickupSystem.Items.cs#L202) her iki alma sırasında da küçük eşyayı sola, silahı sağa yerleştiriyor. G ile önce sol eldeki eşya bırakılıyor ve sol el silahı tekrar destekliyor.
 - [x] [Tutuşta](Assets/_Project/Scripts/Runtime/Interaction/CarryGrip.cs#L192) M4, AK74, Benelli M4 ve M107'nin namlusu tek ve çift elde imlecin hedeflediği noktaya yöneliyor. Tek elle ateşte saçılma ve geri tepme artıyor.
 - [ ] **Kabul** Yürürken ve dururken iki oyuncu da aynı elde aynı nesneyi görür. Sol el doluyken M4, AK74, Benelli M4 ve M107 sağ elle ateş edebilir. Sunucu şarjör değiştirmeyi ve araç kapısını açmayı engeller. Saat yere veya kasaya bırakılınca sol el tüfeğe döner. Tabanca ve Uzi tek elle ateş edebilir.
 

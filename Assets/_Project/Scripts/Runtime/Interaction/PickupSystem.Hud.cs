@@ -94,22 +94,33 @@ namespace GraveRobbers.Interaction
                 _prompt.Show(ItemName(_lookTarget), "E", "Al");
                 return;
             }
-            if (Time.unscaledTime < _heldHintUntil && DropItem is LootItem item)
+            LootItem weapon = RightHeldItem;
+            bool armed = weapon && weapon.IsWeapon;
+            bool occupied = armed && IsSingleHandWeapon(weapon);
+            if (occupied && !weapon.CanShootWithLeftOccupied)
             {
-                string use = item.IsShovel ? "Kaz" : item.IsWeapon ? "Ateş et" : null;
-                _prompt.Show(ItemName(item), "E", "Bırak", use);
+                _prompt.Show(ItemName(weapon), "G", "İki el gerekli · Sol elindekini bırak");
                 return;
             }
-            LootItem weapon = HeldItem;
-            if (weapon && weapon.IsWeapon)
+            if (armed && weapon.MagazineAmmo.Value == 0)
             {
-                if (IsSingleHandWeapon(weapon) && !weapon.CanShootWithLeftOccupied)
-                {
-                    _prompt.Show(ItemName(DropItem), "E", "Sol elindekini bırak");
-                    return;
-                }
-                bool canReload = weapon.MagazineAmmo.Value < weapon.MagazineCapacity && weapon.ReserveAmmo.Value > 0 &&
-                    (!LeftHeldItem || LeftHeldItem == weapon);
+                if (weapon.ReserveAmmo.Value == 0)
+                    _prompt.Show(ItemName(weapon), "G", "Mermi bitti · Silahı bırak");
+                else if (occupied)
+                    _prompt.Show("ŞARJÖR BOŞ", "G", "Doldurmak için sol elindekini bırak");
+                else
+                    _prompt.Show("ŞARJÖR BOŞ", "R", $"Doldur · Yedek {weapon.ReserveAmmo.Value}");
+                return;
+            }
+            if (Time.unscaledTime < _heldHintUntil && DropItem is LootItem item)
+            {
+                string use = item.IsShovel ? "Kaz" : armed ? "Ateş et" : null;
+                _prompt.Show(ItemName(item), "G", "Bırak", use);
+                return;
+            }
+            if (armed)
+            {
+                bool canReload = !occupied && weapon.MagazineAmmo.Value < weapon.MagazineCapacity && weapon.ReserveAmmo.Value > 0;
                 string action = canReload ? $"Doldur {weapon.MagazineAmmo.Value}/{weapon.ReserveAmmo.Value}" :
                     $"Şarjör {weapon.MagazineAmmo.Value}/{weapon.MagazineCapacity}";
                 _prompt.Show(ItemName(weapon), canReload ? "R" : null, action, "Ateş et");
@@ -136,7 +147,8 @@ namespace GraveRobbers.Interaction
             else if (_lookTarget)
                 _reticle.Set(AimCue.Use);
             else if (SeatedIndex < 0 && item && item.IsWeapon)
-                _reticle.Set(IsSingleHandWeapon(item) && !item.CanShootWithLeftOccupied ? AimCue.Dot : AimCue.Weapon, item.Kick);
+                _reticle.Set(item.MagazineAmmo.Value == 0 || (IsSingleHandWeapon(item) && !item.CanShootWithLeftOccupied)
+                    ? AimCue.Dot : AimCue.Weapon, item.Kick);
             else if (SeatedIndex < 0 && item && item.IsShovel && _nearGround)
                 _reticle.Set(AimCue.Ground);
             else

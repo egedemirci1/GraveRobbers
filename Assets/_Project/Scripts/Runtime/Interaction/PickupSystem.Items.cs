@@ -16,7 +16,8 @@ namespace GraveRobbers.Interaction
                 !lootNet.TryGetComponent(out LootItem loot))
                 return;
 
-            if (!CanPickupItem(loot)) return;
+            var plan = PlanPickup(loot, _serverHeld, _serverLeftHeld, _serverHolsteredWeapon);
+            if (plan == HandPlan.Blocked) return;
 
             if (InTransit || SeatedIndex >= 0 || !TryPickupApproach(loot, out Vector3 contact))
                 return;
@@ -24,17 +25,13 @@ namespace GraveRobbers.Interaction
             if (holdPoint == null)
                 return;
 
-            bool moveRightItemToLeft = _serverHeld && _serverHeld.OneHanded &&
-                _serverLeftHeld == null && loot.CanFireOneHanded;
-
             // First ServerRpc processed for this loot wins; others get false.
             Vector3 position = loot.transform.position;
             Quaternion rotation = loot.transform.rotation;
             if (!loot.ServerTryBeginHold(holdPoint, OwnerClientId))
                 return;
 
-            bool leftHand = _serverHeld && (!_serverLeftHeld || _serverLeftHeld == _serverHeld);
-            if (moveRightItemToLeft)
+            if (plan == HandPlan.MoveRightToLeft)
             {
                 LootItem previousRight = _serverHeld;
                 _serverHeld = loot;
@@ -42,7 +39,7 @@ namespace GraveRobbers.Interaction
                 _serverLeftHeld = previousRight;
                 _leftHeldLootRef.Value = previousRight.NetworkObject;
             }
-            else if (leftHand)
+            else if (plan == HandPlan.Left)
             {
                 _serverLeftHeld = loot;
                 _leftHeldLootRef.Value = loot.NetworkObject;
@@ -51,7 +48,7 @@ namespace GraveRobbers.Interaction
             {
                 _serverHeld = loot;
                 _heldLootRef.Value = loot.NetworkObject;
-                if (!loot.OneHanded && _serverLeftHeld == null)
+                if (plan == HandPlan.Both)
                 {
                     _serverLeftHeld = loot;
                     _leftHeldLootRef.Value = loot.NetworkObject;
@@ -199,19 +196,28 @@ namespace GraveRobbers.Interaction
 
         bool IsServerHolding(LootItem loot) => loot && (loot == _serverHeld || loot == _serverLeftHeld);
 
-        bool CanPickupItem(LootItem loot)
+        enum HandPlan { Blocked, Right, Left, Both, MoveRightToLeft }
+
+        bool CanPickupItem(LootItem loot) =>
+            PlanPickup(loot, RightHeldItem, LeftHeldItem, HolsteredWeapon) != HandPlan.Blocked;
+
+        // UI and server use the same slot rules. A support hand is not a second item.
+        static HandPlan PlanPickup(LootItem item, LootItem right, LootItem left, LootItem back)
         {
-            LootItem current = HeldItem;
-            LootItem right = RightHeldItem;
-            if (!loot || loot.IsHeld.Value) return false;
-            if (right && right.IsWeapon)
-                return (!LeftHeldItem || LeftHeldItem == right) && loot.OneHanded && !loot.IsWeapon;
-            if (!HasFreeHand) return false;
-            if (!IsHolding) return !HolsteredWeapon || loot.OneHanded;
-            bool firearmFitsRight = loot.CanFireOneHanded &&
-                (!right || (right.OneHanded && HasFreeHand));
-            return current && current.OneHanded &&
-                (loot.OneHanded || firearmFitsRight);
+            if (!item || item.IsHeld.Value || (back && (!item.OneHanded || item.IsWeapon)))
+                return HandPlan.Blocked;
+            if (!right && !left)
+                return item.OneHanded ? HandPlan.Right : HandPlan.Both;
+            if (right && left && right != left) return HandPlan.Blocked;
+
+            var held = right ? right : left;
+            if (held.IsWeapon)
+                return right && item.OneHanded && !item.IsWeapon ? HandPlan.Left : HandPlan.Blocked;
+            if (!held.OneHanded) return HandPlan.Blocked;
+            if (item.IsWeapon)
+                return right ? HandPlan.MoveRightToLeft : HandPlan.Right;
+            if (!item.OneHanded) return HandPlan.Blocked;
+            return right ? HandPlan.Left : HandPlan.Right;
         }
 
         bool IsWithinReach(LootItem loot) => TryPickupApproach(loot, out _);

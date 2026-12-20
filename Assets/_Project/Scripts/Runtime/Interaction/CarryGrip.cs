@@ -189,7 +189,16 @@ namespace GraveRobbers.Interaction
                         if (!singleHandWeapon)
                             anchor = WeaponGrip.ReachableContact(left, anchor + separation, right) - separation;
                     }
-                    if (!loot.CanFireOneHanded && loot.CanShootWithLeftOccupied &&
+                    // Bring the grip forward as the barrel tips down. A rearward elbow
+                    // pole otherwise pulls the support forearm through the chest.
+                    float downLook = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(25f, 70f, pitch)) * (1f - reload);
+                    if (downLook > 0f)
+                    {
+                        Vector3 ready = axis + forward * .42f + right * (singleHandWeapon ? .24f : .13f);
+                        ready.y = shoulders - .12f;
+                        anchor = Vector3.Lerp(anchor, WeaponGrip.ReachableContact(rightHand, ready), downLook);
+                    }
+                    if (!loot.CanFireOneHanded && (!singleHandWeapon || loot.CanShootWithLeftOccupied) &&
                         player.TryGetComponent(out PickupSystem pickup))
                     {
                         Quaternion look = Quaternion.LookRotation(forward) * Quaternion.Euler(pitch, 0f, 0f);
@@ -212,6 +221,7 @@ namespace GraveRobbers.Interaction
                     Vector3 origin = anchor - rotation * r;
                     loot.PlaceAt(origin, rotation * local);
                     Vector3 bend = Vector3.Lerp(Vector3.down, -forward, Mathf.Clamp01(posePitch / 52f));
+                    bend = Vector3.Lerp(bend, Vector3.down + forward * .32f, downLook);
                     if (!singleHandWeapon)
                     {
                         Vector3 support = origin + rotation * l;

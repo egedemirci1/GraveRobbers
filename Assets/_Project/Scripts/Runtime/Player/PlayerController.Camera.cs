@@ -39,11 +39,15 @@ namespace GraveRobbers.Player
             }
 
             // Use the controller as the stable eye frame. Lean forward only when looking at the feet.
+            // Keep the eye ahead of the chest but behind the grip. This offset
+            // follows view pitch only, never the changing shoulder positions.
             float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 85f, _pitch));
+            _weaponView = Mathf.MoveTowards(_weaponView, _pickup && _pickup.IsHoldingWeapon ? 1f : 0f, Time.deltaTime * 6f);
             float height = _controller != null ? _controller.height * .93f : 1.67f;
-            cameraTransform.localPosition = new Vector3(0f, height, Mathf.Lerp(.10f, .28f, down));
+            cameraTransform.localPosition = new Vector3(0f, height, .10f + down * Mathf.Lerp(.18f, .135f, _weaponView));
         }
 
+        float _weaponView;
         Vector3 _digEyeOffset, _digEyeVelocity;
         float _digTilt, _digTiltVelocity;
         bool _pickupCameraActive;
@@ -113,10 +117,11 @@ namespace GraveRobbers.Player
             cameraTransform.position += transform.TransformDirection(offset);
 
             float tilt = Mathf.Clamp(focusPitch - _pitch, 0f, 26f) * bend;
+            float roll = -2f * side * bend * (1f - _weaponView);
             if (_camera != null && _camera.transform != cameraTransform)
-                _camera.transform.localRotation = Quaternion.Euler(_digTilt + tilt, 0f, -2f * side * bend);
+                _camera.transform.localRotation = Quaternion.Euler(_digTilt + tilt, 0f, roll);
             else
-                cameraTransform.localRotation = Quaternion.Euler(_pitch + tilt, 0f, -2f * side * bend);
+                cameraTransform.localRotation = Quaternion.Euler(_pitch + tilt, 0f, roll);
         }
 
         // Called after shovel IK every frame, including recovery after the stroke.
