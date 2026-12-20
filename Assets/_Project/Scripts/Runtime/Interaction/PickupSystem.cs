@@ -168,17 +168,9 @@ namespace GraveRobbers.Interaction
             _holsteredWeaponRef.OnValueChanged -= OnHeldChanged;
             _seatIndex.OnValueChanged -= OnSeatChanged;
 
-            // Only this player's loot — other players' holds are untouched.
-            while (IsServer && (_serverHeld != null || _serverLeftHeld != null || _serverHolsteredWeapon != null))
-            {
-                if (_serverHeld != null || _serverLeftHeld != null)
-                    ServerReleaseHeld(_serverHeld != null ? _serverHeld : _serverLeftHeld);
-                else
-                    ServerReleaseHolsteredWeapon();
-            }
-
             if (IsServer)
             {
+                ReleaseOnDespawn();
                 PickupVehicle.Current?.ReleaseSender(this);
                 VehicleSeatRig.Release(OwnerClientId);
             }

@@ -181,13 +181,20 @@ namespace GraveRobbers.Interaction
             _holsteredWeaponRef.Value = default;
         }
 
-        void ServerReleaseHolsteredWeapon()
+        void ReleaseOnDespawn()
         {
-            var weapon = _serverHolsteredWeapon;
-            if (!IsServer || !weapon) return;
-            _serverHolsteredWeapon = null;
+            // Shutdown can despawn loot first. Never transfer items between hands or
+            // re-equip the holstered weapon while tearing down the player.
+            var right = _serverHeld;
+            var left = _serverLeftHeld;
+            var back = _serverHolsteredWeapon;
+            _serverHeld = _serverLeftHeld = _serverHolsteredWeapon = null;
+            _heldLootRef.Value = default;
+            _leftHeldLootRef.Value = default;
             _holsteredWeaponRef.Value = default;
-            weapon.ServerTryEndHold(OwnerClientId);
+            if (right && right.IsSpawned) right.ServerTryEndHold(OwnerClientId);
+            if (left && left != right && left.IsSpawned) left.ServerTryEndHold(OwnerClientId);
+            if (back && back.IsSpawned) back.ServerTryEndHold(OwnerClientId);
         }
 
         bool IsServerHolding(LootItem loot) => loot && (loot == _serverHeld || loot == _serverLeftHeld);
