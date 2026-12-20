@@ -101,6 +101,18 @@ A–C tamamlandıktan sonra aşağıdaki sıraya dön. Küçük eşya alımında
 - [ ] Kılıflama, çekme, nişan, ateş ve doldurma sırasında sol elin temasını ve kameranın silahla kesişmesini kontrol et.
 - [ ] Kazı, yakıt doldurma ve koltuk geçişlerini gecikme altında kes. Yerel kamera normale dönmeli, uzaktaki oyuncuda takılı poz kalmamalı.
 
+## Aday faz · Özel ekipman, lanet kartları ve ekonomi
+
+Bu bölüm paylaşılan tasarım taslağından alınan önerileri içerir. **Tümü revizyona açıktır.** Kapsam, adlar, etkiler, fiyatlar ve süreler oyun testlerinden sonra değiştirilebilir. İlk liste kesinleşmiş üretim kapsamı değildir.
+
+- [ ] **İçerik seçimi.** Lanetli kürek, fırlatılabilir balta, yanan mezar kılıcı ve şok cihazı fikirlerini tema, üretim maliyeti ve iki el kuralı açısından değerlendir. Öncelikleri küçük bir oynanabilir kesit için belirle.
+- [ ] **Kartlar.** Bumerang Mührü ve Mıknatıs Ayak fikirlerini olumlu ve olumsuz kart örnekleri olarak değerlendir. Etki süresi, kullanım sayısı ve ekip üzerindeki sonuçları testlerle belirle.
+- [ ] **Takım desteği.** Elle canlandırma ve sınırlı kaynak kullanan destek ekipmanı için süre, risk ve takım iletişimini değerlendir.
+- [ ] **Ekonomi.** Tüccar, satış, ikmal ve yükseltme döngüsünü planla. İkinci el satış için %40–50 başlangıç önerisini, eşya kaybını ve kart şarjlarını test et. Yakıt paylaşımı ve başlangıç ekipmanı sahipliği kararlarını mevcut GDD ile karşılaştır.
+- [ ] **Sonraki içerik.** Köpük şişesi, kurmalı oyuncak veya kasetçalar, ağır araç ve ek kart fikirlerini ilk oyun testinden sonra değerlendir. Hayalet Kamyonetçi, Çift Kalp ve Ters Geri Tepme geçici adlardır.
+- [ ] **Teknik kapsam.** Eşya sahipliği, iki el yuvası, kart etkisinin başlangıcı ve bitişi, satış ve kayıt işlemlerini sunucuda doğrula. Kopma ve yeniden bağlanmada kaynakların çoğalmadığını kontrol et.
+- [ ] **Tema geliştirme.** Yeni fikirleri mezarlık, lanet, gece yolculuğu, benzinlik ve korku-komedi temalarından üret. Kültürel köken zorunlu değildir. Oyunun atmosferine uymayan fikirleri ele.
+
 ## Önerilen ilk üç teslim
 
 1. **Güvenilir taşıma ve sürüş.** Faz 1–3 için P1 maddeleri; özellikle eşya bırakmanın dar alan, yığın ve açık zemindeki kabul testleri; ve [seed 7319 istasyon testi](GELISTIRME_ONCELIKLERI.md#L5).
