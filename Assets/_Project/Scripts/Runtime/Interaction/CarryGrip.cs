@@ -53,6 +53,11 @@ namespace GraveRobbers.Interaction
                 : player.position.y + 1.46f;
             Vector3 rear = axis + forward * near;
 
+            if (loot.IsGrenade)
+            {
+                GrenadePose.Carry(loot, rightHand, left, axis, shoulders, rotation);
+                return;
+            }
             if (loot.OneHanded)
             {
                 Vector3 hip = axis;
@@ -106,42 +111,68 @@ namespace GraveRobbers.Interaction
                     }
                     if (digPhase >= 0 && digPhase < 1)
                     {
-                        // Wind up, drive the tip down, lever the blade back, then recover.
-                        float lift = Ease(digPhase, 0, .24f);
-                        float strike = Ease(digPhase, .24f, .48f);
-                        float scoop = Ease(digPhase, .54f, .77f);
-                        float recover = Ease(digPhase, .77f, 1f);
-                        float lean = strike * (1 - recover);
+                        float reach = Ease(digPhase, 0f, .31f);
+                        float push = Ease(digPhase, .30f, .54f);
+                        float lift = Ease(digPhase, .54f, .76f);
+                        float tip = Ease(digPhase, .72f, .84f);
+                        float recover = Ease(digPhase, .84f, 1f);
+                        float weight = reach * (1f - recover);
+                        float lean = weight * (1f - .76f * lift);
+                        GroundPickupPose.DigCrouch(character, forward, lean);
                         Transform spine = Find(character, "spine.001");
-                        if (spine != null)
-                            spine.rotation = rotation * Quaternion.Euler(lean * (53 - 38 * scoop),
-                                (lift * 12 - strike * 18 - scoop * 9) * (1 - recover), 0)
-                                * Quaternion.Inverse(rotation) * spine.rotation;
+                        if (spine)
+                            spine.rotation = rotation * Quaternion.Euler(lean * (36f + 6f * push),
+                                weight * (5f - 14f * lift), 0f) * Quaternion.Inverse(rotation) * spine.rotation;
 
-                        Vector3 handle = Vector3.Lerp(new Vector3(.28f, 1.44f, .23f),
-                            new Vector3(.075f, 1.08f, .39f), strike);
-                        handle = Vector3.Lerp(handle, new Vector3(.28f, .96f, .19f), scoop);
-                        float weight = lift * (1 - recover);
-                        grip = Vector3.Lerp(grip, player.position + rotation * handle, weight);
-                        Vector3 direction = Vector3.Slerp(new Vector3(-.58f, -.21f, .79f),
-                            new Vector3(-.09f, -.97f, .23f), strike);
-                        direction = Vector3.Slerp(direction, new Vector3(-.51f, -.22f, .83f), scoop);
-                        Quaternion swing = Quaternion.LookRotation(rotation * direction, -forward);
+                        // Slide along the surface before levering the blade up and rolling it out.
+                        Vector3 handle = new(.16f, .87f - .065f * push, .13f + .23f * push);
+                        handle = Vector3.Lerp(handle, new Vector3(.24f, .98f, .28f), lift);
+                        Vector3 stroke = player.position + rotation * handle;
+                        float length = (box.center.z + box.size.z * .5f) * scale.z - r.z;
+                        Vector3 travel = rotation * Quaternion.Euler(0f, -8f - 24f * lift, 0f) * Vector3.forward;
+                        float ground = GroundHeight(player, stroke + travel * .92f);
+                        l.z -= .33f * lean;
+                        Quaternion swing = Quaternion.identity;
+                        // Refit the angle after the arm limits move the handle.
+                        for (int pass = 0; pass < 3; pass++)
+                        {
+                            float slope = Mathf.Clamp((stroke.y - ground + .025f) / length, .25f, .94f);
+                            float angle = Mathf.Lerp(Mathf.Asin(slope) * Mathf.Rad2Deg, 9f, lift);
+                            swing = Quaternion.LookRotation(travel) * Quaternion.Euler(angle, 0f, 75f * tip);
+                            Vector3 span = swing * (l - r);
+                            stroke = WeaponGrip.ReachableContact(left, stroke + span) - span;
+                            stroke = WeaponGrip.ReachableContact(rightHand, stroke);
+                        }
+                        grip = Vector3.Lerp(grip, stroke, weight);
                         orientation = Quaternion.Slerp(orientation, swing, weight);
                         shaft = orientation * Vector3.forward;
-                        // Slide the supporting hand up the shaft to keep both arms in reach.
-                        l.z -= .32f * lean * (1 - scoop);
                     }
                     Vector3 offset = orientation * (l - r);
                     grip = WeaponGrip.ReachableContact(left, grip + offset) - offset;
                     grip = WeaponGrip.ReachableContact(rightHand, grip);
                     loot.PlaceAt(grip - orientation * r, orientation);
-                    WeaponGrip.Plant(left, grip + offset, Vector3.down, forward, -right, Vector3.down);
+                    WeaponGrip.GripShaft(left, grip + offset, shaft, right, l.z - r.z);
                     WeaponGrip.Plant(rightHand, grip, orientation * Vector3.up, shaft, right, Vector3.down);
+                    WeaponGrip.ShovelArmRoll(left, -1f, 1f - release);
+                    WeaponGrip.ShovelArmRoll(rightHand, 1f, 1f - release);
                     return;
                 }
                 if (loot.IsWeapon)
                 {
+                    if (loot.IsLauncher)
+                    {
+                        LauncherPose.Apply(player, loot, rightHand, singleHandWeapon ? null : left, axis,
+                            shoulders, rotation, reload, reloadPhase, lowered);
+                        return;
+                    }
+                    // The Benelli fore-end is centred under the tube. Its grip is 28 mm wide.
+                    bool wrapGrip = GripTightness(loot) > 0f;
+                    bool benelli = loot.name.StartsWith("Weapon_Bennelli_M4", System.StringComparison.OrdinalIgnoreCase);
+                    if (benelli)
+                    {
+                        l = local * Vector3.Scale(new Vector3(0f, -.052f, -.078f), scale);
+                        r = local * Vector3.Scale(new Vector3(-.014f, -.103f, .205f), scale);
+                    }
                     // Follow the avatar's facing. Anchor the hands, not the end of the box.
                     float span = l.z - r.z;
                     float behind = half.z + box.center.z * scale.z + r.z;
@@ -195,16 +226,25 @@ namespace GraveRobbers.Interaction
                     if (downLook > 0f)
                     {
                         Vector3 ready = axis + forward * .42f + right * (singleHandWeapon ? .24f : .13f);
-                        ready.y = shoulders - .12f;
+                        ready.y = shoulders - .20f;
                         anchor = Vector3.Lerp(anchor, WeaponGrip.ReachableContact(rightHand, ready), downLook);
                     }
-                    if (!loot.CanFireOneHanded && (!singleHandWeapon || loot.CanShootWithLeftOccupied) &&
+                    if ((!singleHandWeapon || loot.CanShootWithLeftOccupied) &&
                         player.TryGetComponent(out PickupSystem pickup))
                     {
                         Quaternion look = Quaternion.LookRotation(forward) * Quaternion.Euler(pitch, 0f, 0f);
                         Vector3 target = pickup.RifleTarget(loot, look * Vector3.forward);
                         Vector3 muzzle = local * Vector3.Scale(loot.flashPoint, scale) - r;
                         Quaternion recoil = Quaternion.Euler(-7f * kick, 0f, 0f);
+                        // Keep the support forearm in front of the eyes as the barrel goes vertical.
+                        // Move the grip before convergence so the muzzle still tracks the sight ray.
+                        float overhead = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-35f, -78f, pitch))
+                            * (1f - reload) * longPose;
+                        if (!singleHandWeapon && overhead > 0f)
+                        {
+                            Vector3 raised = shoulder - right * .09f + forward * .39f - Vector3.up * .085f;
+                            anchor = Vector3.Lerp(anchor, raised, overhead);
+                        }
                         Quaternion aligned = AlignBarrel(look, anchor, muzzle, target) * recoil;
                         if (!singleHandWeapon)
                         {
@@ -225,12 +265,28 @@ namespace GraveRobbers.Interaction
                     if (!singleHandWeapon)
                     {
                         Vector3 support = origin + rotation * l;
+                        // Seat the palm against the narrower handguards without shifting the muzzle.
+                        if (wrapGrip && !IsM107(loot)) support -= down * (benelli ? .018f : .014f);
                         // Draw the support hand down, seat the magazine, then return to the fore-end.
                         float pull = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.2f, .68f, reloadPhase));
                         Vector3 magazine = anchor + aim * .055f + down * (.105f + .18f * pull) - right * (.045f + .09f * pull);
-                        WeaponGrip.Plant(left, Vector3.Lerp(support, magazine, reload), down, aim, -right, bend);
+                        // Wrap across the fore-end instead of laying the fingers along the barrel.
+                        Vector3 wrap = Vector3.Slerp(aim, rotation * Vector3.right, (wrapGrip ? .88f : .72f) * (1f - reload));
+                        WeaponGrip.Plant(left, Vector3.Lerp(support, magazine, reload), down, wrap, -right, bend,
+                            wrapGrip ? 1f - reload : 0f);
                     }
-                    WeaponGrip.Plant(rightHand, anchor, right, aim, right, bend);
+                    // Let the firing elbow swing out as the muzzle drops. Keeping both
+                    // elbows down here points the fingers back up through the trigger guard.
+                    Vector3 firingGuide = Vector3.Lerp(bend, right * .42f + Vector3.up * .24f, downLook);
+                    bool hasTrigger = benelli || IsM107(loot);
+                    if (!hasTrigger || reload > 0f || !rightHand || !rightHand.Find("hand.R_end"))
+                        WeaponGrip.Plant(rightHand, anchor, rotation * Vector3.right, aim, right, firingGuide);
+                    if (hasTrigger && reload < 1f)
+                    {
+                        var trigger = new Vector3(0f, -.055f, benelli ? .137f : .128f);
+                        WeaponGrip.TriggerHand(rightHand, loot.transform.TransformPoint(trigger),
+                            rotation, right, firingGuide, 1f - reload);
+                    }
                     return;
                 }
 
@@ -259,7 +315,21 @@ namespace GraveRobbers.Interaction
         internal static Vector3 CanWrist(Transform hand, Vector3 fingers, Vector3 normal) =>
             WeaponGrip.WristOffset(hand, fingers, normal) - normal * .009f;
 
-        static Quaternion AlignBarrel(Quaternion look, Vector3 grip, Vector3 muzzle, Vector3 target)
+        internal static bool IsM107(LootItem loot) =>
+            loot.name.StartsWith("Weapon_M107", System.StringComparison.OrdinalIgnoreCase);
+
+        // Blend toward the smaller curl radius for narrow fore-ends.
+        internal static float GripTightness(LootItem loot)
+        {
+            string model = loot.name;
+            if (loot.IsLauncher) return .34f;
+            if (model.StartsWith("Weapon_Bennelli_M4", System.StringComparison.OrdinalIgnoreCase)) return .78f;
+            if (model.StartsWith("Weapon_M4_8", System.StringComparison.OrdinalIgnoreCase)) return .48f;
+            if (model.StartsWith("Weapon_AK74", System.StringComparison.OrdinalIgnoreCase)) return .56f;
+            return IsM107(loot) ? .45f : 0f;
+        }
+
+        internal static Quaternion AlignBarrel(Quaternion look, Vector3 grip, Vector3 muzzle, Vector3 target)
         {
             // Rotate about the palm. The barrel line is offset from the grip in both X and Y.
             Vector3 delta = target - grip;
@@ -279,6 +349,22 @@ namespace GraveRobbers.Interaction
 
             float range = pitch > 0f ? 24f : 33f;
             return Mathf.Sign(pitch) * (start + range * (float)System.Math.Tanh(excess / range));
+        }
+
+        static readonly RaycastHit[] SoilHits = new RaycastHit[12];
+
+        static float GroundHeight(Transform player, Vector3 point)
+        {
+            Vector3 origin = new(point.x, player.position.y + .75f, point.z);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, SoilHits, 1.5f, ~0, QueryTriggerInteraction.Ignore);
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = SoilHits[i];
+                if (!hit.rigidbody && hit.normal.y >= .7f && !hit.transform.IsChildOf(player))
+                    nearest = Mathf.Min(nearest, hit.distance);
+            }
+            return float.IsInfinity(nearest) ? player.position.y : origin.y - nearest;
         }
 
         static float Ease(float phase, float start, float end) =>

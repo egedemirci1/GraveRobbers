@@ -34,6 +34,7 @@ namespace GraveRobbers.Interaction
             EnsureHud();
             _reticle.Set(AimCue.Hidden);
             _prompt.SetExitHint(SeatedIndex >= 0 && !InTransit && _leaving < 0 && !IsPouring);
+            if (DigPhase is >= 0 and < 1 && ShowGravePrompt()) return;
             if (InTransit || NetworkManager.ServerTime.Time < _doorUntil || DigPhase is >= 0 and < 1)
             {
                 _prompt.Hide();
@@ -52,6 +53,7 @@ namespace GraveRobbers.Interaction
                 return;
             }
             UpdateReticle();
+            if (ShowGravePrompt()) return;
             if (_lookBed)
             {
                 if (_bedSpace) _prompt.Show("KAMYONET KASASI", "E", "Kasaya bırak");
@@ -95,6 +97,11 @@ namespace GraveRobbers.Interaction
                 return;
             }
             LootItem weapon = RightHeldItem;
+            if (weapon && weapon.IsGrenade)
+            {
+                _prompt.Show(ItemName(weapon), "G", "Bırak", "Fırlat");
+                return;
+            }
             bool armed = weapon && weapon.IsWeapon;
             bool occupied = armed && IsSingleHandWeapon(weapon);
             if (occupied && !weapon.CanShootWithLeftOccupied)
@@ -212,7 +219,8 @@ namespace GraveRobbers.Interaction
             {
                 key = null;
                 action = tank.Moving ? (tank.Open ? "Açılıyor…" : "Kapanıyor…") :
-                    PourTime < FlowStart ? "Hazırlanıyor…" : PourTime < FlowEnd ? "Dolduruluyor…" : "Tamamlandı";
+                    PourTime < FuelFlow.Start ? "Hazırlanıyor…" :
+                    PourTime < FuelFlow.Finished ? "Dolduruluyor…" : "Tamamlandı";
             }
             else if (!HasFreeHand && canMl < 0)
             {

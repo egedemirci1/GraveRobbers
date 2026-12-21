@@ -18,7 +18,8 @@ namespace GraveRobbers.World
             _trees = new RouteLayout.Stream(_section.Seed ^ 0x53A917);
         }
 
-        public void Build(Transform parent, Material[] palette, GameObject cemetery, GameObject station)
+        public void Build(Transform parent, Material[] palette, GameObject cemetery, GameObject station,
+            SeededRoute digRoute)
         {
             var previous = _rows[0] = Row(0);
             for (int z = 1; z <= RouteLayout.End; z++)
@@ -36,7 +37,7 @@ namespace GraveRobbers.World
             Forest();
             if (_section.Biome.kind == BiomeKind.Farmland) Farms();
             if (_section.Biome.kind == BiomeKind.Highlands) Highlands();
-            Landmarks(parent, cemetery, station);
+            Landmarks(parent, cemetery, station, palette, digRoute);
             _land.Create(parent, "Driveable terrain", palette, true);
             _detail.Create(parent, "Road markings", palette, false);
             _props.Create(parent, "Forest and blockout", palette, true);
@@ -113,18 +114,31 @@ namespace GraveRobbers.World
             return Vector3.Lerp(a, b, Mathf.InverseLerp(a.x, b.x, x));
         }
 
-        void Landmarks(Transform parent, GameObject cemetery, GameObject station)
+        void Landmarks(Transform parent, GameObject cemetery, GameObject station, Material[] palette, SeededRoute digRoute)
         {
             var grave = Point(-24, RouteLayout.Cemetery);
             var pump = Point(_layout.Spine(RouteLayout.Station) + 16, RouteLayout.Station);
-            if (_section.HasCemetery) Site(parent, "Cemetery", cemetery, grave, 90);
+            if (_section.HasCemetery)
+            {
+                Transform site = Site(parent, "Cemetery", cemetery, grave, 90);
+                if (digRoute && cemetery)
+                {
+                    // A custom cemetery supplies an empty anchor in place of its first mound.
+                    Transform marker = site.GetChild(0).Find("Grave_0");
+                    if (marker) DigSite.Create(marker, Vector3.zero, digRoute, _section.Index, palette);
+                    else Debug.LogWarning("Cemetery needs a Grave_0 anchor for digging.", site);
+                }
+            }
             if (_section.HasStation) Site(parent, "Station", station, pump, -90);
             if (_section.HasCemetery && !cemetery)
             {
                 for (int i = 0; i < 6; i++)
                 {
                     Vector3 p = grave + new Vector3(-5 * (i % 2), 0, (i / 2 - 1) * 6);
-                    _props.Box(p, new Vector3(2.6f, .3f, 1.3f), Surface.Gravel);
+                    if (i == 0 && digRoute)
+                        DigSite.Create(parent, p, digRoute, _section.Index, palette);
+                    else
+                        _props.Box(p, new Vector3(2.6f, .3f, 1.3f), Surface.Gravel);
                     _props.Box(p - Vector3.right * 1.2f + Vector3.up * .6f,
                         new Vector3(.3f, 1.5f, 1), Surface.Stone);
                 }
@@ -201,13 +215,14 @@ namespace GraveRobbers.World
             }
         }
 
-        static void Site(Transform parent, string name, GameObject prefab, Vector3 position, float yaw)
+        static Transform Site(Transform parent, string name, GameObject prefab, Vector3 position, float yaw)
         {
             var anchor = new GameObject(name).transform;
             anchor.SetParent(parent, false);
             anchor.localPosition = position;
             anchor.localRotation = Quaternion.Euler(0, yaw, 0);
             if (prefab) Object.Instantiate(prefab, anchor, false);
+            return anchor;
         }
     }
 }

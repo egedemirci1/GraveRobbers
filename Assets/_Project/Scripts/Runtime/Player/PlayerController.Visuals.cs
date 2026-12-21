@@ -70,9 +70,12 @@ namespace GraveRobbers.Player
         {
             _visual = visual;
             _headBone = FindNamed(visual, "spine.006");
+            _digNeck = FindNamed(visual, "spine.005");
             if (_headBone == null)
                 _headBone = FindHead(visual);
             var animator = visual.GetComponentInChildren<Animator>(true);
+            if (!_digNeck && animator && animator.isHuman)
+                _digNeck = animator.GetBoneTransform(HumanBodyBones.Neck);
             _pickupHead = animator && animator.isHuman
                 ? animator.GetBoneTransform(HumanBodyBones.Head) : _headBone;
             _pickupChest = FindNamed(visual, "spine.003");

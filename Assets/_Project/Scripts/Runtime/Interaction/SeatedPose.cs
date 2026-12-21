@@ -303,8 +303,9 @@ namespace GraveRobbers.Interaction
                 WeaponGrip.PoseHand(hand, forward, right * sign);
                 hand.rotation = Quaternion.Slerp(rest, hand.rotation, release);
             }
-            if (_player != null)
-                _player.FollowSeatedEyes(Quaternion.Slerp(facing, torso, .45f * (close + pull)), body);
+            if (_player != null && _player.IsOwner)
+                _player.FollowSeatedEyes(outside,
+                    _exiting ? seat.ExitRotation : facing, body, _exiting);
         }
 
         void GripWheel(Transform wheel, HumanBodyBones bone, Vector3 side, float sign)

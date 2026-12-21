@@ -95,8 +95,16 @@ namespace GraveRobbers.Player
 
         void HandleLook()
         {
-            if (cameraTransform == null || (_pickup != null && (_pickup.IsPlacing || _pickup.IsGroundPickingUp)))
+            if (cameraTransform == null)
                 return;
+
+            UpdateWeaponView();
+            if (_pickup != null && (_pickup.IsPlacing || _pickup.IsGroundPickingUp))
+            {
+                if (_pitch > DownLimit)
+                    ApplyLookDelta(0f, 0f);
+                return;
+            }
 
             // Esc ile bilinçli açıldıysa bakışı durdur; kilit başarısız olsa bile bakış çalışsın.
             if (lockCursor && !_wantCursorLock)
@@ -111,7 +119,7 @@ namespace GraveRobbers.Player
             if (look.sqrMagnitude < 0.0001f && _lookAction != null)
                 look = _lookAction.ReadValue<Vector2>();
 
-            if (look.sqrMagnitude < 0.0001f)
+            if (look.sqrMagnitude < 0.0001f && _pitch <= DownLimit)
                 return;
 
             float yaw = look.x * lookSensitivity;
@@ -127,7 +135,7 @@ namespace GraveRobbers.Player
                 transform.Rotate(0f, yaw, 0f);
 
             _pitch = Mathf.Clamp(_pitch - pitchDelta,
-                IsSeated ? -seatLookUp : minPitch, IsSeated ? seatLookDown : maxPitch);
+                IsSeated ? -seatLookUp : minPitch, DownLimit);
             _lookPitch.Value = (short)Mathf.RoundToInt(_pitch * 10f);
             cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
         }

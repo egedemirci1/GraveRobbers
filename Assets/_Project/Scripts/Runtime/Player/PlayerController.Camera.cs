@@ -7,20 +7,47 @@ namespace GraveRobbers.Player
 {
     public partial class PlayerController
     {
-        internal void FollowSeatedEyes(Quaternion outsideFacing, float seatedWeight)
+        const float FreeLookDown = 80f;
+        const float ArmedLookDown = 70f;
+
+        // Blend the limit and the eye offset together, even with a stationary mouse.
+        float DownLimit => IsSeated ? seatLookDown :
+            Mathf.Min(maxPitch, Mathf.Lerp(FreeLookDown, ArmedLookDown, _weaponView));
+
+        void UpdateWeaponView()
         {
-            if (IsOwner && _localReady && IsSeated)
-            {
-                FollowEyes();
-                if (cameraTransform != null && seatedWeight < 1f)
-                {
-                    cameraTransform.rotation = Quaternion.Slerp(outsideFacing,
-                        transform.rotation * Quaternion.Euler(_pitch, 0, 0), seatedWeight);
-                    cameraTransform.position -= FlatForward() * (.16f * (1f - seatedWeight));
-                }
-            }
+            float target = _pickup && _pickup.IsHoldingWeapon ? 1f : 0f;
+            // A slow pickup frame must not consume the entire view transition.
+            float dt = Mathf.Min(Time.deltaTime, 1f / 30f);
+            _weaponBlend = Mathf.MoveTowards(_weaponBlend, target, dt / .22f);
+            _weaponView = Mathf.SmoothStep(0f, 1f, _weaponBlend);
         }
 
+        Vector3 _entryEye;
+        Quaternion _entryHeading;
+        float _entryPitchOffset;
+
+        internal void FollowSeatedEyes(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting)
+        {
+            if (!IsOwner || !_localReady || !IsSeated || !cameraTransform) return;
+            FollowEyes();
+            BlendSeatCamera(outside, facing, seatedWeight, exiting);
+        }
+
+        void BlendSeatCamera(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting)
+        {
+            Quaternion yaw = Quaternion.Euler(0f, _seatYaw, 0f);
+            Quaternion seat = transform.rotation * Quaternion.Inverse(yaw);
+            Quaternion heading = exiting ? facing : _seatTruck ? _seatTruck.rotation * _entryHeading : _entryHeading;
+            float pitch = _pitch + (exiting ? 0f : _entryPitchOffset * (1f - seatedWeight));
+            Quaternion look = Quaternion.Slerp(heading, seat, seatedWeight) * yaw * Quaternion.Euler(pitch, 0f, 0f);
+            Vector3 eye = exiting ? outside + heading * yaw * StandingEyeOffset()
+                : _seatTruck ? _seatTruck.TransformPoint(_entryEye) : _entryEye;
+            // Follow the animated head through the doorway. At the outside endpoint
+            // use exactly the same eye pose as the adjacent walking frame.
+            float follow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .42f, seatedWeight));
+            cameraTransform.SetPositionAndRotation(Vector3.Lerp(eye, cameraTransform.position, follow), look);
+        }
 
         void FollowEyes()
         {
@@ -38,18 +65,34 @@ namespace GraveRobbers.Player
                 return;
             }
 
-            // Use the controller as the stable eye frame. Lean forward only when looking at the feet.
-            // Keep the eye ahead of the chest but behind the grip. This offset
-            // follows view pitch only, never the changing shoulder positions.
-            float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 85f, _pitch));
-            _weaponView = Mathf.MoveTowards(_weaponView, _pickup && _pickup.IsHoldingWeapon ? 1f : 0f, Time.deltaTime * 6f);
-            float height = _controller != null ? _controller.height * .93f : 1.67f;
-            cameraTransform.localPosition = new Vector3(0f, height, .10f + down * Mathf.Lerp(.18f, .135f, _weaponView));
+            cameraTransform.localPosition = StandingEyeOffset();
         }
 
-        float _weaponView;
+        Vector3 StandingEyeOffset()
+        {
+            return StandingEyeOffset(_pitch);
+        }
+
+        // The host needs the remote player's aim without camera bob or the local dig offset.
+        internal Ray DigSight()
+        {
+            float pitch = IsOwner ? _pitch : Mathf.Clamp(_lookPitch.Value * .1f, minPitch, maxPitch);
+            return new Ray(transform.TransformPoint(StandingEyeOffset(pitch)),
+                transform.rotation * Quaternion.Euler(pitch, 0f, 0f) * Vector3.forward);
+        }
+
+        Vector3 StandingEyeOffset(float pitch)
+        {
+            float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, FreeLookDown, pitch));
+            float height = _controller != null ? _controller.height * .93f : 1.67f;
+            // Clear the animated collar at the armed pitch limit without following gait sway.
+            float armedDown = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, ArmedLookDown, pitch));
+            return new Vector3(0f, height, .10f + Mathf.Lerp(.18f * down, .18f * armedDown, _weaponView));
+        }
+
+        float _weaponBlend, _weaponView;
         Vector3 _digEyeOffset, _digEyeVelocity;
-        float _digTilt, _digTiltVelocity;
+        Transform _digNeck;
         bool _pickupCameraActive;
         Vector3 _headBeforePickup;
         Transform _pickupChest;
@@ -116,10 +159,10 @@ namespace GraveRobbers.Player
             }
             cameraTransform.position += transform.TransformDirection(offset);
 
-            float tilt = Mathf.Clamp(focusPitch - _pitch, 0f, 26f) * bend;
+            float tilt = Mathf.Clamp(Mathf.Min(focusPitch, DownLimit) - _pitch, 0f, 26f) * bend;
             float roll = -2f * side * bend * (1f - _weaponView);
             if (_camera != null && _camera.transform != cameraTransform)
-                _camera.transform.localRotation = Quaternion.Euler(_digTilt + tilt, 0f, roll);
+                _camera.transform.localRotation = Quaternion.Euler(tilt, 0f, roll);
             else
                 cameraTransform.localRotation = Quaternion.Euler(_pitch + tilt, 0f, roll);
         }
@@ -129,20 +172,38 @@ namespace GraveRobbers.Player
         {
             if (!IsOwner || !_localReady || IsSeated || !_headBone || !cameraTransform)
                 return;
-            Vector3 forward = FlatForward();
             float blend = phase >= 0 && phase < 1
-                ? Mathf.SmoothStep(0, 1, Mathf.Min(phase / .30f, (1f - phase) / .28f)) : 0;
-            // The rig's upper head bone is above the eyes. Follow the posed
-            // head in player space so locomotion never adds camera lag.
-            Vector3 eye = _headBone.position + forward * .16f - transform.up * .055f;
-            Vector3 target = transform.InverseTransformDirection(eye - cameraTransform.position) * blend;
+                ? Mathf.SmoothStep(0, 1, Mathf.Min(phase / .31f, (1f - phase) / .16f)) : 0;
+            if (blend == 0f && _digEyeOffset.sqrMagnitude < .0000001f) return;
+            // The animated head already follows the eased stroke. Easing it a second
+            // time leaves the eyes behind the collar on the way down.
+            Vector3 target = transform.InverseTransformDirection(_headBone.position - _headBeforePickup);
+            target = blend > 0f
+                ? new Vector3(0f, Mathf.Clamp(target.y * .58f, -.26f, 0f), Mathf.Max(0f, target.z * .74f))
+                : Vector3.zero;
             float dt = Mathf.Min(Time.deltaTime, .05f);
             if (dt <= 0) return;
             _digEyeOffset = Vector3.SmoothDamp(_digEyeOffset, target, ref _digEyeVelocity, .055f, 5f, dt);
-            _digTilt = Mathf.SmoothDamp(_digTilt, blend * 2f, ref _digTiltVelocity, .16f, 18f, dt);
+            // A fast stroke can outrun the damped camera. Enforce clearance after IK.
+            if (_pickupChest && blend > 0f)
+            {
+                Vector3 chest = transform.InverseTransformDirection(_pickupChest.position - cameraTransform.position);
+                _digEyeOffset.z = Mathf.Max(_digEyeOffset.z, (chest.z + .24f) * blend);
+                _digEyeOffset.y = Mathf.Max(_digEyeOffset.y, (chest.y + .22f) * blend);
+            }
+            if (blend > 0f && _camera && _digNeck)
+            {
+                // Keep the open collar below the lower frustum plane, including at wide FOV.
+                Transform eye = _camera.transform;
+                Vector3 bottom = _camera.ViewportPointToRay(new Vector3(.5f, 0f)).direction;
+                Vector3 inward = Vector3.Cross(bottom, eye.right).normalized;
+                float forwardGain = Vector3.Dot(inward, transform.forward);
+                Vector3 neck = _digNeck.position - eye.position - transform.TransformDirection(_digEyeOffset);
+                float overlap = Vector3.Dot(inward, neck) + .13f;
+                if (forwardGain > .5f && overlap > 0f)
+                    _digEyeOffset.z += overlap / forwardGain;
+            }
             cameraTransform.position += transform.TransformDirection(_digEyeOffset);
-            if (_camera != null && _camera.transform != cameraTransform)
-                _camera.transform.localRotation = Quaternion.Euler(_digTilt, 0, 0);
         }
 
 

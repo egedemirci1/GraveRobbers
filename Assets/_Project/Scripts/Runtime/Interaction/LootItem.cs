@@ -11,7 +11,7 @@ namespace GraveRobbers.Interaction
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     [RequireComponent(typeof(Rigidbody))]
-    public class LootItem : NetworkBehaviour
+    public partial class LootItem : NetworkBehaviour
     {
         [SerializeField] CarryType carryType;
         public bool OneHanded => carryType == CarryType.OneHanded;
@@ -52,6 +52,7 @@ namespace GraveRobbers.Interaction
         [Header("Shot presentation")]
         public Vector3 flashPoint;
         ShotEffects _shot;
+        internal bool IsLauncher { get; private set; }
         public float Kick => _shot?.Kick ?? 0f;
 
         [ClientRpc]
@@ -82,6 +83,7 @@ namespace GraveRobbers.Interaction
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         internal readonly NetworkVariable<ushort> ReserveAmmo = new(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        readonly NetworkVariable<bool> _armed = new(false);
         bool _ammoInitialized;
 
         Rigidbody _body;
@@ -104,7 +106,8 @@ namespace GraveRobbers.Interaction
         NetworkRigidbody _networkRigidbody;
         RigidbodyInterpolation _freeInterpolation = RigidbodyInterpolation.Interpolate;
         MeshRenderer[] _renderers = System.Array.Empty<MeshRenderer>();
-        Color _baseColor = Color.white;
+        Color[] _baseColors;
+        internal LineRenderer FuelSpout { get; private set; }
         bool _highlighted;
 
         public float Weight => weight;
@@ -135,20 +138,24 @@ namespace GraveRobbers.Interaction
             else
                 _renderers = GetComponentsInChildren<MeshRenderer>(true);
 
+            IdentifyGrenade();
+            IsLauncher = name.StartsWith("Weapon_RPG7", System.StringComparison.OrdinalIgnoreCase);
+            if (fuelCan) FuelSpout = FuelPourPose.AttachSpout(this);
+            _baseColors = new Color[_renderers.Length];
             for (int i = 0; i < _renderers.Length; i++)
-            {
                 if (_renderers[i] != null && _renderers[i].sharedMaterial != null)
-                {
-                    _baseColor = ReadColor(_renderers[i].sharedMaterial);
-                    break;
-                }
-            }
+                    _baseColors[i] = ReadColor(_renderers[i].sharedMaterial);
         }
 
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
             ServerInitializeAmmo();
+            if (IsLauncher)
+            {
+                if (!_shot) _shot = gameObject.AddComponent<ShotEffects>();
+                _shot.BindLauncher(this);
+            }
             IsHeld.OnValueChanged += OnHeldChanged;
             ApplyHeldVisualState(IsHeld.Value);
         }
@@ -247,11 +254,11 @@ namespace GraveRobbers.Interaction
 
         public void SetHighlight(bool on)
         {
-            if (_renderers == null || _renderers.Length == 0 || _highlighted == on)
+            if (fuelCan || _renderers == null || _renderers.Length == 0 || _highlighted == on)
                 return;
 
             _highlighted = on;
-            ApplyColor(on ? highlightColor : _baseColor);
+            ApplyHighlight(on);
         }
 
         /// <summary>
@@ -263,7 +270,7 @@ namespace GraveRobbers.Interaction
                 return false;
 
             // First writer wins — server processes RPCs one at a time.
-            if (IsHeld.Value)
+            if (IsHeld.Value || Armed)
                 return false;
 
             // HoldPoint has no NetworkObject, and Netcode refuses that parent.
@@ -314,14 +321,15 @@ namespace GraveRobbers.Interaction
             return true;
         }
 
-        void ApplyColor(Color color)
+        void ApplyHighlight(bool on)
         {
             for (int i = 0; i < _renderers.Length; i++)
             {
                 MeshRenderer renderer = _renderers[i];
-                if (renderer == null)
+                if (renderer == null || !renderer.sharedMaterial)
                     continue;
 
+                Color color = on ? highlightColor : _baseColors[i];
                 var mat = renderer.material;
                 if (mat.HasProperty("_BaseColor"))
                     mat.SetColor("_BaseColor", color);

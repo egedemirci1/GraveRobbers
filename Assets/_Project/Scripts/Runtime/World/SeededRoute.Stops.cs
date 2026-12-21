@@ -9,6 +9,17 @@ namespace GraveRobbers.World
         int Last => _loop.Value * RouteSection.PerLoop - 1;
         readonly NetworkVariable<bool> _finished = new(false);
         readonly NetworkVariable<ulong> _planStamp = new(0);
+        // Phase A has one playable plot, slot zero of the first cemetery on this trip.
+        readonly NetworkVariable<byte> _firstGraveHits = new(0);
+        internal int FirstGraveSection => _origin.Value + 1;
+        internal int GraveHits => _firstGraveHits.Value;
+
+        internal void DigFirstGrave(int seed, int section, int slot)
+        {
+            if (!IsServer || !IsSpawned || seed != Seed || section != FirstGraveSection ||
+                slot != 0 || GraveHits >= DigSite.RequiredHits) return;
+            _firstGraveHits.Value++;
+        }
         public bool Finished => _finished.Value;
         public int Loop => _loop.Value;
         bool _returning;
@@ -17,6 +28,7 @@ namespace GraveRobbers.World
 
         void BeginTrip()
         {
+            _firstGraveHits.Value = 0;
             int saved = PlayerPrefs.GetInt(SavedSeed, 0);
             bool resume = resumeFromLastStation && saved > 0 && (fixedSeed == 0 || saved == fixedSeed);
             int region = resume ? Mathf.Clamp(PlayerPrefs.GetInt(SavedRegion, 0), 0, 100000) : 0;

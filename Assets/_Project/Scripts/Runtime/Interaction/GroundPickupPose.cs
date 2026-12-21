@@ -165,15 +165,18 @@ namespace GraveRobbers.Interaction
                     if (shift.sqrMagnitude > .000001f)
                         LowerBody(animator, Vector3.ClampMagnitude(shift, .65f) * reach * (1f - Ease(.75f, 1f, lift)));
                     Vector3 side = animator.transform.right * (can || heirloom ? .24f / .42f : .3f);
+                    float settle = !released && loot.IsWeapon && CarryGrip.GripTightness(loot) > 0f
+                        ? Ease(.32f, 1f, lift) : 0f;
                     if (leftOnly || !single)
                         MoveHand(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
                             HumanBodyBones.LeftHand, arms.Left, l, can ? Ease(.06f, .43f, phase) : reach,
-                            leftOnly ? animator.transform.rotation * new Vector3(-.16f, -.42f, -.14f) : -Vector3.up - side);
+                            leftOnly ? animator.transform.rotation * new Vector3(-.16f, -.42f, -.14f) : -Vector3.up - side,
+                            settle);
                     Vector3 pole = single ? animator.transform.rotation * new Vector3(.16f, -.42f, -.14f)
                         : -Vector3.up + side;
                     if (!leftOnly)
                         MoveHand(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
-                            HumanBodyBones.RightHand, arms.Right, r, reach, pole);
+                            HumanBodyBones.RightHand, arms.Right, r, reach, pole, settle);
                     if (loot.OneHanded)
                     {
                         Transform palm = leftOnly ? left : right;
@@ -295,17 +298,57 @@ namespace GraveRobbers.Interaction
         }
 
         static void MoveHand(Animator animator, HumanBodyBones upper, HumanBodyBones lower,
-            HumanBodyBones end, ArmFrame frame, Pose contact, float weight, Vector3 pole)
+            HumanBodyBones end, ArmFrame frame, Pose contact, float weight, Vector3 pole, float settle)
         {
             Transform hand = animator.GetBoneTransform(end);
-            animator.GetBoneTransform(upper).localRotation = frame.Upper;
-            animator.GetBoneTransform(lower).localRotation = frame.Lower;
+            Transform shoulder = animator.GetBoneTransform(upper);
+            Transform elbow = animator.GetBoneTransform(lower);
+            // CarryGrip already solved the final elbow and arm roll. Preserve that reference
+            // before restoring the animated pose to calculate the reach.
+            Quaternion upperCarry = shoulder.rotation, lowerCarry = elbow.rotation;
+            Vector3 arm = elbow.position - shoulder.position;
+            Vector3 forearm = hand.position - elbow.position;
+            if (settle > 0f)
+            {
+                Vector3 bend = Vector3.ProjectOnPlane(arm, arm + forearm);
+                if (bend.sqrMagnitude > .000001f)
+                    pole = Vector3.Slerp(pole.normalized, bend.normalized, settle);
+            }
+            shoulder.localRotation = frame.Upper;
+            elbow.localRotation = frame.Lower;
             hand.localRotation = frame.Hand;
             Vector3 target = Vector3.Lerp(hand.position, contact.position, weight);
             Quaternion handRot = Quaternion.Slerp(hand.rotation, contact.rotation, weight);
             Solve(animator, upper, lower, end, target, pole);
+            if (settle > 0f)
+            {
+                // Match only the twist around each solved bone so the palm stays on the gun.
+                Quaternion upperTarget = Quaternion.FromToRotation(arm, elbow.position - shoulder.position) * upperCarry;
+                Quaternion lowerTarget = Quaternion.FromToRotation(forearm, hand.position - elbow.position) * lowerCarry;
+                Quaternion lowerRotation = Quaternion.Slerp(elbow.rotation, lowerTarget, settle);
+                shoulder.rotation = Quaternion.Slerp(shoulder.rotation, upperTarget, settle);
+                elbow.rotation = lowerRotation;
+            }
             hand.rotation = handRot;
         }
+        internal static void DigCrouch(Transform character, Vector3 forward, float weight)
+        {
+            var animator = character ? character.GetComponentInChildren<Animator>() : null;
+            if (!animator || !animator.isHuman || weight <= 0f) return;
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var left = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var right = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (!hips || !left || !right) return;
+            Pose a = new(left.position, left.rotation), b = new(right.position, right.rotation);
+            hips.position += (Vector3.down * .25f + forward * .045f) * weight;
+            Solve(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
+                HumanBodyBones.LeftFoot, a.position, forward);
+            Solve(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
+                HumanBodyBones.RightFoot, b.position, forward);
+            left.rotation = a.rotation;
+            right.rotation = b.rotation;
+        }
+
         static void Solve(Animator animator, HumanBodyBones upperBone, HumanBodyBones lowerBone,
             HumanBodyBones endBone, Vector3 target, Vector3 pole)
         {

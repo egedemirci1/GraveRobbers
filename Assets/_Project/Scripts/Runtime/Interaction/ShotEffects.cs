@@ -9,12 +9,36 @@ namespace GraveRobbers.Interaction
         ParticleSystem _sparks;
         Material _material;
         float _started = float.NegativeInfinity;
+        LootItem _launcher;
+        MeshRenderer _rocket;
+        GameObject _flight;
+
+        internal void BindLauncher(LootItem item)
+        {
+            _launcher = item;
+            foreach (var part in item.GetComponentsInChildren<MeshRenderer>(true))
+                if (part.name == "Rocket") _rocket = part;
+            SyncRocket();
+        }
+
+        void SyncRocket()
+        {
+            if (_rocket) _rocket.enabled = _launcher.MagazineAmmo.Value > 0 && !_flight;
+        }
+
+        void LateUpdate()
+        {
+            if (_launcher) SyncRocket();
+        }
 
         public float Kick
         {
             get
             {
-                float t = Mathf.Clamp01((Time.time - _started) / .19f);
+                float age = Time.time - _started;
+                if (_launcher)
+                    return Mathf.SmoothStep(0f, 1f, age / .05f) * (1f - Mathf.SmoothStep(0f, 1f, (age - .05f) / .32f));
+                float t = Mathf.Clamp01(age / .19f);
                 return (1f - t) * (1f - t);
             }
         }
@@ -33,7 +57,7 @@ namespace GraveRobbers.Interaction
             {
                 _material = new Material(Resources.Load<Shader>("ShotGlow"));
                 _flash = CreateBurst("Flash", ParticleSystemSimulationSpace.Local);
-                _flash.transform.localPosition = tip;
+                _flash.transform.localPosition = _rocket ? new Vector3(0, .003f, -.365f) : tip;
                 _flash.transform.localRotation = Quaternion.Euler(0, 180, 0);
                 _sparks = CreateBurst("Hit sparks", ParticleSystemSimulationSpace.World);
             }
@@ -47,6 +71,41 @@ namespace GraveRobbers.Interaction
                     .12f, .055f + .01f * (i % 3), new Color(1f, .43f, .06f));
             }
 
+            if (_rocket)
+            {
+                StartCoroutine(Launch(tip, point, normal));
+                return;
+            }
+            Impact(point, normal);
+        }
+
+        System.Collections.IEnumerator Launch(Vector3 tip, Vector3 point, Vector3 normal)
+        {
+            // Visual only. The authoritative shot already resolved on the server.
+            var source = _rocket.transform;
+            _flight = new GameObject("Rocket in flight");
+            _flight.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+            _flight.AddComponent<MeshRenderer>().sharedMaterials = _rocket.sharedMaterials;
+            _flight.transform.SetPositionAndRotation(source.position, source.rotation);
+            _flight.transform.localScale = source.lossyScale;
+            _rocket.enabled = false;
+            Vector3 start = source.position;
+            Vector3 nose = transform.TransformPoint(tip);
+            Vector3 travel = normal.sqrMagnitude < .5f ? -transform.forward * 100f : point - nose;
+            float duration = Mathf.Clamp(travel.magnitude / 50f, .035f, .95f);
+            for (float t = 0; t < duration; t += Time.deltaTime)
+            {
+                _flight.transform.position = start + travel * (t / duration);
+                yield return null;
+            }
+            Destroy(_flight);
+            _flight = null;
+            if (normal.sqrMagnitude >= .5f)
+                RocketExplosion.Play(point, normal.normalized);
+        }
+
+        void Impact(Vector3 point, Vector3 normal)
+        {
             if (normal.sqrMagnitude < .5f)
                 return;
             Quaternion face = Quaternion.LookRotation(normal);
@@ -88,6 +147,13 @@ namespace GraveRobbers.Interaction
                 position = position, velocity = velocity, startColor = color,
                 startSize = size, startLifetime = lifetime
             }, 1);
+        }
+
+        void OnDisable()
+        {
+            StopAllCoroutines();
+            if (_flight) Destroy(_flight);
+            _flight = null;
         }
 
         void OnDestroy()

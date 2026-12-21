@@ -5,7 +5,7 @@ namespace GraveRobbers.Interaction
     public partial class PickupSystem
     {
         SkinnedMeshRenderer _hands;
-        int _curlL, _curlR;
+        int _curlL, _curlR, _triggerIndex, _shovelGrip;
         Transform _leftFoot, _rightFoot;
         float _stride, _gait, _lowered, _stepVelocity;
 
@@ -39,7 +39,7 @@ namespace GraveRobbers.Interaction
             _gait = Mathf.Lerp(_gait, pair ? 1f : 0f, damping);
         }
 
-        void PoseFingers(LootItem right, LootItem left, LootItem moving, float phase, float drop)
+        void PoseFingers(LootItem right, LootItem left, LootItem moving, float phase, float drop, float pass = -1f)
         {
             if (!_hands)
             {
@@ -52,6 +52,8 @@ namespace GraveRobbers.Interaction
                     _curlL = mesh.GetBlendShapeIndex("CarryCurlL");
                     _curlR = mesh.GetBlendShapeIndex("CarryCurlR");
                     if (_curlL < 0 || _curlR < 0) continue;
+                    _triggerIndex = mesh.GetBlendShapeIndex("TriggerIndexR");
+                    _shovelGrip = mesh.GetBlendShapeIndex("ShovelGripL");
                     _hands = skin;
                     break;
                 }
@@ -63,10 +65,29 @@ namespace GraveRobbers.Interaction
                 seats[index] && seats[index].IsDriverSeat;
             float r = Curl(right, right == moving ? phase : 1f, right == moving ? drop : -1f);
             float l = Curl(left, left == moving ? phase : 1f, left == moving ? drop : -1f);
+            if (left && left == right && (left.IsWeapon || left.IsShovel))
+                l *= 100f / 90f;
             if (!left && right && right.CanFireOneHanded && !IsPlacing) l = r;
             if (IsReloading) l *= 1f - .72f * ReloadWeight;
-            _hands.SetBlendShapeWeight(_curlL, driving ? 100f : l);
+            if (pass >= 0f)
+            {
+                r = l * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.50f, .68f, pass)));
+                l *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.32f, .5f, pass));
+            }
+            bool onShaft = !driving && left && left.IsShovel && _shovelGrip >= 0;
+            float tight = onShaft ? 1f : 0f;
+            if (!driving && left && left == right && left.IsWeapon && _shovelGrip >= 0)
+                tight = CarryGrip.GripTightness(left) * (1f - ReloadWeight);
+            if (_shovelGrip >= 0)
+                _hands.SetBlendShapeWeight(_shovelGrip, l * tight);
+            _hands.SetBlendShapeWeight(_curlL, driving ? 100f : l * (1f - tight));
             _hands.SetBlendShapeWeight(_curlR, driving ? 100f : r);
+            if (_triggerIndex >= 0)
+            {
+                float triggerWeight = pass < 0f && !driving && right && right.IsWeapon
+                    ? r * (1f - ReloadWeight) * (1f - .28f * right.Kick) : 0f;
+                _hands.SetBlendShapeWeight(_triggerIndex, triggerWeight);
+            }
         }
 
         static float Curl(LootItem item, float phase, float drop)
@@ -76,7 +97,7 @@ namespace GraveRobbers.Interaction
             if (item.TryGetComponent<Heirloom>(out _)) curl = HeirloomGrip.Curl(item, phase);
             if (drop >= 0)
                 curl *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(ReleasePhase, .52f, drop));
-            else if (item.fuelCan || item.IsWeapon)
+            else if (item.fuelCan || item.IsWeapon || item.IsGrenade)
                 curl *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.32f, .48f, phase));
             return curl;
         }
@@ -94,6 +115,36 @@ namespace GraveRobbers.Interaction
         Transform _supportHand;
         Quaternion _lastUpper, _lastLower, _lastPalm;
         Quaternion _fromUpper, _fromLower, _fromPalm;
+        double _rollPickup = -1;
+        float _rollPhase;
+        Quaternion _forearmRoll;
+
+        void SettleTriggerArm()
+        {
+            var hand = CarryGrip.Find(transform.Find("Character"), "hand.R");
+            if (!hand || !hand.parent) return;
+            var forearm = hand.parent;
+            float phase = (float)(NetworkManager.ServerTime.Time - _pickupStart) / GroundPickupTime;
+            if (_rollPickup == _pickupStart && phase >= _rollPhase)
+            {
+                // Transport the preceding pose onto the new elbow-wrist axis. Only limit
+                // axial spin, preserving the solved elbow, wrist and trigger contact.
+                Vector3 axis = hand.position - forearm.position;
+                Quaternion previous = transform.rotation * _forearmRoll;
+                Vector3 previousAxis = previous * (Quaternion.Inverse(forearm.rotation) * axis);
+                Quaternion aligned = Quaternion.FromToRotation(previousAxis, axis) * previous;
+                Quaternion palm = hand.rotation;
+                float limit = 800f * (phase - _rollPhase);
+                Quaternion limited = Quaternion.RotateTowards(aligned, forearm.rotation, limit);
+                // Ease out the limit before the carry solver takes over.
+                float settle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.85f, .99f, phase));
+                forearm.rotation = Quaternion.Slerp(limited, forearm.rotation, settle);
+                hand.rotation = palm;
+            }
+            _rollPickup = _pickupStart;
+            _rollPhase = phase;
+            _forearmRoll = Quaternion.Inverse(transform.rotation) * forearm.rotation;
+        }
 
         // Sample the solved pose in player space so the transition follows a moving player.
         void FinishWeaponPose(LootItem right, LootItem left, LootItem back)
@@ -105,6 +156,8 @@ namespace GraveRobbers.Interaction
                 return;
             }
             bool stowed = back != null;
+            if (!stowed && IsGroundPickingUp && (CarryGrip.IsM107(gun) || gun.IsLauncher))
+                SettleTriggerArm();
             bool support = !stowed && !IsPlacing && (!left || left == gun);
             if (stowed) CarryGrip.ApplyHolstered(transform, gun);
             bool same = gun == _lastGun;

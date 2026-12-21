@@ -57,10 +57,24 @@ namespace GraveRobbers.Interaction
             if (SeatedIndex < 0)
             {
                 double start = NetworkManager.ServerTime.Time;
+                // Reserve the gun immediately, but start reaching for it only after both palms meet.
+                if (plan == HandPlan.MoveRightToLeft) start += HandoffDuration;
                 _busyUntil = start + GroundPickupTime;
                 BeginGroundPickupClientRpc(start, position, rotation, contact);
-                SetPickupAnimationItemClientRpc(loot.NetworkObject);
+                if (plan == HandPlan.MoveRightToLeft)
+                    SetHandoffClientRpc(loot.NetworkObject, _serverLeftHeld.NetworkObject);
+                else
+                    SetPickupAnimationItemClientRpc(loot.NetworkObject);
             }
+        }
+
+        LootItem _handoffItem;
+
+        [ClientRpc]
+        void SetHandoffClientRpc(NetworkObjectReference gun, NetworkObjectReference smallItem)
+        {
+            _pickupAnimationItem = gun.TryGet(out NetworkObject weapon) ? weapon.GetComponent<LootItem>() : null;
+            _handoffItem = smallItem.TryGet(out NetworkObject existing) ? existing.GetComponent<LootItem>() : null;
         }
 
         [ClientRpc]
@@ -74,6 +88,7 @@ namespace GraveRobbers.Interaction
         void BeginGroundPickupClientRpc(double start, Vector3 position, Quaternion rotation, Vector3 contact)
         {
             _pickupStart = start;
+            _handoffItem = null;
             _pickupPosition = position;
             _pickupRotation = rotation;
             _busyUntil = start + GroundPickupTime;
@@ -109,10 +124,10 @@ namespace GraveRobbers.Interaction
             double now = NetworkManager.ServerTime.Time;
             if (_serverHeld == null || !_serverHeld.IsShovel || !_serverHeld.IsHeld.Value ||
                 _serverHeld.HeldByClientId.Value != OwnerClientId || SeatedIndex >= 0 ||
-                InTransit || now < _doorUntil || now < _digStart.Value + DigDuration ||
+                InTransit || IsPouring || now < _doorUntil || now < _digStart.Value + DigDuration ||
                 !expected.TryGet(out NetworkObject item) || item != _serverHeld.NetworkObject)
                 return;
-            _digStart.Value = now;
+            if (StartDigStroke(_serverHeld)) _digStart.Value = now;
         }
 
         void ServerReleaseHeld()
@@ -204,7 +219,7 @@ namespace GraveRobbers.Interaction
         // UI and server use the same slot rules. A support hand is not a second item.
         static HandPlan PlanPickup(LootItem item, LootItem right, LootItem left, LootItem back)
         {
-            if (!item || item.IsHeld.Value || (back && (!item.OneHanded || item.IsWeapon)))
+            if (!item || item.IsHeld.Value || item.Armed || (back && (!item.OneHanded || item.IsWeapon)))
                 return HandPlan.Blocked;
             if (!right && !left)
                 return item.OneHanded ? HandPlan.Right : HandPlan.Both;

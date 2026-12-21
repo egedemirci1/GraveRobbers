@@ -38,6 +38,7 @@ namespace GraveRobbers.Interaction
         SeatedPose _pose;
         double _doorUntil;
         const float GroundPickupTime = .85f;
+        const float HandoffDuration = .46f;
         double _pickupStart = -1;
         Vector3 _pickupPosition;
         Quaternion _pickupRotation;
@@ -122,6 +123,7 @@ namespace GraveRobbers.Interaction
             if (IsServer) _reloadStart.Value = -1;
             _doorUntil = 0;
             _pickupStart = -1;
+            _handoffItem = null;
             _placing = null;
             _noRoomUntil = 0;
             _heldLootRef.OnValueChanged += OnHeldChanged;
@@ -162,6 +164,7 @@ namespace GraveRobbers.Interaction
         public override void OnNetworkDespawn()
         {
             PickupEngineAudio.SetDriver(this, false);
+            ClearDigStroke();
             EndPour();
             _heldLootRef.OnValueChanged -= OnHeldChanged;
             _leftHeldLootRef.OnValueChanged -= OnHeldChanged;
@@ -245,6 +248,17 @@ namespace GraveRobbers.Interaction
             float dropPhase = IsPlacing ? PlacementPhase : -1f;
             if (dropPhase >= 0) pickupPhase = dropPhase;
             UpdateCarryMotion(rightItem, leftItem);
+            // The RPC can precede the replicated slot change. Use the explicitly transferred item.
+            if (_handoffItem && _pickupAnimationItem && _pickupStart > NetworkManager.ServerTime.Time &&
+                _handoffItem.IsHeld.Value && _handoffItem.HeldByClientId.Value == OwnerClientId)
+            {
+                float pass = Mathf.Clamp01(1f - (float)(_pickupStart - NetworkManager.ServerTime.Time) / HandoffDuration);
+                _pickupAnimationItem.PlaceAt(_pickupPosition, _pickupRotation);
+                HeirloomGrip.PassToLeft(transform, _handoffItem, pass);
+                PoseFingers(_pickupAnimationItem, _handoffItem, _pickupAnimationItem, 0f, -1f, pass);
+                return;
+            }
+            _handoffItem = null;
             PoseFingers(rightItem, leftItem, IsPlacing ? _placing : loot, pickupPhase, dropPhase);
             if (dropPhase >= 0)
             {
@@ -286,6 +300,7 @@ namespace GraveRobbers.Interaction
                 }
             }
             FinishWeaponPose(rightItem, leftItem, holstered);
+            AnimateThrow();
             if (IsOwner && playerController != null)
             {
                 playerController.KeepDigViewClear(carrying && loot.IsShovel ? DigPhase : -1f);
@@ -311,7 +326,11 @@ namespace GraveRobbers.Interaction
         void Update()
         {
             if (IsSpawned) TickPour();
-            if (IsSpawned && IsServer) TickReload();
+            if (IsSpawned && IsServer)
+            {
+                TickDigStroke();
+                TickReload();
+            }
             if (IsSpawned && IsServer) CompleteBoarding();
             if (IsSpawned && IsServer && _leaving >= 0 && !InTransit)
                 CompleteExit();

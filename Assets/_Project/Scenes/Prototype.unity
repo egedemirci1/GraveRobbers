@@ -506,71 +506,77 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6180e7d342ef87440bb25b6d7d7f19d3, type: 3}
---- !u!1001 &295976565
-PrefabInstance:
+--- !u!1 &342276280
+GameObject:
   m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 342276281}
+  - component: {fileID: 342276282}
+  m_Layer: 0
+  m_Name: Pick Up_9 BR Tire Collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &342276281
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 342276280}
   serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 7.200001
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.32110357
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -8
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2559787928400671149, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5367634463795892185, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: GlobalObjectIdHash
-      value: 799301935
-      objectReference: {fileID: 0}
-    - target: {fileID: 5367634463795892185, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: InScenePlacedSourceGlobalObjectIdHash
-      value: 3854586422
-      objectReference: {fileID: 0}
-    - target: {fileID: 9110256167189232789, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
-      propertyPath: m_Name
-      value: Weapon_M2_50cal
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: d67a5d2b92d68474c82df9d9c8736b2d, type: 3}
+  m_LocalRotation: {x: -0, y: -0, z: -9.094948e-13, w: 1}
+  m_LocalPosition: {x: 0.99729025, y: 0.4351674, z: -2.1068554}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1938723335}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!146 &342276282
+WheelCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 342276280}
+  serializedVersion: 2
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Radius: 0.45331427
+  m_SuspensionSpring:
+    spring: 95000
+    damper: 14000
+    targetPosition: 0.5
+  m_SuspensionDistance: 0.1
+  m_ForceAppPointDistance: 0.02
+  m_Mass: 40
+  m_WheelDampingRate: 2.5
+  m_ForwardFriction:
+    m_ExtremumSlip: 0.35
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.7
+    m_AsymptoteValue: 0.6
+    m_Stiffness: 1.4
+  m_SidewaysFriction:
+    m_ExtremumSlip: 0.25
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.5
+    m_AsymptoteValue: 0.75
+    m_Stiffness: 1.55
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_Enabled: 0
+  m_ProvidesContacts: 0
 --- !u!43 &357057153
 Mesh:
   m_ObjectHideFlags: 0
@@ -749,6 +755,148 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!1 &387767588
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 387767589}
+  - component: {fileID: 387767590}
+  m_Layer: 0
+  m_Name: Pick Up_9 FL Tire Collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &387767589
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387767588}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -9.094948e-13, w: 1}
+  m_LocalPosition: {x: -0.99963284, y: 0.435168, z: 1.8238246}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1938723335}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!146 &387767590
+WheelCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 387767588}
+  serializedVersion: 2
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Radius: 0.45331427
+  m_SuspensionSpring:
+    spring: 95000
+    damper: 14000
+    targetPosition: 0.5
+  m_SuspensionDistance: 0.1
+  m_ForceAppPointDistance: 0.02
+  m_Mass: 40
+  m_WheelDampingRate: 2.5
+  m_ForwardFriction:
+    m_ExtremumSlip: 0.35
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.7
+    m_AsymptoteValue: 0.6
+    m_Stiffness: 1.4
+  m_SidewaysFriction:
+    m_ExtremumSlip: 0.25
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.5
+    m_AsymptoteValue: 0.75
+    m_Stiffness: 1.55
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_Enabled: 0
+  m_ProvidesContacts: 0
+--- !u!1 &441687486
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 441687487}
+  - component: {fileID: 441687488}
+  m_Layer: 0
+  m_Name: Pick Up_9 BL Tire Collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &441687487
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 441687486}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -9.094948e-13, w: 1}
+  m_LocalPosition: {x: -0.9996324, y: 0.4351674, z: -2.1068559}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1938723335}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!146 &441687488
+WheelCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 441687486}
+  serializedVersion: 2
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Radius: 0.45331427
+  m_SuspensionSpring:
+    spring: 95000
+    damper: 14000
+    targetPosition: 0.5
+  m_SuspensionDistance: 0.1
+  m_ForceAppPointDistance: 0.02
+  m_Mass: 40
+  m_WheelDampingRate: 2.5
+  m_ForwardFriction:
+    m_ExtremumSlip: 0.35
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.7
+    m_AsymptoteValue: 0.6
+    m_Stiffness: 1.4
+  m_SidewaysFriction:
+    m_ExtremumSlip: 0.25
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.5
+    m_AsymptoteValue: 0.75
+    m_Stiffness: 1.55
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_Enabled: 0
+  m_ProvidesContacts: 0
 --- !u!1001 &473999098
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -814,6 +962,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 17df4269584ca9a45abf96fb5b6cbcf2, type: 3}
+--- !u!1 &482400852 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
+  m_PrefabInstance: {fileID: 1938723334}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &512645580
 GameObject:
   m_ObjectHideFlags: 0
@@ -2032,8 +2185,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1422584741}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.565, z: -2.28}
+  m_LocalRotation: {x: 0.005249783, y: 0, z: 0, w: 0.99998623}
+  m_LocalPosition: {x: 0, y: 0.6425172, z: -2.283281}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2058,7 +2211,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.28, y: 0.47, z: 2.42}
+  m_Size: {x: 2.28, y: 0.625, z: 2.42}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1001 &1473042834
 PrefabInstance:
@@ -2488,6 +2641,77 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 2baef6a0ad4303444b779e8977508930, type: 3}
+--- !u!1 &1878972983
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1878972984}
+  - component: {fileID: 1878972985}
+  m_Layer: 0
+  m_Name: Pick Up_9 FR Tire Collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1878972984
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1878972983}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -9.094948e-13, w: 1}
+  m_LocalPosition: {x: 0.9972908, y: 0.435168, z: 1.8238243}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1938723335}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!146 &1878972985
+WheelCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1878972983}
+  serializedVersion: 2
+  m_Center: {x: 0, y: 0, z: 0}
+  m_Radius: 0.45331427
+  m_SuspensionSpring:
+    spring: 95000
+    damper: 14000
+    targetPosition: 0.5
+  m_SuspensionDistance: 0.1
+  m_ForceAppPointDistance: 0.02
+  m_Mass: 40
+  m_WheelDampingRate: 2.5
+  m_ForwardFriction:
+    m_ExtremumSlip: 0.35
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.7
+    m_AsymptoteValue: 0.6
+    m_Stiffness: 1.4
+  m_SidewaysFriction:
+    m_ExtremumSlip: 0.25
+    m_ExtremumValue: 1.05
+    m_AsymptoteSlip: 0.5
+    m_AsymptoteValue: 0.75
+    m_Stiffness: 1.55
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_Enabled: 0
+  m_ProvidesContacts: 0
 --- !u!1 &1915253070
 GameObject:
   m_ObjectHideFlags: 0
@@ -2670,13 +2894,70 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2034976345}
-    m_AddedComponents: []
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 387767589}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1878972984}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 441687487}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 342276281}
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1938723337}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1938723336}
   m_SourcePrefab: {fileID: 100100000, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
 --- !u!4 &1938723335 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: cbeab5ba14a4b8e4cb0e4cc9be60eea7, type: 3}
   m_PrefabInstance: {fileID: 1938723334}
   m_PrefabAsset: {fileID: 0}
+--- !u!54 &1938723336
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 482400852}
+  serializedVersion: 5
+  m_Mass: 2800
+  m_LinearDamping: 0.08
+  m_AngularDamping: 2.4
+  m_CenterOfMass: {x: -0.0011710525, y: 0.1851677, z: -0.14151561}
+  m_InertiaTensor: {x: 7401.3335, y: 7737.334, z: 1530.6667}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 0
+  m_ImplicitTensor: 0
+  m_UseGravity: 1
+  m_IsKinematic: 1
+  m_Interpolate: 1
+  m_Constraints: 0
+  m_CollisionDetection: 2
+--- !u!114 &1938723337
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 482400852}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34f911830a9793e448ddfc168dafb37a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GraveRobbers.Interaction.PickupVehicle
 --- !u!1001 &1960307379
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2907,7 +3188,6 @@ SceneRoots:
   - {fileID: 902148517}
   - {fileID: 713701810}
   - {fileID: 473999098}
-  - {fileID: 295976565}
   - {fileID: 167046525}
   - {fileID: 1917321816}
   - {fileID: 1938723334}

@@ -68,6 +68,7 @@ namespace GraveRobbers.Player
                 _head.SetTriangles(head, sub, false);
             }
 
+            CloseNeck(original.vertices);
             var headSection = CreateSection(skin, _head);
             int headLayer = LayerMask.NameToLayer("LocalPlayerHead");
             if (ownerCamera && headLayer >= 0)
@@ -84,6 +85,49 @@ namespace GraveRobbers.Player
             _torso = CreateSection(skin, _body);
             skin.sharedMesh = _arms;
             skin.updateWhenOffscreen = true;
+        }
+
+        void CloseNeck(Vector3[] vertices)
+        {
+            // The imported rigs split vertices at UV seams. Match by bind position and
+            // reuse the collar's own vertices so the closure follows the skeleton.
+            var hidden = new HashSet<Vector3>();
+            foreach (int index in _head.triangles) hidden.Add(vertices[index]);
+            var rim = new Dictionary<Vector3, int>();
+            int material = -1, first = -1;
+            foreach (var section in new[] { _arms, _body })
+            for (int sub = 0; sub < section.subMeshCount; sub++)
+            {
+                var triangles = section.GetTriangles(sub);
+                for (int i = 0; i < triangles.Length; i++)
+                {
+                    int a = triangles[i], b = triangles[i % 3 == 2 ? i - 2 : i + 1];
+                    if (!hidden.Contains(vertices[a]) || !hidden.Contains(vertices[b])) continue;
+                    // Reverse the shared edge to keep the cap facing out.
+                    rim[vertices[b]] = a;
+                    first = b;
+                    material = sub;
+                }
+            }
+            if (rim.Count < 3) return;
+            var faces = new List<int>(_body.GetTriangles(material));
+            int current = first;
+            for (int i = 0; i < rim.Count; i++)
+            {
+                if (!rim.TryGetValue(vertices[current], out int next)) return;
+                if (vertices[next].Equals(vertices[first]))
+                {
+                    if (i == rim.Count - 1) _body.SetTriangles(faces, material, false);
+                    return;
+                }
+                if (i > 0)
+                {
+                    faces.Add(first);
+                    faces.Add(current);
+                    faces.Add(next);
+                }
+                current = next;
+            }
         }
 
         static float Influence(BoneWeight w, bool[] arms, bool[] shoulders)

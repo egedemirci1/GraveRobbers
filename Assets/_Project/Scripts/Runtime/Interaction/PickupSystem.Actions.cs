@@ -68,7 +68,9 @@ namespace GraveRobbers.Interaction
                 _heldLootRef.Value.TryGet(out NetworkObject held) && held.TryGetComponent(out LootItem item))
             {
                 Vector3 dir = rayOrigin != null ? rayOrigin.forward : transform.forward;
-                if (item.IsShovel && SeatedIndex < 0)
+                if (item.IsGrenade && SeatedIndex < 0)
+                    RequestThrowServerRpc(held, dir);
+                else if (item.IsShovel && SeatedIndex < 0)
                     RequestDigServerRpc(held);
                 else if (item.IsWeapon)
                     RequestFireServerRpc(held, dir);
@@ -111,7 +113,7 @@ namespace GraveRobbers.Interaction
         {
             // Remote camera transforms don't follow the owner's pitch.
             Vector3 direction = IsOwner && rayOrigin ? rayOrigin.forward : replicatedLook;
-            var hit = TraceShot(direction, gun.transform, LeftHeldItem);
+            var hit = TraceShot(direction, gun.transform, IsSpawned ? LeftHeldItem : null);
             return hit.collider ? hit.point : ShotOrigin + direction * ShotRange;
         }
 

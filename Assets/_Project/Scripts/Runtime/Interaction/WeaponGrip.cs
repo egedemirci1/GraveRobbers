@@ -24,7 +24,7 @@ namespace GraveRobbers.Interaction
         }
 
         public static void Plant(Transform hand, Vector3 contact, Vector3 outward, Vector3 forward, Vector3 side,
-            Vector3? elbowGuide = null)
+            Vector3? elbowGuide = null, float supportRoll = 0f)
         {
             if (hand == null || hand.parent == null || hand.parent.parent == null)
                 return;
@@ -52,6 +52,8 @@ namespace GraveRobbers.Interaction
                     fingers = Vector3.Slerp(fingers, constrained, .65f);
                     normal = Quaternion.FromToRotation(forward, fingers) * -outward;
                 }
+                if (supportRoll > 0f)
+                    HeirloomGrip.AlignArm(hand, Vector3.Slerp(-forearm.right, normal, supportRoll), supportRoll);
                 PoseHand(hand, fingers, normal);
                 return;
             }
@@ -64,6 +66,84 @@ namespace GraveRobbers.Interaction
                 fingers = Vector3.RotateTowards(forward, arm, .45f, 0f);
             }
             PoseHand(hand, fingers, -outward);
+        }
+
+        internal static void ShovelArmRoll(Transform hand, float side, float weight)
+        {
+            if (!hand || !hand.parent || !hand.parent.parent || weight <= 0f) return;
+            var elbow = hand.parent;
+            var shoulder = elbow.parent;
+            Vector3 fore = (hand.position - elbow.position).normalized;
+            Vector3 upper = (elbow.position - shoulder.position).normalized;
+            // Transport the hand's transverse axis back across each joint without adding
+            // the bend angle to the roll. Keep the solved hand and elbow positions fixed.
+            Vector3 palm = Quaternion.FromToRotation(hand.rotation * FingerLocal(hand), fore) * hand.right;
+            Vector3 lowerAxis = Quaternion.AngleAxis(-side * 15f, fore) * palm;
+            Vector3 upperAxis = Quaternion.FromToRotation(fore, upper) *
+                (Quaternion.AngleAxis(-side * 35f, fore) * lowerAxis);
+            Quaternion grip = hand.rotation;
+            Quaternion lower = Quaternion.AngleAxis(weight * Vector3.SignedAngle(
+                Vector3.ProjectOnPlane(elbow.right, fore), lowerAxis, fore), fore) * elbow.rotation;
+            shoulder.rotation = Quaternion.AngleAxis(weight * Vector3.SignedAngle(
+                Vector3.ProjectOnPlane(shoulder.right, upper), upperAxis, upper), upper) * shoulder.rotation;
+            elbow.rotation = lower;
+            hand.rotation = grip;
+        }
+
+        internal static void GripShaft(Transform hand, Vector3 contact, Vector3 shaft, Vector3 right, float spacing)
+        {
+            if (!hand || !hand.parent || !hand.parent.parent) return;
+            var elbow = hand.parent;
+            var shoulder = elbow.parent;
+            var end = hand.Find("hand.L_end");
+            float length = end ? Vector3.Distance(hand.position, end.position) : .174f;
+            Vector3 pole = shoulder.position - right * .24f + Vector3.down * .42f;
+            float along = Vector3.Dot(contact - shoulder.position, shaft);
+            // Keep room between hands while drawing the support hand back on long strokes.
+            float slide = Mathf.Min(Mathf.Max(0f, along - .36f), Mathf.Max(0f, Mathf.Min(.13f, spacing - .21f)));
+            contact -= shaft * slide;
+            along -= slide;
+            pole += shaft * Mathf.Clamp(along * .85f, -.26f, .26f);
+            float reach = Vector3.Distance(shoulder.position, elbow.position)
+                + Vector3.Distance(elbow.position, hand.position) - .002f;
+            Vector3 fingers = Vector3.Cross(Vector3.up, shaft).normalized;
+            Vector3 normal = Vector3.Cross(shaft, fingers);
+            // Rotate around the handle, keeping the centre of ShovelGripL on its axis.
+            for (int i = 0; i < 5; ++i)
+            {
+                Vector3 wrist = contact - length * (.44f * fingers + .16f * normal);
+                // Slide along the wood if the wrist would exceed the arm's reach.
+                float across = Vector3.ProjectOnPlane(wrist - shoulder.position, shaft).sqrMagnitude;
+                float available = Mathf.Sqrt(Mathf.Max(0f, reach * reach - across));
+                wrist += shaft * Mathf.Clamp(Mathf.Clamp(along, -available, available) - along, -.04f, .04f);
+                SolveTwoBone(shoulder, elbow, hand, wrist, pole);
+                if (i == 4) break;
+                Vector3 arm = Vector3.ProjectOnPlane(hand.position - elbow.position, shaft);
+                if (arm.sqrMagnitude < .0001f) break;
+                fingers = Vector3.Slerp(fingers, arm.normalized, .55f);
+                normal = Vector3.Cross(shaft, fingers);
+            }
+            HeirloomGrip.AlignArm(hand, normal);
+            PoseHand(hand, fingers, normal);
+        }
+
+        internal static void TriggerHand(Transform hand, Vector3 trigger, Quaternion frame,
+            Vector3 side, Vector3 guide, float weight)
+        {
+            if (!hand || weight <= 0f) return;
+            var end = hand.Find(hand.name + "_end");
+            if (!end) return;
+            var lower = hand.parent;
+            var upper = lower.parent;
+            // Index pad measured on the curled mesh, relative to the hand-to-end length.
+            float length = Vector3.Distance(hand.position, end.position);
+            Vector3 pad = frame * new Vector3(-.2475f, .1545f, .894f) * length;
+            Quaternion desired = frame * Quaternion.LookRotation(Vector3.up, Vector3.forward);
+            Quaternion target = Quaternion.Slerp(hand.rotation, desired, weight);
+            Vector3 wrist = Vector3.Lerp(hand.position, trigger - pad, weight);
+            SolveTwoBone(upper, lower, hand, wrist, upper.position + side * .24f + guide * .42f);
+            HeirloomGrip.AlignArm(hand, target * Vector3.right, weight);
+            hand.rotation = target;
         }
 
         internal static Vector3 WristOffset(Transform hand, Vector3 fingers, Vector3 normal)

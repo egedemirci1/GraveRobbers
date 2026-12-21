@@ -7,7 +7,7 @@ namespace GraveRobbers.Editor
     // at import time so runtime meshes can stay non-readable.
     sealed class CarryHandImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 7;
 
         void OnPostprocessModel(GameObject root)
         {
@@ -26,6 +26,8 @@ namespace GraveRobbers.Editor
                 var weights = mesh.boneWeights;
                 var left = new Vector3[vertices.Length];
                 var right = new Vector3[vertices.Length];
+                var trigger = new Vector3[vertices.Length];
+                var shaft = new Vector3[vertices.Length];
                 if (weights.Length != vertices.Length)
                     continue;
 
@@ -40,6 +42,7 @@ namespace GraveRobbers.Editor
                     Vector3 finger = end.localPosition.normalized;
                     var delta = hand.name == "hand.L" ? left : right;
                     Vector3 inward = hand.name == "hand.R" ? Vector3.right : Vector3.left;
+                    Vector3 indexSide = Vector3.Cross(inward, finger).normalized;
                     float length = end.localPosition.magnitude;
                     float start = length * .52f;
                     float radius = length * .23f;
@@ -49,6 +52,27 @@ namespace GraveRobbers.Editor
                         if (weights[i].boneIndex0 != b)
                             continue;
                         Vector3 p = bind[b].MultiplyPoint3x4(vertices[i]);
+                        if (delta == left)
+                        {
+                            // Match the wrist offset used by CarryGrip on the 46 mm wrapped shaft.
+                            float distance = Vector3.Dot(p, finger) - length * .44f;
+                            if (distance > 0f)
+                            {
+                                float centre = length * .16f;
+                                float depth = Vector3.Dot(p, inward);
+                                float bend = Mathf.Min(distance / (length * .165f), 3.85f);
+                                float ring = Mathf.Max(.132f * length, .145f * length - depth * .8f);
+                                // The thumb approaches from the opposite side of the shaft.
+                                if (depth > .065f * length && Vector3.Dot(p, indexSide) < -.2f * length)
+                                {
+                                    bend = -Mathf.Clamp(depth / length * 8f, .35f, 2.4f);
+                                    ring = length * .17f;
+                                }
+                                shaft[i] = inverse.MultiplyVector(
+                                    finger * (ring * Mathf.Sin(bend) - distance) +
+                                    inward * (centre - depth - ring * Mathf.Cos(bend)));
+                            }
+                        }
                         float arc = Vector3.Dot(p, finger) - start;
                         if (arc <= 0)
                             continue;
@@ -57,10 +81,25 @@ namespace GraveRobbers.Editor
                         Vector3 offset = finger * (r * Mathf.Sin(angle) - arc)
                             + inward * (r * (1 - Mathf.Cos(angle)));
                         delta[i] = inverse.MultiplyVector(offset);
+                        if (delta == right)
+                        {
+                            // Additive correction over CarryCurlR. Leave the middle fingers on the grip.
+                            float side = Vector3.Dot(p, indexSide) / length;
+                            float index = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.055f, .145f, side));
+                            // Preserve finger length as the index curls around a wider arc.
+                            float bend = angle * .56f;
+                            float indexRadius = radius / .56f - Vector3.Dot(p, inward);
+                            Vector3 relaxed = finger * (indexRadius * Mathf.Sin(bend) - arc)
+                                + inward * (indexRadius * (1f - Mathf.Cos(bend)))
+                                + indexSide * (.035f * length * Mathf.Clamp01(arc / radius));
+                            trigger[i] = inverse.MultiplyVector(relaxed - offset) * index;
+                        }
                     }
                 }
                 mesh.AddBlendShapeFrame("CarryCurlL", 100, left, null, null);
                 mesh.AddBlendShapeFrame("CarryCurlR", 100, right, null, null);
+                mesh.AddBlendShapeFrame("TriggerIndexR", 100, trigger, null, null);
+                mesh.AddBlendShapeFrame("ShovelGripL", 100, shaft, null, null);
             }
         }
     }

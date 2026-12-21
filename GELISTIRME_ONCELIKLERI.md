@@ -32,6 +32,8 @@ Bu liste [ana yol haritasındaki](YOL_HARITASI.md) ilk iki fazı ayrıntılandı
 
 ## 4 · Mezar ve ganimet
 
+[Mezar kazı planı ve iki oyunculu kabul testleri](MEZAR_KAZI_PLANI.md)
+
 - [ ] Mezar için kazılabilir durum ve ilerleme ekle.
 - [ ] Mevcut kazma animasyonunu ilerlemeye bağla.
 - [ ] Kazı sesini ve yaratık tepkisini bağla.

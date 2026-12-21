@@ -24,8 +24,12 @@ namespace GraveRobbers.Player
 
         public void BeginSeat(Vector3 feetPosition, Quaternion rotation, Collider seat, Transform truck)
         {
+            Vector3 eye = cameraTransform ? cameraTransform.position : transform.TransformPoint(StandingEyeOffset());
+            _entryEye = truck ? truck.InverseTransformPoint(eye) : eye;
+            _entryHeading = truck ? Quaternion.Inverse(truck.rotation) * transform.rotation : transform.rotation;
+            float seatPitch = Mathf.Clamp(_pitch, -seatLookUp, seatLookDown);
+            _entryPitchOffset = _pitch - seatPitch;
             IsSeated = true;
-            _digTilt = _digTiltVelocity = 0;
             _digEyeOffset = _digEyeVelocity = Vector3.zero;
             if (_camera != null && _camera.transform != cameraTransform)
                 _camera.transform.localRotation = Quaternion.identity;
@@ -48,11 +52,11 @@ namespace GraveRobbers.Player
             }
 
             transform.SetPositionAndRotation(feetPosition, rotation);
-            _pitch = 0f;
+            _pitch = seatPitch;
             if (IsOwner && IsSpawned)
-                _lookPitch.Value = 0;
+                _lookPitch.Value = (short)Mathf.RoundToInt(_pitch * 10f);
             if (cameraTransform != null)
-                cameraTransform.localRotation = Quaternion.identity;
+                cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
 
             _animSpeed.Value = 0f;
             _animSprint.Value = false;
@@ -71,10 +75,14 @@ namespace GraveRobbers.Player
             Vector3 flatForward = Vector3.ProjectOnPlane(rotation * Vector3.forward, Vector3.up);
             if (flatForward.sqrMagnitude < 0.0001f)
                 flatForward = Vector3.forward;
-            rotation = Quaternion.LookRotation(flatForward.normalized, Vector3.up);
+            rotation = Quaternion.LookRotation(flatForward.normalized, Vector3.up) * Quaternion.Euler(0f, _seatYaw, 0f);
+            _seatYaw = 0f;
             transform.SetPositionAndRotation(feetPosition, rotation);
             if (cameraTransform != null)
+            {
+                cameraTransform.localPosition = StandingEyeOffset();
                 cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
             IgnoreSeat(null);
 
             if (_blocker != null)

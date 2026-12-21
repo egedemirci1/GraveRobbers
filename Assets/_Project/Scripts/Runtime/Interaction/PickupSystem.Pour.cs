@@ -2,9 +2,40 @@ using UnityEngine;
 
 namespace GraveRobbers.Interaction
 {
+    internal static class FuelFlow
+    {
+        public const float Start = 1.85f, Stop = 2.95f, Flight = .11f;
+        public const float DropOne = Stop + .05f, DropTwo = Stop + .125f;
+        public const float Finished = DropTwo + Flight;
+        const float Rise = .22f, Fall = .26f;
+        const float Area = Stop - Start - (Rise + Fall) * .5f;
+
+        public static float Rate(float t) =>
+            Mathf.Clamp01(Mathf.Min((t - Start) / Rise, (Stop - t) / Fall));
+
+        // Integrate the trapezoidal rate at the tank, after the liquid's flight.
+        public static int Delivered(float t, int amount)
+        {
+            if (t <= Start + Flight) return 0;
+            if (t >= Finished) return amount;
+            int drops = Mathf.Min(2, amount - 1);
+            int stream = amount - drops;
+            if (t >= Stop + Flight)
+                return stream + (drops == 2 && t >= DropOne + Flight ? 1 : 0);
+
+            float elapsed = t - Flight - Start;
+            float remaining = Stop - Start - elapsed;
+            float area = elapsed < Rise ? elapsed * elapsed / (2 * Rise)
+                : remaining < Fall ? Area - remaining * remaining / (2 * Fall)
+                : elapsed - Rise * .5f;
+            return Mathf.Clamp(Mathf.FloorToInt(stream * area / Area), 0, stream);
+        }
+    }
+
     public partial class PickupSystem
     {
-        const float FlowStart = 1.15f, FlowEnd = 3.55f, PourDuration = 4.55f;
+        const float TiltEnd = 1.15f, ReturnStart = 3.55f, PourDuration = 4.55f;
+        float _nextPourUpdate;
         FuelFiller _pourTarget;
         LootItem _pourCan;
         int _pourAmount, _transferred;
@@ -21,6 +52,7 @@ namespace GraveRobbers.Interaction
             _pourCan = _serverHeld;
             _pourAmount = amount;
             _transferred = 0;
+            _nextPourUpdate = 0;
             _pourStart.Value = NetworkManager.ServerTime.Time;
         }
 
@@ -45,12 +77,12 @@ namespace GraveRobbers.Interaction
                     return;
                 }
 
-                // Publish ten updates per second and always transfer the exact remainder.
-                float progress = Mathf.InverseLerp(FlowStart, FlowEnd, time);
-                int step = Mathf.FloorToInt(progress * 24f);
-                int delta = _pourAmount * step / 24 - _transferred;
+                // Limit network traffic during the stream but publish each landing at the end.
+                int delta = FuelFlow.Delivered(time, _pourAmount) - _transferred;
+                if (time < _nextPourUpdate && time < FuelFlow.Stop + FuelFlow.Flight) delta = 0;
                 if (delta > 0)
                 {
+                    _nextPourUpdate = time + .1f;
                     _transferred += delta;
                     _pourCan.FuelMillilitres.Value -= (ushort)delta;
                     _pourTarget.SetState(true, _pourTarget.Millilitres + delta, false);
@@ -83,7 +115,7 @@ namespace GraveRobbers.Interaction
             if (!filler) return;
             _pourPose ??= new FuelPourPose(transform, can);
             float time = PourTime;
-            _pourPose.Apply(filler.transform, time, FlowStart, FlowEnd, PourDuration);
+            _pourPose.Apply(filler.transform, time, TiltEnd, ReturnStart, PourDuration);
         }
     }
 }

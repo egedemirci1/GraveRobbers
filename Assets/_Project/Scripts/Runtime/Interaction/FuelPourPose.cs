@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace GraveRobbers.Interaction
@@ -8,10 +7,38 @@ namespace GraveRobbers.Interaction
     {
         readonly LootItem _can;
         readonly Transform _left, _right;
-        readonly List<Renderer> _cap = new();
-        readonly LineRenderer _spout, _stream;
+        readonly LineRenderer _spout, _stream, _firstDrop, _lastDrop;
         readonly Material _fuel;
         static readonly Vector3 Mouth = new(-.1555f, .5685f, 0);
+        static readonly Vector3 NeckAxis = new(-.4f, .916f, 0);
+
+        public static LineRenderer AttachSpout(LootItem can)
+        {
+            var parts = can.GetComponentsInChildren<MeshRenderer>(true);
+            Material rubber = null;
+            foreach (var part in parts)
+                if (part.name == "Seal") rubber = part.sharedMaterial;
+            if (!rubber) return null;
+            foreach (var part in parts)
+                if (part.name.StartsWith("Cap")) part.enabled = false;
+            var line = Tube(can, "Pour spout", rubber, .036f);
+            line.useWorldSpace = false;
+            SetSpout(line, RestTip);
+            line.enabled = true;
+            return line;
+        }
+
+        static Vector3 RestTip => Mouth + new Vector3(-.16f, .16f, 0);
+
+        static void SetSpout(LineRenderer line, Vector3 tip)
+        {
+            Vector3 control = Mouth + NeckAxis * .12f;
+            for (int i = 0; i < line.positionCount; i++)
+            {
+                float u = (float)i / (line.positionCount - 1);
+                line.SetPosition(i, Vector3.Lerp(Vector3.Lerp(Mouth, control, u), Vector3.Lerp(control, tip, u), u));
+            }
+        }
 
         public FuelPourPose(Transform player, LootItem can)
         {
@@ -23,24 +50,25 @@ namespace GraveRobbers.Interaction
                     if (bone.name == "hand.L") _left = bone;
                     if (bone.name == "hand.R") _right = bone;
                 }
-            Material rubber = null, brass = null;
+            _spout = can.FuelSpout;
+            Material brass = null;
             foreach (var part in can.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (part.name == "Seal") rubber = part.sharedMaterial;
                 if (part.name == "Cap") brass = part.sharedMaterial;
-                if (part.name.StartsWith("Cap") && part.enabled) _cap.Add(part);
-            }
-            if (!rubber || !brass) return;
+            if (!_spout || !brass) return;
             _fuel = new Material(brass) { color = new Color(1f, .65f, .18f) };
             _fuel.mainTexture = null;
-            _spout = Tube("Pour spout", rubber, .036f);
-            _stream = Tube("Fuel stream", _fuel, .016f);
+            _fuel.EnableKeyword("_EMISSION");
+            _fuel.SetColor("_EmissionColor", new Color(.52f, .24f, .035f));
+            _stream = Tube(can, "Fuel stream", _fuel, .016f);
+            _firstDrop = Tube(can, "Fuel drop", _fuel, .009f);
+            _lastDrop = Tube(can, "Last fuel drop", _fuel, .007f);
+            _firstDrop.positionCount = _lastDrop.positionCount = 2;
         }
 
-        LineRenderer Tube(string name, Material material, float diameter)
+        static LineRenderer Tube(LootItem can, string name, Material material, float diameter)
         {
             var line = new GameObject(name).AddComponent<LineRenderer>();
-            line.transform.SetParent(_can.transform, false);
+            line.transform.SetParent(can.transform, false);
             line.useWorldSpace = true;
             line.sharedMaterial = material;
             line.widthMultiplier = diameter;
@@ -53,9 +81,10 @@ namespace GraveRobbers.Interaction
 
         public void Release()
         {
-            foreach (var part in _cap) if (part) part.enabled = true;
-            if (_spout) Object.Destroy(_spout.gameObject);
+            if (_spout) SetSpout(_spout, RestTip);
             if (_stream) Object.Destroy(_stream.gameObject);
+            if (_firstDrop) Object.Destroy(_firstDrop.gameObject);
+            if (_lastDrop) Object.Destroy(_lastDrop.gameObject);
             if (_fuel) Object.Destroy(_fuel);
         }
 
@@ -67,7 +96,7 @@ namespace GraveRobbers.Interaction
             float raise = Ease(t, .06f, start) * (1 - Ease(t, end, duration));
             float tip = Ease(t, .27f, start) * (1 - Ease(t, end, duration - .22f));
             float brace = Ease(t, 0, .65f) * (1 - Ease(t, end + .35f, duration));
-            float flow = Ease(t, start, start + .14f) * (1 - Ease(t, end - .13f, end));
+            float flow = FuelFlow.Rate(t);
             Transform can = _can.transform;
             Vector3 scale = can.lossyScale;
             Quaternion facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(-socket.forward, Vector3.up));
@@ -100,29 +129,49 @@ namespace GraveRobbers.Interaction
             _can.PlaceAt(origin, rotation);
             WeaponGrip.FixedWrist(_right, origin + grip, rotation * Vector3.forward, rotation * Vector3.up, side);
             WeaponGrip.FixedWrist(_left, origin + palm, fingers, normal, -side);
-            DrawFlow(socket, origin + rotation * neck, rotation, t, flow, duration);
+            DrawFlow(socket, t, start, end);
         }
 
-        void DrawFlow(Transform socket, Vector3 mouth, Quaternion rotation, float t, float flow, float duration)
+        void DrawFlow(Transform socket, float t, float start, float end)
         {
             if (!_spout || !_stream) return;
-            float extend = Ease(t, .18f, .54f) * (1 - Ease(t, duration - .54f, duration - .18f));
-            foreach (var part in _cap) if (part) part.enabled = extend <= 0;
-            _spout.enabled = extend > 0;
-            _stream.enabled = flow > 0;
-            Vector3 outlet = socket.position + socket.forward * .072f + Vector3.up * .055f;
-            Vector3 axis = rotation * new Vector3(-.4f, .916f, 0);
-            float align = Ease(t, .64f, 1.15f) * (1 - Ease(t, duration - 1, duration - .5f));
-            Vector3 tip = Vector3.Lerp(mouth, Vector3.Lerp(mouth + axis * .14f, outlet, align), extend);
-            Vector3 control = mouth + axis * (.12f * extend);
-            _stream.widthMultiplier = .017f * flow * (1 + .06f * Mathf.Sin(t * 21));
-            for (int i = 0; i < _spout.positionCount; i++)
+            // Keep the hose clear of the filler in the player's line of sight.
+            Vector3 outlet = socket.position + socket.forward * .072f
+                + Vector3.up * .17f - socket.right * .095f;
+            float align = Ease(t, .64f, start) * (1 - Ease(t, end, end + .5f));
+            Vector3 localTip = Vector3.Lerp(RestTip, _can.transform.InverseTransformPoint(outlet), align);
+            SetSpout(_spout, localTip);
+            Vector3 tip = _can.transform.TransformPoint(localTip);
+
+            Vector3 target = socket.position + socket.forward * .009f;
+            DrawDrop(_firstDrop, tip, target, t - FuelFlow.DropOne);
+            DrawDrop(_lastDrop, tip, target, t - FuelFlow.DropTwo);
+            float head = Mathf.Clamp01((t - FuelFlow.Start) / FuelFlow.Flight);
+            float tail = Mathf.Clamp01((t - FuelFlow.Stop) / FuelFlow.Flight);
+            _stream.enabled = head > tail;
+            if (!_stream.enabled) return;
+
+            // Sample the emission time halfway along the visible column.
+            float emitted = t - (head + tail) * .5f * FuelFlow.Flight;
+            _stream.widthMultiplier = .017f * Mathf.Sqrt(FuelFlow.Rate(emitted))
+                * (1 + .06f * Mathf.Sin(emitted * 21));
+            for (int i = 0; i < _stream.positionCount; i++)
             {
-                float u = (float)i / (_spout.positionCount - 1);
-                _spout.SetPosition(i, Vector3.Lerp(Vector3.Lerp(mouth, control, u), Vector3.Lerp(control, tip, u), u));
-                _stream.SetPosition(i, Vector3.Lerp(tip, socket.position + socket.forward * .009f, u)
-                    + Vector3.up * (.019f * 4 * u * (1 - u)));
+                float u = Mathf.Lerp(tail, head, (float)i / (_stream.positionCount - 1));
+                _stream.SetPosition(i, FlightPoint(tip, target, u));
             }
+        }
+
+        static Vector3 FlightPoint(Vector3 tip, Vector3 target, float u) =>
+            Vector3.Lerp(tip, target, u) - Physics.gravity * (.5f * FuelFlow.Flight * FuelFlow.Flight * u * (1 - u));
+
+        static void DrawDrop(LineRenderer drop, Vector3 tip, Vector3 target, float age)
+        {
+            drop.enabled = age >= 0 && age < FuelFlow.Flight;
+            if (!drop.enabled) return;
+            float u = age / FuelFlow.Flight;
+            drop.SetPosition(0, FlightPoint(tip, target, Mathf.Max(0, u - .07f)));
+            drop.SetPosition(1, FlightPoint(tip, target, u));
         }
     }
 }

@@ -13,7 +13,7 @@
 
 Bu testler tam rota sürüşünü kapsamıyor. Sonraki ortak test seed 7319 ile iki oyuncunun yükü ilk istasyona götürmesi.
 
-## Sıradaki üç faz · Kamera ve taşıma animasyonları
+## Faz A–C · Kamera ve taşıma animasyonları
 
 Üç alt fazın kodu uygulandı. Oyun içi görsel doğrulama ve iki oyunculu kabul kontrolleri bekliyor.
 
@@ -38,7 +38,56 @@ Bu testler tam rota sürüşünü kapsamıyor. Sonraki ortak test seed 7319 ile 
 - [ ] Saat ve çakmağı iki farklı sırayla alıp yürüyüşü karşılaştır.
 - [ ] **Kabul** Durma, yürüme, koşma ve dönüşte kollar paralel kilitlenmez. Eşyalar avuçtan kaymaz, birbirine veya gövdeye girmez. Tek eşya bırakıldığında diğer el sıçramaz. Bidonun çift el tutuşu korunur.
 
-Bu üç fazdan sonra sürekli “yer yok” hatasına ve kalan ana plan işlerine dön.
+## Faz D–H · Birinci şahıs kamera ve el hareketleri
+
+Durum **D, E, G ve H kabul kontrolleri tamamlandı. Faz F'de iki görsel kontrol açık.** Ölçümler Unity önizlemesinde ve Prototype sahnesindeki yerel sunucu ile iki istemcide yapıldı. “Yer yok” hatası ve Faz 7 kazı ödülleri ayrı işler.
+
+### Faz D · Aşağı bakış ve gövde görünürlüğü
+
+- [x] İlk uygulamada aşağı bakış silahsız ve kürekle 80°, silahla 70°. Sınır ve göz konumu 0,22 saniyede birlikte değişiyor. Yukarı bakış ve araç sınırları korundu.
+- [x] Unity önizlemesinde dört karakterin sabit pozunda iki kamera ayarıyla 0°, 30°, 60° ve ilgili alt sınır denendi. 32 ölçümde görünür gövde modelinin hiçbir köşesi görüş merkezine girmedi. Bu kontrol silah modeli, hareketli animasyon veya ağ testi içermiyor.
+
+- [x] Dört karakterde yürüyüşten sekizer poz, 70° ve 80° kamera ayarlarıyla örneklendi. 64 ölçümde görüş merkezine üst gövde girmedi. Ayak ve dizler ölçümün dışında tutuldu.
+- [x] 0°, 30°, 60° ve alt sınırlarda silahsız, kürekli, tek ve çift el silahlı görüntüler alındı. Yürüyüşte ve kazı için eğilirken üst gövde görüş merkezine girmedi. Bilek ve parmaklar Faz F kapsamında ayrıca izlendi.
+- [x] Gövde 34°'de kapalı, 35°'de açık kaldı. Geri dönüşte 30°'de görünmeye devam etti ve 28°'de kapandı. Bu açılarda gözün öne uzaklığı 10 cm olarak sabit kaldı. 80°'de 28 cm oldu ve ayaklar görünüyordu.
+- [x] Silahsız bakışta imleç ışınının ayak hizasındaki ileri mesafesi 75°'de 72 cm, 80°'de 58 cm. 80° yakın nesnelere erişimi iyileştirdiği için korundu. Silahlı 60° ve 70° atış doğrultuları karşılaştırıldı. 70°'de yakına nişan alınabiliyor.
+- [x] Uzun bir karede 8,31° ilerleyen silah geçişine kare başına en fazla 1/30 saniye uygulanıyor. 140 ms duraklama eklenerek Benelli ve M107 ile tekrarlanan denemelerde en büyük adım 1,134° oldu. Silah bırakıldığında bakış otomatik olarak aşağı çekilmiyor.
+- [x] **Kabul** 80° aşağı bakıştan başlayarak yüzük ve M107 alma ve bırakma hareketleri boyunca 202 karede kamera eğimi ölçüldü. Yüzükte en fazla 1,40°, M107'de 0,175° yana yatış görüldü. Dört hareketin sonunda da eğim 0°'ye döndü. Nişan ölçümleri ateşe hazır pozlarda yapıldı.
+
+### Faz E · Kürekle toprağı sıyırıp kaldırma
+
+- [x] Dizler bükülüyor, ayaklar zeminde kalıyor. Kürek açısı kol erişimi ve zemin yüksekliğine göre hesaplanıyor. Kürek ileri sıyırdıktan sonra yükü kaldırıp yana dönüyor. Sunucudaki süre 0,92 saniye.
+- [x] Kamera eğilme sırasında göğsün önünde kalıyor. Üç ardışık kazıda 166 kare örneklendi. Görüş merkezinde göğüs tespit edilmedi. Temas sırasında uç 14,5–15,5 cm ilerledi.
+- [x] 10° test rampasında son üç kazının 155 karesinde üst gövde görüş merkezine girmedi. Temas sırasında kürek 17–19 cm ilerledi. Toprağı sıyırma ve kaldırma görüntüleri birinci şahıs kamerasından incelendi.
+- [x] **Kabul** Düz zeminde ve 10° rampada üçer kazı için temas, sıyırma ve kaldırma anları yandan kaydedildi. Sıyırmada uç düz yüzeyden 2,5 cm, rampadan 2,2–3,2 cm aşağıdaydı. Kazı süresi korundu. Bu test kürek hareketini kapsıyor. Toprak parçacıkları ve kazı ödülleri kapsam dışı.
+
+### Faz F · Benelli M4 ve silah başına el teması
+
+- [x] Benelli M4'ün iki avuç noktası model yüzeyine göre düzeltildi. M1911 ve Uzi için de nişan hizalandıktan sonra destek kolu yeniden çözülüyor. Dört karakter, dokuz silah ve dört açıyla çift el temas noktaları ölçüldü. Bu ölçüm parmak uçlarını kapsamıyor.
+- [x] M107'nin kol ve namlu pozu korundu. Sağ işaret parmağı için dört karakterde ayrı bir bükülme şekli üretildi. Yerel sunucuda Benelli M4 ateş edildiğinde şarjör 8'den 7'ye indi.
+- [x] Prototype sahnesinde dokuz silah da bir mermi tüketti ve şarjörünü yeniden doldurdu. Animasyondan sonra 0°, 30°, 60° ve 70° açılarda 36 çift el ve 24 tek el örneğinde namlu ile saçılma öncesi hedef arasındaki en büyük açı 0,02° oldu. Ateş anındaki geri tepme bu ölçüme dahil edilmedi.
+- [x] M107 ve Benelli M4 için önden, yandan, tetik hizasından ve oyuncu gözünden görüntüler alındı. İşaret parmağı bükülürken uzunluğu korunuyor. İki modelin tetik noktaları ayrı ayarlandı. Son ölçümde yerel karakterin dört açıda tek ve çift el tutuşlarında toplam 16 örnekte parmak ucu merkezinin hedefe uzaklığı 0,1 mm'nin altında kaldı. Ölçüm tüm parmağın yüzeyle temasını kapsamıyor.
+- [x] M2 ile ilk denemelerde hareket girdisi sıfırdı. Sanal oyun kumandası girdisi her güncellemede uygulandığında oyuncu 0,75 hız çarpanıyla 7,1 m yürüdü.
+- [ ] Benelli M4'ün yan görüntüsünde yatay tutuşta sağ bilek keskin bükülüyor. Dipçiğin omuzla temasını, destek elini ve kabzayı kavrayan diğer parmakları dört karakterde tekrar kontrol et. M107'nin aşağı bakışında da bilek açısını karşılaştır.
+- [ ] **Kabul** Tüm silahları destekledikleri tutuşlarda dururken, yürürken, aşağı bakarken, ateşte ve doldurmada karşılaştır. Destek eli ön kabzadan kopmaz, dirsek aniden yön değiştirmez, parmaklar modelin içine girmez. M107'nin genel pozu ve Faz B nişan uyumu korunur.
+
+### Faz G · Sağ elden sola eşya devri
+
+- [x] Sahiplik tek işlemde güncelleniyor. Sunucu saatine göre 0,46 saniyelik devirden sonra silah alma hareketi başlıyor. Dört karakterde altın saatle 31'er poz ölçüldü. Yerel sunucuda deri matara sağdan sola geçerken Benelli M4 sağ ele alındı.
+- [x] Multiplayer Play Mode'da bir sunucu ve iki ayrı istemciyle iki tur yapıldı. İlk turda iki gözlemci de mataranın sağdan sola ara konumlarını gördü. İkinci turda uzak oyuncu gümüş saatten sonra M107 aldı. İki istemcide de son el dağılımı doğruydu. Gözlemcinin ikinci tur kaydında devrin ara kareleri örneklenemedi.
+- [x] İki el doluyken Benelli M4 talebi reddedildi. Bağlantıyı kesen istemcinin M107 ve gümüş saati için sunucuda elde tutulma durumu temizlendi.
+- [x] Önce silah alınıp sonra çakmak alındığında tek elle atışa izin veren altı silahta da sol yuvaya eşya yerleşti. El devri gözlenmedi.
+- [x] Devir başladıktan 0,19 saniye sonra oyuncu ağdan kaldırıldı. O anda sunucuda iki eşya da eldeydi ve görsel devir sürüyordu. Sonrasında M107 ve saatin ikisi de serbestti, oyuncuya bağlı nesne kalmadı.
+- [x] **Kabul** İki ayrı yerel istemci bağlandı. Gümüş saat sağdan sola geçerken M107'yi alan istemci bağlantısını kesti. Hem bu istemci hem sunucu devir hareketinin başladığını kaydetti. Sunucuda iki eşya da serbest kaldı. İki saniye sonra gözlemcinin sahnesinde her ağ kimliği için tek nesne vardı. İkisi de oyuncudan ayrılmıştı. Kesinti anındaki tek karelik görüntü hataları bu sayımla ölçülmedi.
+
+### Faz H · Araca biniş ve inişte kesintisiz kamera
+
+- [x] Binişte kamera önceki göz konumu ve bakıştan başlıyor. İnişte ayaktaki göz konumu ve canlı bakış yönü kullanılıyor. Düz ve 12° eğimli araçta 24 farklı açı birleşiminde geçiş uçları 1 mm ve 0,1° tolerans içinde eşleşti.
+- [x] Prototype sahnesinde iki ön koltukta da giriş ve çıkışın sınır karelerinde ölçülen fark 0,000 m ve 0,00° oldu.
+- [x] Sabit simülasyon adımıyla yapılan ilk denemede çıkış zaman aşımına uğradı. Gerçek süreyle bekleyip sürücü için 30, yolcu için 60 FPS hedefleyerek tekrarlandı. İnişte bakış girdisi verildi. İki çıkış da tamamlandı ve geçiş sınırında sıçrama ölçülmedi. Gerçek FPS sabitlenmedi.
+- [x] **Kabul** Sabit araçla düz zeminde ve 9° rampada sürücü ve ön yolcu için toplam sekiz biniş ve iniş tamamlandı. 30 FPS'de kapıya bakıldı, 60 FPS'de 36° yandan başlandı ve sürekli yatay bakış girdisi verildi. Geçiş uçlarında en büyük ölçülen konum farkı 0,1 mm oldu. Kamera dört kapı çarpışma alanının dışında kaldı. Sürücü binişinde dönüş ile girdinin birbirini dengelediği birkaç karede açı farkı ölçüm eşiğinin altında kaldı. İnişte sürekli girdiyle bakışın durduğu bir kare ölçülmedi.
+
+**Ortak doğrulama** Dört karakterde aynı kısa senaryoları tekrarla. İki ayrı istemcide oyuncu ve gözlemci rollerini değiştir. Yerel kamera kayıtlarıyla uzaktan görülen el, eşya ve gövde pozlarını karşılaştır. Her fazın önce ve sonra görüntülerini, seçilen ayarları ve kalan hataları bu bölümde kaydet.
 
 ## Kod incelemesi
 

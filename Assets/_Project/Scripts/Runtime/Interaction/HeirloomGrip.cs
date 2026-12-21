@@ -24,6 +24,45 @@ namespace GraveRobbers.Interaction
             return -length * (.48f * fingers + .085f * normal);
         }
 
+        // The prop stays on the giving palm until the receiving hand has closed.
+        internal static void PassToLeft(Transform player, LootItem item, float phase)
+        {
+            var character = player.Find("Character");
+            Transform left = CarryGrip.Find(character, "hand.L"), right = CarryGrip.Find(character, "hand.R");
+            if (!left || !right || !item.CarryBox) return;
+            bool received = phase >= .5f;
+            CarryGrip.Apply(player, item, leftHand: received);
+            float height = (left.parent.parent.position.y + right.parent.parent.position.y) * .5f;
+            var middle = player.position + player.forward * .40f;
+            middle.y = height - .19f;
+            var facing = Quaternion.LookRotation(player.forward, Vector3.up);
+            float meet = Mathf.SmoothStep(0f, 1f, Mathf.Min(phase, 1f - phase) / .46f);
+            var box = item.CarryBox;
+            var bottom = Vector3.Scale(box.center - Vector3.up * (box.size.y * .5f), item.transform.lossyScale);
+            var rotation = Quaternion.Slerp(item.transform.rotation, facing * FaceCarrier, meet);
+            var contact = Vector3.Lerp(item.transform.position + item.transform.rotation * bottom, middle, meet);
+            item.PlaceAt(contact - rotation * bottom, rotation);
+
+            // Approach from opposite sides so the wrists never cross.
+            void Guide(Transform hand, float sign, bool holding)
+            {
+                var lower = hand.parent;
+                var upper = lower.parent;
+                Quaternion a = upper.localRotation, b = lower.localRotation, c = hand.localRotation;
+                Vector3 side = player.right * sign;
+                Vector3 fingers = (player.forward - side * .52f).normalized;
+                Vector3 palm = (Vector3.up - side * .35f).normalized;
+                Vector3 target = middle + side * .039f + WeaponGrip.WristOffset(hand, fingers, palm);
+                WeaponGrip.FixedWrist(hand, target, fingers, palm, side);
+                float t = holding ? meet : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.04f, .91f, meet));
+                upper.localRotation = Quaternion.Slerp(a, upper.localRotation, t);
+                lower.localRotation = Quaternion.Slerp(b, lower.localRotation, t);
+                hand.localRotation = Quaternion.Slerp(c, hand.localRotation, t);
+            }
+            Guide(left, -1f, received);
+            Guide(right, 1f, !received);
+        }
+
         // Support the bottom face on either palm. Follow the animated pelvis in the doorway.
         internal static void CarryRight(LootItem loot, Transform hand, Vector3 hip, Quaternion facing, float seated,
             bool leftHand = false, float stride = 0f, float gait = 0f)
@@ -59,6 +98,13 @@ namespace GraveRobbers.Interaction
             float roll = direction * (9f + 22f * gait - 6f * stride);
             Quaternion palm = Quaternion.LookRotation(fingers, facing * Vector3.up) *
                 Quaternion.AngleAxis(roll, Vector3.forward);
+            // Cup the item toward the body, mirrored when it changes hands.
+            if (loot.TryGetComponent<Heirloom>(out var heirloom) && heirloom.UseInwardGrip)
+            {
+                float tilt = (1f - seated) * (1f - .65f * gait);
+                palm *= Quaternion.Euler(-9f * tilt, -direction * 21f * tilt, direction * 26f * tilt);
+                fingers = palm * Vector3.forward;
+            }
             Vector3 normal = palm * Vector3.up;
             AlignArm(hand, normal);
             WeaponGrip.PoseHand(hand, fingers, normal);

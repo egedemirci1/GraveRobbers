@@ -16,7 +16,20 @@ namespace GraveRobbers.Interaction
         public Rarity Tier => rarity;
         public int PrototypeSlot => prototypeSlot;
         public string Title => title;
+        internal bool UseInwardGrip { get; private set; }
         MaterialPropertyBlock highlight;
+
+        void Awake()
+        {
+            string model = name;
+            const string clone = "(Clone)";
+            if (model.EndsWith(clone, System.StringComparison.Ordinal))
+                model = model.Substring(0, model.Length - clone.Length);
+            UseInwardGrip = model.EndsWith("Watch", System.StringComparison.Ordinal) ||
+                model.EndsWith("Lighter", System.StringComparison.Ordinal) ||
+                model.EndsWith("Book", System.StringComparison.Ordinal) ||
+                model.EndsWith("LeatherFlask", System.StringComparison.Ordinal);
+        }
 
         internal void Highlight(bool active)
         {

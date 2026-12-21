@@ -54,7 +54,9 @@ namespace GraveRobbers.Interaction
                 }
             }
 
-            // A shovel cue describes reach only. Digging itself has no terrain restriction.
+            _lookGrave = didHit && SeatedIndex < 0 && hit.normal.y > .7f
+                ? hit.collider.GetComponent<GraveRobbers.World.DigSite>() : null;
+            // Keep free shovel strokes outside the playable grave.
             _nearGround = didHit && !hit.rigidbody && hit.normal.y >= .7f &&
                 Mathf.Abs(hit.point.y - transform.position.y) <= .35f &&
                 (hit.point - transform.position).sqrMagnitude <= PickupReach * PickupReach;

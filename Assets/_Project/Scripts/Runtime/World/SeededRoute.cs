@@ -116,7 +116,8 @@ namespace GraveRobbers.World
             root.transform.localPosition = Vector3.forward * ((index - _origin.Value) * RouteLayout.End);
             _chunks.Add(index, root);
             new RouteBuilder(layout).Build(root.transform, Palette(biome),
-                biome.cemetery ? biome.cemetery : cemeteryPrefab, biome.station ? biome.station : stationPrefab);
+                biome.cemetery ? biome.cemetery : cemeteryPrefab, biome.station ? biome.station : stationPrefab,
+                Application.isPlaying && index == FirstGraveSection ? this : null);
         }
 
         void Update()
