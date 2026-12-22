@@ -7,7 +7,7 @@ namespace GraveRobbers.Editor
     // at import time so runtime meshes can stay non-readable.
     sealed class CarryHandImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 9;
+        public override uint GetVersion() => 10;
 
         void OnPostprocessModel(GameObject root)
         {
@@ -59,13 +59,16 @@ namespace GraveRobbers.Editor
                             float along = Vector3.Dot(p, finger) / length;
                             float depth = Vector3.Dot(p, inward) / length;
                             float lateral = Vector3.Dot(p, indexSide) / length;
-                            bool thumb = depth > .065f && lateral < -.2f;
+                            bool thumb = depth > .065f && lateral > .15f;
                             float alongGrip = along - .45f;
                             if (alongGrip > 0 || thumb)
                             {
-                                float bend = thumb ? -Mathf.Clamp(depth * 8f, .35f, 2.4f)
+                                // The thumb runs along the positive index side. Wrap from
+                                // base to tip, retaining its thickness outside the fingers.
+                                float bend = thumb ? -Mathf.Lerp(1.12f, 3.04f, Mathf.InverseLerp(.25f,.68f,along))
                                     : Mathf.Min(alongGrip / .151f, 4.22f);
-                                float ring = thumb ? .191f : Mathf.Max(.145f,.202f-depth*.9f);
+                                float ring = thumb ? Mathf.Clamp(.24f + .72f*(.34f*along-depth), .16f, .30f)
+                                    : Mathf.Max(.145f,.202f-depth*.9f);
                                 hilt[i] = inverse.MultiplyVector(length * (
                                     finger * (ring * Mathf.Sin(bend) - alongGrip) +
                                     inward * (.18f - depth - ring * Mathf.Cos(bend))));

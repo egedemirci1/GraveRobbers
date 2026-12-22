@@ -37,20 +37,36 @@ namespace GraveRobbers.Interaction
         }
 
         // Match the centre and axis of HiltGripR in CarryHandImporter.
-        internal static void Hilt(Transform hand,Transform player,LootItem item,Vector3 grip,Quaternion rotation)
+        internal static void Hilt(Transform hand,Transform player,LootItem item,Vector3 grip,Quaternion rotation,float swing)
         {
-            if (!hand)
+            if (!hand || !hand.parent || !hand.parent.parent)
             {
                 item.PlaceAt(grip,rotation);
                 return;
             }
             var end = hand.Find("hand.R_end");
             float length = end ? Vector3.Distance(hand.position,end.position) : .174f;
-            var hold = rotation*Quaternion.Euler(0,-48,0);
-            Vector3 fingers = hold*Vector3.forward;
-            Vector3 palm = hold*Vector3.left;
-            Vector3 offset = length*(.45f*fingers+.18f*palm);
-            WeaponGrip.FixedWrist(hand,grip-offset,fingers,palm,player.right);
+            var elbow = hand.parent;
+            var shoulder = elbow.parent;
+            var pole = shoulder.position + player.right*.24f + Vector3.down*.42f;
+            var axis = rotation*Vector3.up;
+            var attack = rotation*Quaternion.Euler(0,-48,0);
+            var hold = Quaternion.Slerp(rotation,attack,swing);
+            // Re-solve the wrist as the knuckles turn around the handle.
+            Vector3 localGrip = length*new Vector3(-.18f,0,.45f);
+            for (int i=0;i<5;i++)
+            {
+                WeaponGrip.SolveTwoBone(shoulder,elbow,hand,grip-hold*localGrip,pole);
+                if (swing>=1f) break;
+                var forearm = (hand.position-elbow.position).normalized;
+                var fingers = Vector3.RotateTowards(forearm,rotation*Vector3.forward,12f*Mathf.Deg2Rad,0);
+                if (Vector3.Cross(fingers,axis).sqrMagnitude<.01f) break;
+                hold = Quaternion.Slerp(Quaternion.LookRotation(fingers,axis),attack,swing);
+            }
+            // Tilt the handle with the fist while preserving the authored strike.
+            rotation = Quaternion.FromToRotation(axis,hold*Vector3.up)*rotation;
+            Vector3 offset = hold*localGrip;
+            WeaponGrip.PoseHand(hand,hold*Vector3.forward,hold*Vector3.left);
             WeaponGrip.ShovelArmRoll(hand,1,1);
             item.PlaceAt(hand.position+offset,rotation);
         }

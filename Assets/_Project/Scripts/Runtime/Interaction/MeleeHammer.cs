@@ -188,7 +188,7 @@ namespace GraveRobbers.Interaction
                 var spine = CarryGrip.Find(body,"spine.001");
                 if (spine) spine.rotation = Quaternion.AngleAxis(23*strike,player.right)*spine.rotation;
             }
-            AxeGrip.Hilt(hand,player,item,grip,rotation);
+            AxeGrip.Hilt(hand,player,item,grip,rotation,lift+strike);
         }
 
         void OnGUI()

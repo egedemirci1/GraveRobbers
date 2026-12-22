@@ -178,7 +178,7 @@ namespace GraveRobbers.Interaction
             var idle = Quaternion.Euler(31+42*down,0,-9);
             var swing = Quaternion.Euler(0,Mathf.Lerp(67,-70,cut),0)*Quaternion.Euler(83,0,-55);
             var rotation = player.rotation*Quaternion.Slerp(idle,swing,weight);
-            AxeGrip.Hilt(hand,player,item,point,rotation);
+            AxeGrip.Hilt(hand,player,item,point,rotation,weight);
         }
 
         void OnGUI()
