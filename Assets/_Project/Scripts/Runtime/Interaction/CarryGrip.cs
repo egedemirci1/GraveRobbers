@@ -143,8 +143,8 @@ namespace GraveRobbers.Interaction
                         float reach = Ease(digPhase, 0f, .31f);
                         float push = Ease(digPhase, .30f, .54f);
                         float lift = Ease(digPhase, .54f, .76f);
-                        float tip = Ease(digPhase, .72f, .84f);
-                        float recover = Ease(digPhase, .84f, 1f);
+                        float tip = Ease(digPhase, .66f, .84f);
+                        float recover = Ease(digPhase, .81f, 1f);
                         float weight = reach * (1f - recover);
                         float lean = weight * (1f - .76f * lift);
                         GroundPickupPose.DigCrouch(character, forward, lean);
@@ -154,12 +154,14 @@ namespace GraveRobbers.Interaction
                                 weight * (5f - 14f * lift), 0f) * Quaternion.Inverse(rotation) * spine.rotation;
 
                         // Slide along the surface before levering the blade up and rolling it out.
-                        Vector3 handle = new(.16f, .87f - .065f * push, .13f + .23f * push);
-                        handle = Vector3.Lerp(handle, new Vector3(.24f, .98f, .28f), lift);
+                        Vector3 handle = new(.16f, .87f - .065f * push, .23f + .13f * push);
+                        handle = Vector3.Lerp(handle, new Vector3(.24f, .98f, .39f), lift);
                         Vector3 stroke = player.position + rotation * handle;
                         float length = (box.center.z + box.size.z * .5f) * scale.z - r.z;
                         Vector3 travel = rotation * Quaternion.Euler(0f, -8f - 24f * lift, 0f) * Vector3.forward;
-                        float ground = GroundHeight(player, stroke + travel * .92f);
+                        // Sample the contact point throughout the stroke so a raised grave edge
+                        // cannot flip the blade pitch when the shovel sweeps sideways.
+                        float ground = GroundHeight(player, player.position + forward * 1.18f + right * .035f);
                         l.z -= .33f * lean;
                         Quaternion swing = Quaternion.identity;
                         // Refit the angle after the arm limits move the handle.
@@ -167,7 +169,7 @@ namespace GraveRobbers.Interaction
                         {
                             float slope = Mathf.Clamp((stroke.y - ground + .025f) / length, .25f, .94f);
                             float angle = Mathf.Lerp(Mathf.Asin(slope) * Mathf.Rad2Deg, 9f, lift);
-                            swing = Quaternion.LookRotation(travel) * Quaternion.Euler(angle, 0f, 75f * tip);
+                            swing = Quaternion.LookRotation(travel) * Quaternion.Euler(angle, 0f, 32f * tip);
                             Vector3 span = swing * (l - r);
                             stroke = WeaponGrip.ReachableContact(left, stroke + span) - span;
                             stroke = WeaponGrip.ReachableContact(rightHand, stroke);
@@ -181,7 +183,9 @@ namespace GraveRobbers.Interaction
                     grip = WeaponGrip.ReachableContact(rightHand, grip);
                     loot.PlaceAt(grip - orientation * r, orientation);
                     WeaponGrip.GripShaft(left, grip + offset, shaft, right, l.z - r.z);
-                    WeaponGrip.Plant(rightHand, grip, orientation * Vector3.up, shaft, right, Vector3.down);
+                    // Keep the elbow behind the D grip even when the wrist passes under the shoulder.
+                    Vector3 guide = right * .3f + Vector3.down * .4f - forward * .8f;
+                    WeaponGrip.Plant(rightHand, grip, orientation * Vector3.up, shaft, right, guide);
                     WeaponGrip.ShovelArmRoll(left, -1f, 1f - release);
                     WeaponGrip.ShovelArmRoll(rightHand, 1f, 1f - release);
                     return;

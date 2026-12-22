@@ -106,8 +106,10 @@ namespace GraveRobbers.Interaction
             pole += shaft * Mathf.Clamp(along * .85f, -.26f, .26f);
             float reach = Vector3.Distance(shoulder.position, elbow.position)
                 + Vector3.Distance(elbow.position, hand.position) - .002f;
-            Vector3 fingers = Vector3.Cross(Vector3.up, shaft).normalized;
-            Vector3 normal = Vector3.Cross(shaft, fingers);
+            Vector3 baseAxis = Vector3.Cross(Vector3.up, shaft).normalized;
+            Vector3 acrossGrip = baseAxis;
+            Vector3 fingers = acrossGrip;
+            Vector3 normal = Vector3.Cross(shaft, acrossGrip);
             // Rotate around the handle, keeping the centre of ShovelGripL on its axis.
             for (int i = 0; i < 5; ++i)
             {
@@ -118,10 +120,16 @@ namespace GraveRobbers.Interaction
                 wrist += shaft * Mathf.Clamp(Mathf.Clamp(along, -available, available) - along, -.04f, .04f);
                 SolveTwoBone(shoulder, elbow, hand, wrist, pole);
                 if (i == 4) break;
-                Vector3 arm = Vector3.ProjectOnPlane(hand.position - elbow.position, shaft);
-                if (arm.sqrMagnitude < .0001f) break;
-                fingers = Vector3.Slerp(fingers, arm.normalized, .55f);
-                normal = Vector3.Cross(shaft, fingers);
+                Vector3 arm = (hand.position - elbow.position).normalized;
+                // Limit roll when the forearm points along the shaft and its projection
+                // becomes unreliable. Let the knuckles lean slightly toward the forearm.
+                float roll = Mathf.Atan2(Vector3.Dot(arm, Vector3.Cross(shaft, baseAxis)),
+                    Mathf.Max(.12f, Vector3.Dot(arm, baseAxis))) * Mathf.Rad2Deg;
+                var target = Quaternion.AngleAxis(Mathf.Clamp(roll, -58f, 58f), shaft) * baseAxis;
+                acrossGrip = Vector3.Slerp(acrossGrip, target, .55f);
+                normal = Vector3.Cross(shaft, acrossGrip);
+                fingers = Vector3.RotateTowards(acrossGrip, Vector3.ProjectOnPlane(arm, normal).normalized,
+                    .32f, 0f);
             }
             HeirloomGrip.AlignArm(hand, normal);
             PoseHand(hand, fingers, normal);
