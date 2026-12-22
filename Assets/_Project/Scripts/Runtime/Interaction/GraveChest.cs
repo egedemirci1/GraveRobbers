@@ -18,7 +18,7 @@ namespace GraveRobbers.Interaction
         bool Ornate => tier>=ChestTier.Gilded;
         bool Magic => tier==ChestTier.Sealed;
         int Rank => (int)tier;
-        float Crown => tier switch { ChestTier.Wood=>.015f, ChestTier.Iron=>.036f, ChestTier.Gilded=>.046f, _=>.051f };
+        float Crown => tier switch { ChestTier.Wood=>.015f, ChestTier.Iron=>.036f, _=>.046f };
         float bandOffset;
         Transform Child(Transform parent,string label,Vector3 position)
         {
@@ -64,16 +64,17 @@ namespace GraveRobbers.Interaction
             b.Block(iron,new(0,.016f,0),new(.593f,.029f,.397f),.006f);
             b.Block(stain,new(0,.123f,0),new(.569f,.203f,.365f));
             b.Block(lining,new(0,.222f,0),new(.55f,.016f,.35f),.007f);
-            var piping=Finish(Magic ? 0x664377 : 0x852f32);
+            var piping=Finish(Magic ? 0x805491 : 0x993a40);
             for(int row=-1;row<=1;row++)
             for(int col=-2;col<=2;col++)
             {
                 Vector3 p=new(col*.106f,.230f,row*.108f);
-                b.Block(lining,p,new(.105f,.012f,.107f),.009f);
+                b.Block(piping,p,new(.104f,.012f,.106f),.009f);
+                b.Block(lining,p+Vector3.up*.004f,new(.098f,.009f,.100f),.011f);
                 if(row<1 && col<2)
                 {
                     var stud=p+new Vector3(.053f,.003f,.054f);
-                    b.Rod(Ornate?trim:piping,stud,stud+Vector3.up*.004f,.005f);
+                    b.Rod(Ornate?trim:piping,stud-Vector3.up*.004f,stud+Vector3.up*.004f,.005f);
                 }
             }
             foreach(int s in new[]{-1,1})
@@ -114,6 +115,11 @@ namespace GraveRobbers.Interaction
             foreach(int side in new[]{-1,1})
             {
                 var inset = Ornate?trim:stain;
+                for(int j=-12;j<=12;j++)
+                {
+                    var stitch=new Vector3(j*.018f,-.0056f,-.192f+side*.137f);
+                    b.Rod(Ornate?highlight:trim,stitch-Vector3.right*.005f,stitch+Vector3.right*.005f,.0012f,5);
+                }
                 b.Block(inset,new(0,-.006f,-.192f+side*.151f),new(.502f,.003f,.005f));
                 b.Block(inset,new(side*.249f,-.006f,-.192f),new(.005f,.003f,.305f));
                 foreach(int corner in new[]{-1,1})
@@ -186,8 +192,14 @@ namespace GraveRobbers.Interaction
         static void AxeMark(ChestMesh b,Material mat,Vector3 at,float scale)
         {
             b.Rod(mat,at+new Vector3(-.04f,0,-.045f)*scale,at+new Vector3(.027f,0,.046f)*scale,.006f*scale);
-            b.Block(mat,at+new Vector3(.023f,0,.026f)*scale,new Vector3(.065f,.01f,.032f)*scale,.002f,0,34);
-            b.Block(mat,at+new Vector3(.05f,0,.007f)*scale,new Vector3(.014f,.01f,.052f)*scale,.002f,0,34);
+            var eye=at+new Vector3(.019f,0,.035f)*scale;
+            b.Block(mat,eye,new Vector3(.032f,.01f,.021f)*scale,.002f,0,36);
+            for(int i=0;i<7;i++)
+            {
+                float t=i/6f;
+                var offset=Quaternion.Euler(0,36,0)*new Vector3(.01f+.03f*t,0,-.004f*t);
+                b.Block(mat,eye+offset*scale,new Vector3(.006f,.01f,.018f+.038f*t*t)*scale,.0006f,0,36);
+            }
         }
 
         void OnDestroy()

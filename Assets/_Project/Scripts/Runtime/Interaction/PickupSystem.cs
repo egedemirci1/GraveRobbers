@@ -83,15 +83,25 @@ namespace GraveRobbers.Interaction
         bool _driving;
         float _driveSend;
 
-        public bool IsHolding => _heldLootRef.Value.TryGet(out NetworkObject _) ||
-            _leftHeldLootRef.Value.TryGet(out NetworkObject _);
+        // Animation can still tick after the session has released its spawn manager.
+        bool CanResolveItems => IsSpawned && NetworkManager && NetworkManager.IsListening &&
+            !NetworkManager.ShutdownInProgress && NetworkManager.SpawnManager != null;
 
-        internal LootItem RightHeldItem => _heldLootRef.Value.TryGet(out NetworkObject obj)
+        bool TryResolveItem(NetworkObjectReference reference, out NetworkObject obj)
+        {
+            obj = null;
+            return CanResolveItems && reference.TryGet(out obj, NetworkManager);
+        }
+
+        public bool IsHolding => TryResolveItem(_heldLootRef.Value, out _) ||
+            TryResolveItem(_leftHeldLootRef.Value, out _);
+
+        internal LootItem RightHeldItem => TryResolveItem(_heldLootRef.Value, out NetworkObject obj)
             && obj.TryGetComponent(out LootItem item) ? item : null;
 
         internal LootItem HeldItem => RightHeldItem ? RightHeldItem : LeftHeldItem;
 
-        internal LootItem LeftHeldItem => _leftHeldLootRef.Value.TryGet(out NetworkObject obj)
+        internal LootItem LeftHeldItem => TryResolveItem(_leftHeldLootRef.Value, out NetworkObject obj)
             && obj.TryGetComponent(out LootItem item) ? item : null;
 
         internal LootItem DropItem => LeftHeldItem && LeftHeldItem != HeldItem ? LeftHeldItem : HeldItem;
@@ -99,16 +109,15 @@ namespace GraveRobbers.Interaction
         internal bool IsSingleHandWeapon(LootItem item) => item && item.IsWeapon &&
             HeldItem == item && LeftHeldItem && LeftHeldItem != item;
 
-        internal LootItem HolsteredWeapon => _holsteredWeaponRef.Value.TryGet(out NetworkObject obj)
+        internal LootItem HolsteredWeapon => TryResolveItem(_holsteredWeaponRef.Value, out NetworkObject obj)
             && obj.TryGetComponent(out LootItem item) ? item : null;
 
         public bool HasFreeHand => !RightHeldItem || !LeftHeldItem ||
             (RightHeldItem == LeftHeldItem && RightHeldItem.CanFireOneHanded);
 
         public bool IsHoldingWeapon =>
-            _heldLootRef.Value.TryGet(out NetworkObject held)
-            && held.TryGetComponent(out LootItem loot)
-            && loot.IsWeapon || (LeftHeldItem is LootItem left && left.IsWeapon);
+            (RightHeldItem is LootItem right && right.IsWeapon) ||
+            (LeftHeldItem is LootItem left && left.IsWeapon);
 
         public override void OnNetworkSpawn()
         {
@@ -234,11 +243,9 @@ namespace GraveRobbers.Interaction
 
         void LateUpdate()
         {
-            if (!IsSpawned) return;
-            LootItem rightItem = IsSpawned && _heldLootRef.Value.TryGet(out NetworkObject rightRef)
-                && rightRef.TryGetComponent(out LootItem rightLoot) ? rightLoot : null;
-            LootItem leftItem = IsSpawned && _leftHeldLootRef.Value.TryGet(out NetworkObject leftRef)
-                && leftRef.TryGetComponent(out LootItem leftLoot) ? leftLoot : null;
+            if (!CanResolveItems) return;
+            LootItem rightItem = RightHeldItem;
+            LootItem leftItem = LeftHeldItem;
             LootItem holstered = HolsteredWeapon;
             LootItem loot = IsPlacing && (_placing == rightItem || _placing == leftItem) ? _placing :
                 IsGroundPickingUp && _pickupAnimationItem ? _pickupAnimationItem : rightItem ?? leftItem;
@@ -302,6 +309,7 @@ namespace GraveRobbers.Interaction
             FinishWeaponPose(rightItem, leftItem, holstered);
             AnimateThrow();
 #if UNITY_EDITOR
+            PoseAxeRelease();
             PoseRecall();
 #endif
             if (IsOwner && playerController != null)
@@ -328,6 +336,7 @@ namespace GraveRobbers.Interaction
 
         void Update()
         {
+            if (!CanResolveItems) return;
             if (IsSpawned) TickPour();
             if (IsSpawned && IsServer)
             {

@@ -230,13 +230,13 @@ namespace GraveRobbers.Interaction
 
             var held = right ? right : left;
 #if UNITY_EDITOR
-            if (item.TryGetComponent<MeleeAxe>(out _))
+            if (item.IsMeleeTool)
             {
-                if (!held.OneHanded || held.IsWeapon || held.TryGetComponent<MeleeAxe>(out _))
+                if (!held.OneHanded || held.IsWeapon || held.IsMeleeTool)
                     return HandPlan.Blocked;
                 return right ? HandPlan.MoveRightToLeft : HandPlan.Right;
             }
-            if (held.TryGetComponent<MeleeAxe>(out _) && item.IsWeapon)
+            if (held.IsMeleeTool && item.IsWeapon)
                 return HandPlan.Blocked;
 #endif
             if (held.IsWeapon)

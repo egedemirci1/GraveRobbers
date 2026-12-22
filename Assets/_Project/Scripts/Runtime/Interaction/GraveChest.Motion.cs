@@ -38,8 +38,17 @@ namespace GraveRobbers.Interaction
                 var b=new ChestMesh();
                 if(tier==ChestTier.Iron)
                 {
+                    var guides=new ChestMesh();
+                    foreach(int side in new[]{-1,1})
+                    {
+                        float u=side*.063f;
+                        guides.Block(trim,new(u,.014f,-.39f),new(.042f,.041f,.021f),.004f);
+                        guides.Block(iron,new(u,-.002f,-.407f),new(.028f,.042f,.04f),.005f);
+                        guides.Rod(highlight,new(u,.022f,-.40f),new(u,.022f,-.406f),.005f);
+                    }
+                    meshes.Add(guides.Apply(Child(lid,"Bolt guides",Vector3.zero)));
                     b.Rod(highlight,new(-.106f,-.026f,-.018f),new(.106f,-.026f,-.018f),.014f);
-                    b.Block(iron,new(.075f,-.043f,-.019f),new(.021f,.046f,.026f));
+                    b.Block(trim,new(.092f,-.043f,-.019f),new(.021f,.046f,.026f));
                 }
                 else
                 {
@@ -59,7 +68,15 @@ namespace GraveRobbers.Interaction
             {
                 Vector3 c=new(.098f*i,-.009f,-.192f);
                 panel.Ring(trim,c,.044f,.0025f,12);
-                if (i==0) { AxeMark(panel,highlight,c,.58f); continue; }
+                if (i==0)
+                {
+                    selectedMark=Finish(0xffda80,.28f,.38f);
+                    selectedMark.EnableKeyword("_EMISSION");
+                    selectedMark.SetColor("_EmissionColor",Color.black);
+                    panel.Ring(selectedMark,c,.039f,.0015f,24);
+                    AxeMark(panel,selectedMark,c,.58f);
+                    continue;
+                }
                 void Line(float x,float z,float u,float v) =>
                     panel.Rod(highlight,c+new Vector3(x,0,z)*.01f,c+new Vector3(u,0,v)*.01f,.003f);
                 Line(0,-3,0,2);
@@ -104,7 +121,7 @@ namespace GraveRobbers.Interaction
             transform.localPosition=new(.002f*shake,.08f+lift+.0049f*Mathf.Abs(shake),0);
             transform.localRotation=Quaternion.Euler(.36f*shake,-.48f*shake,shake);
             float final=Ornate?110:105;
-            float angle=final*Smooth(0,.79f,t)+(Ornate?6:3)*Kick(t,.63f,.37f);
+            float angle=final*Smooth(0,.72f,t)+(Ornate?8:5)*Kick(t,.62f,.38f);
             lid.localRotation=Quaternion.Euler(angle,0,0);
             for(int i=0;i<latches.Count;i++)
             {

@@ -25,7 +25,7 @@ namespace GraveRobbers.Interaction
                 mat.SetFloat("_Smoothness",.04f);
             }
             var positions = new[]{-2.9f,2.9f,-6.25f,6.25f};
-            var names = new[]{"Ahşap","Mühürlü","Demir","Yaldızlı"};
+            var names = new[]{"Ahşap","Mühürlü","Demir · Kılıç kartı","Yaldızlı · Çekiç kartı"};
             var tiers = new[]{ChestTier.Wood,ChestTier.Sealed,ChestTier.Iron,ChestTier.Gilded};
             for (int i=0;i<Graves.Length;i++)
             {

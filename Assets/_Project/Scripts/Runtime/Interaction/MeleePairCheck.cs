@@ -48,6 +48,8 @@ namespace GraveRobbers.Interaction
             yield return new WaitForSeconds(1);
             PairStepClientRpc(5,seal);
             yield return new WaitForSeconds(2.4f);
+            if (Unlocked) { Debug.LogError("PAIR unlocked before card burned"); yield break; }
+            yield return new WaitForSeconds(AxeSkillCard.UnlockTime-2.4f+.6f);
             Debug.Log("PAIR unlocked "+Unlocked);
             if (!Unlocked) yield break;
             PairStepClientRpc(6,Vector3.zero);

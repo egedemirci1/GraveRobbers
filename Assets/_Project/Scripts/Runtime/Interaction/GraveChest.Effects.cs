@@ -11,7 +11,7 @@ namespace GraveRobbers.Interaction
         MeshRenderer sparkRenderer;
         Texture2D sprite;
         Light bounce;
-        Transform emblem;
+        Material selectedMark;
         readonly List<Vector3> vertices=new(512);
         readonly List<Vector2> uv=new(512);
         readonly List<Color> colors=new(512);
@@ -57,17 +57,6 @@ namespace GraveRobbers.Interaction
             bounce.shadows=LightShadows.None;
             bounce.color=Magic?new(.39f,.83f,1):new(1,.55f,.14f);
             bounce.enabled=false;
-            if (!Magic) return;
-            emblem=Child(transform,"Throwing axe sigil",Vector3.zero);
-            var crest=new ChestMesh();
-            var glow=Finish(0x94eafa);
-            glow.EnableKeyword("_EMISSION");
-            glow.SetColor("_EmissionColor",new Color(.19f,1.35f,1.8f));
-            crest.Ring(glow,Vector3.zero,.086f,.0017f,24);
-            crest.Ring(highlight,Vector3.zero,.079f,.0016f,12);
-            AxeMark(crest,glow,Vector3.zero,1.07f);
-            meshes.Add(crest.Apply(emblem));
-            emblem.gameObject.SetActive(false);
         }
 
         void DisposeEffects()
@@ -87,6 +76,22 @@ namespace GraveRobbers.Interaction
 
         void Spot(Vector3 p,float r,Color c) => Glow(p,right*r,up*r,c);
 
+        void ClaspBurst(float age,float x,Color tint)
+        {
+            if(age<=0 || age>=.28f) return;
+            for(int i=0;i<7;i++)
+            {
+                float t=Mathf.Clamp01(age/(.19f+.03f*(i%4)));
+                Vector3 velocity=new((i-3)*.037f,.06f+.033f*(i%3),-.05f-.012f*i);
+                var p=new Vector3(x,.244f,-.216f)+velocity*t-Vector3.up*(.17f*t*t);
+                Vector3 trail=velocity-Vector3.up*(.34f*t);
+                var width=Vector3.Cross(trail,Vector3.Cross(right,up)).normalized;
+                tint.a=1-t;
+                Glow(p,width*.004f,trail*.08f,tint);
+                Spot(p,.012f*(1-t),tint);
+            }
+        }
+
         void ShowEffects(float time,float delay)
         {
             if(time<=0 || time>=Duration+.44f)
@@ -95,7 +100,7 @@ namespace GraveRobbers.Interaction
                 {
                     sparkRenderer.enabled=false;
                     if(bounce) bounce.enabled=false;
-                    if(emblem) emblem.gameObject.SetActive(false);
+                    if(selectedMark) selectedMark.SetColor("_EmissionColor",Color.black);
                     finished=true;
                 }
                 return;
@@ -115,6 +120,12 @@ namespace GraveRobbers.Interaction
                 ChestTier.Gilded => new Color(1,.62f,.14f),
                 _ => new Color(.19f,.78f,1)
             };
+            if(tier==ChestTier.Iron) ClaspBurst(time-.21f,-.063f,tint);
+            if(tier==ChestTier.Gilded)
+            {
+                ClaspBurst(time-delay*.46f,-.125f,tint);
+                ClaspBurst(age,.125f,tint);
+            }
             if(Ornate)
             {
                 float energy=Smooth(.02f,delay,time)*(1-Smooth(.08f,Duration-delay+.2f,age));
@@ -130,13 +141,9 @@ namespace GraveRobbers.Interaction
                     var focus=transform.InverseTransformPoint(lid.TransformPoint(0,-.022f,-.192f));
                     float rise=Smooth(.96f,1.55f,time);
                     float pulse=rise*(1-Smooth(1.85f,2.19f,time));
-                    emblem.gameObject.SetActive(pulse>.001f);
-                    emblem.localPosition=new(0,.275f+.24f*rise,-.055f);
-                    emblem.localScale=Vector3.one*pulse;
-                    emblem.localRotation=Quaternion.Euler(-48*rise,0,0);
-                    Spot(emblem.localPosition,.145f,new Color(.1f,.54f,1,pulse*.62f));
-                    Spot(focus,.098f,new Color(.16f,.72f,1,pulse));
-                    Glow(focus,right*.12f,up*.006f,new Color(.8f,1,1,pulse));
+                    selectedMark.SetColor("_EmissionColor",new Color(.12f,1.3f,2)*pulse);
+                    Spot(focus,.068f,new Color(.16f,.72f,1,pulse*.46f));
+                    Glow(focus,right*.075f,up*.004f,new Color(.8f,1,1,pulse*.55f));
                     for(int n=0;n<9 && age>0 && age<.48f;n++)
                     {
                         float a=n*2.4f;

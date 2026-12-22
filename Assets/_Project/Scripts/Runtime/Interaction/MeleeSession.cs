@@ -15,6 +15,18 @@ namespace GraveRobbers.Interaction
         readonly NetworkVariable<bool> unlocked = new();
         readonly NetworkVariable<double> ironCover = new(), goldCover = new();
         readonly NetworkVariable<double> ironChest = new(), goldChest = new();
+        readonly NetworkVariable<NetworkObjectReference> cardReader = new();
+        readonly NetworkVariable<NetworkObjectReference> hammerReader = new();
+        readonly NetworkVariable<bool> quake = new();
+        readonly NetworkVariable<NetworkObjectReference> swordReader = new();
+        readonly NetworkVariable<bool> lunge = new();
+        internal bool LungeUnlocked => lunge.Value;
+        AxeSkillCard swordCard;
+        double lungeNoticeUntil;
+        internal bool QuakeUnlocked => quake.Value;
+        AxeSkillCard hammerCard;
+        double quakeNoticeUntil;
+        AxeSkillCard card;
         readonly bool[] paid = new bool[4];
         static readonly string[] Watches = {"TarnishedWatch",null,"SilverWatch","GoldWatch"};
         double noticeUntil;
@@ -47,23 +59,87 @@ namespace GraveRobbers.Interaction
                 return;
             }
             if (grave.Opened==0 || now<grave.Opened+.70) return;
+            if (index!=0)
+            {
+                if (Reading(player)) return;
+                if (index==1) cardReader.Value = player.NetworkObject;
+                else if (index==2) swordReader.Value = player.NetworkObject;
+                else hammerReader.Value = player.NetworkObject;
+            }
             Chest(index).Value = now;
+        }
+
+        internal bool Reading(PickupSystem player)
+        {
+            return (!Unlocked && Started(1)>0 && cardReader.Value.TryGet(out var a,NetworkManager) && a==player.NetworkObject)
+                || (!LungeUnlocked && Started(2)>0 && swordReader.Value.TryGet(out var c,NetworkManager) && c==player.NetworkObject)
+                || (!QuakeUnlocked && Started(3)>0 && hammerReader.Value.TryGet(out var b,NetworkManager) && b==player.NetworkObject);
         }
 
         void Update()
         {
-            if (!IsSpawned || !IsServer) return;
+            if (!IsSpawned || !NetworkManager || !NetworkManager.IsListening || !Range) return;
             double now = NetworkManager.ServerTime.Time;
+            if (!Unlocked && sealChest.Value>0 && !card &&
+                cardReader.Value.TryGet(out var reader,NetworkManager))
+            {
+                card = Range.Graves[1].gameObject.AddComponent<AxeSkillCard>();
+                card.Init(this,reader.GetComponent<PickupSystem>(),sealChest.Value);
+            }
+            if (!QuakeUnlocked && goldChest.Value>0 && !hammerCard &&
+                hammerReader.Value.TryGet(out var smith,NetworkManager))
+            {
+                hammerCard = Range.Graves[3].gameObject.AddComponent<AxeSkillCard>();
+                hammerCard.Init(this,smith.GetComponent<PickupSystem>(),goldChest.Value);
+            }
+            if (!LungeUnlocked && ironChest.Value>0 && !swordCard &&
+                swordReader.Value.TryGet(out var duelist,NetworkManager))
+            {
+                swordCard = Range.Graves[2].gameObject.AddComponent<AxeSkillCard>();
+                swordCard.Init(this,duelist.GetComponent<PickupSystem>(),ironChest.Value);
+            }
+            if (!IsServer) return;
             for (int i=0;i<Range.Graves.Length;i++)
             {
                 if (paid[i] || Started(i)<=0 || now<Started(i)+Range.Graves[i].Duration) continue;
                 if (i==1)
                 {
+                    if (!cardReader.Value.TryGet(out _,NetworkManager))
+                    {
+                        sealChest.Value = 0;
+                        if (card) Destroy(card);
+                        cardReader.Value = default;
+                        continue;
+                    }
+                    if (now < Started(i)+AxeSkillCard.UnlockTime) continue;
                     unlocked.Value = true;
                     NotifyClientRpc();
                 }
                 else
                 {
+                    if (i==2 || i==3)
+                    {
+                        var reading = i==2 ? swordReader : hammerReader;
+                        if (!reading.Value.TryGet(out _,NetworkManager))
+                        {
+                            Chest(i).Value = 0;
+                            var visual = i==2 ? swordCard : hammerCard;
+                            if (visual) Destroy(visual);
+                            reading.Value = default;
+                            continue;
+                        }
+                        if (now < Started(i)+AxeSkillCard.UnlockTime) continue;
+                        if (i==2)
+                        {
+                            lunge.Value = true;
+                            LungeNoticeClientRpc();
+                        }
+                        else
+                        {
+                            quake.Value = true;
+                            QuakeNoticeClientRpc();
+                        }
+                    }
                     var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
                         $"Assets/_Project/Prefabs/Loot/{Watches[i]}.prefab");
                     var watch = Instantiate(prefab,Range.Graves[i].Point,Quaternion.identity);
@@ -76,10 +152,20 @@ namespace GraveRobbers.Interaction
         [ClientRpc]
         void NotifyClientRpc() => noticeUntil = Time.time+2;
 
+        [ClientRpc]
+        void QuakeNoticeClientRpc() => quakeNoticeUntil = Time.time+2;
+
+        [ClientRpc]
+        void LungeNoticeClientRpc() => lungeNoticeUntil = Time.time+2;
+
         void OnGUI()
         {
+            if (Time.time<lungeNoticeUntil)
+                GUI.Box(new Rect(Screen.width/2-200,127,400,28),"Atılma Kesisi ekibe açıldı  ·  Sol tuşu basılı tut");
+            if (Time.time<quakeNoticeUntil)
+                GUI.Box(new Rect(Screen.width/2-200,96,400,28),"Yer Sarsıntısı ekibe açıldı  ·  Sol tuşu basılı tut");
             if (Time.time<noticeUntil)
-                GUI.Box(new Rect(Screen.width/2-150,65,300,28),"Balta  ·  Fırlatma ekibe açıldı");
+                GUI.Box(new Rect(Screen.width/2-150,65,300,28),"Balta Fırlatma becerisi ekibe açıldı");
         }
     }
 

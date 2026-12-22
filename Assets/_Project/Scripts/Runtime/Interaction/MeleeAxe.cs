@@ -16,9 +16,11 @@ namespace GraveRobbers.Interaction
         float tiredUntil;
         const double HoldThreshold = .25;
         double pressedAt = -1;
+        const float CastTime = .11f;
+        double castAt = -1;
         double HeldSeconds => pressedAt < 0 ? 0 : Time.unscaledTimeAsDouble - pressedAt;
 
-        internal void CancelPress() => pressedAt = -1;
+        internal void CancelPress() => castAt = pressedAt = -1;
         void OnDisable() => CancelPress();
         void OnApplicationFocus(bool focused)
         {
@@ -31,6 +33,13 @@ namespace GraveRobbers.Interaction
             if (mouse.rightButton.wasPressedThisFrame || Swinging || player.IsPlacing)
             {
                 CancelPress();
+                return;
+            }
+            if (castAt>=0)
+            {
+                if (Time.timeAsDouble-castAt<CastTime) return;
+                CancelPress();
+                player.TryThrowAxe(this,aim);
                 return;
             }
             if (button.wasPressedThisFrame && pressedAt<0)
@@ -57,7 +66,7 @@ namespace GraveRobbers.Interaction
             }
             else if (!player.GetComponent<PlayerStamina>().CanSpendMelee(20))
                 tiredUntil = Time.time + .7f;
-            else player.TryThrowAxe(this,aim);
+            else castAt = Time.timeAsDouble;
         }
 
         public bool Swinging => Time.time-start<Total;
@@ -98,7 +107,7 @@ namespace GraveRobbers.Interaction
         internal void Pose(Transform player, Transform hand, Vector3 axis, float shoulders)
         {
             // Press and attack share the same shoulder pose and time cursor.
-            float elapsed = pressedAt<0 ? Time.time-start : Mathf.Min((float)HeldSeconds,Windup);
+            float elapsed = castAt>=0 ? Windup : pressedAt<0 ? Time.time-start : Mathf.Min((float)HeldSeconds,Windup);
             float progress = Mathf.Clamp01((elapsed-Windup)/Contact);
             float draw = elapsed < Windup ? Ease(elapsed/Windup) : 1-Ease(progress);
             float swing = elapsed < Windup+Contact ? - .68f*draw + Ease(progress) :
@@ -108,9 +117,20 @@ namespace GraveRobbers.Interaction
             grip.y = shoulders - .22f - .24f*swing + .14f*draw;
             var rotation = player.rotation * Quaternion.Euler(24+78*swing,0,-10+36*swing);
             BlendCatch(player,ref grip,ref rotation);
+            if (castAt>=0)
+            {
+                var ray = player.GetComponent<PlayerController>().DigSight();
+                Vector3 center = ReleaseCenter(ray,player.right);
+                var end = FlightRotation(ThrowVelocity(center,ray.GetPoint(11f)),0);
+                float t = Mathf.Clamp01((float)(Time.timeAsDouble-castAt)/CastTime);
+                float drive = t*t*(2-t);
+                grip = Vector3.Lerp(grip,center-end*item.CarryBox.center,drive)
+                    + Vector3.up*(.065f*Mathf.Sin(t*Mathf.PI));
+                rotation = Quaternion.Slerp(rotation,end,drive);
+            }
             item.PlaceAt(grip,rotation);
             AxeGrip.Carry(hand,player,grip,rotation);
-            if (pressedAt>=0 || blocked || elapsed < Windup || previous >= 1 || !owner || !owner.IsHost) return;
+            if (castAt>=0 || pressedAt>=0 || blocked || elapsed < Windup || previous >= 1 || !owner || !owner.IsHost) return;
             // Sample skipped portions of the arc too, even at low frame rates.
             while (previous < progress && !blocked)
             {

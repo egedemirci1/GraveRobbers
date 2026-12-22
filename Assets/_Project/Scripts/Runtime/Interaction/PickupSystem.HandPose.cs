@@ -6,6 +6,9 @@ namespace GraveRobbers.Interaction
     {
         SkinnedMeshRenderer _hands;
         int _curlL, _curlR, _triggerIndex, _shovelGrip;
+#if UNITY_EDITOR
+        int _hiltGrip = -1;
+#endif
         Transform _leftFoot, _rightFoot;
         float _stride, _gait, _lowered, _stepVelocity;
 
@@ -54,6 +57,9 @@ namespace GraveRobbers.Interaction
                     if (_curlL < 0 || _curlR < 0) continue;
                     _triggerIndex = mesh.GetBlendShapeIndex("TriggerIndexR");
                     _shovelGrip = mesh.GetBlendShapeIndex("ShovelGripL");
+#if UNITY_EDITOR
+                    _hiltGrip = mesh.GetBlendShapeIndex("HiltGripR");
+#endif
                     _hands = skin;
                     break;
                 }
@@ -81,6 +87,14 @@ namespace GraveRobbers.Interaction
             if (_shovelGrip >= 0)
                 _hands.SetBlendShapeWeight(_shovelGrip, l * tight);
             _hands.SetBlendShapeWeight(_curlL, driving ? 100f : l * (1f - tight));
+#if UNITY_EDITOR
+            if (_hiltGrip>=0)
+            {
+                bool hilt = !driving && right && right.HasHilt;
+                _hands.SetBlendShapeWeight(_hiltGrip,hilt ? r : 0);
+                if (hilt) r = 0;
+            }
+#endif
             _hands.SetBlendShapeWeight(_curlR, driving ? 100f : r);
             if (_triggerIndex >= 0)
             {
@@ -94,7 +108,7 @@ namespace GraveRobbers.Interaction
         {
             if (!item) return 0;
 #if UNITY_EDITOR
-            if (item.TryGetComponent<MeleeAxe>(out _))
+            if (item.IsMeleeTool)
                 return 100f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.30f,.44f,phase));
 #endif
             float curl = item.leftPalm != item.rightPalm ? 90f : 0f;

@@ -98,7 +98,7 @@ namespace GraveRobbers.Interaction
                 + Vector3.up * (.06f * Mathf.Sin(lift * Mathf.PI));
             Quaternion rotation = Quaternion.Slerp(startRotation, carryRotation, lift);
 #if UNITY_EDITOR
-            bool axe = loot.TryGetComponent<MeleeAxe>(out _);
+            bool axe = loot.IsMeleeTool;
             if (axe)
             {
                 // Make room underneath the grip, lifting the heel before the head.
@@ -131,15 +131,19 @@ namespace GraveRobbers.Interaction
                 position.y += .045f * arc;
                 rotation *= Quaternion.AngleAxis(-5f * arc, Vector3.right);
             }
-            if (contacts != null && !released && loot.IsWeapon)
+            // The local X axis points up for guns and down for tools laid on their side.
+            Vector3 floorAxis = loot.IsWeapon ? Vector3.right : Vector3.zero;
+#if UNITY_EDITOR
+            if (axe) floorAxis = Vector3.left;
+#endif
+            if (contacts != null && !released && floorAxis != Vector3.zero)
             {
-                // Ground placement lays the gun on its side (+X along the floor normal).
-                // A straight pivot interpolation can sweep the muzzle below the landing plane.
+                // Keep the lowest corner of the rotating box above its landing plane.
                 var box = loot.CarryBox;
                 Vector3 scale = loot.transform.lossyScale;
                 Vector3 half = Vector3.Scale(box.size, scale) * .5f;
                 Vector3 center = Vector3.Scale(box.center, scale);
-                Vector3 normal = startRotation * Vector3.right;
+                Vector3 normal = startRotation * floorAxis;
                 Vector3 up = Quaternion.Inverse(rotation) * normal;
                 float radius = Vector3.Dot(half, new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)));
                 Vector3 travel = position + rotation * center - (start + startRotation * center);

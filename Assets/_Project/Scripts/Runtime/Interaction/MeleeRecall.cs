@@ -42,6 +42,7 @@ namespace GraveRobbers.Interaction
             float distance = Vector3.Distance(returnOrigin,Palm(player.transform));
             session.ReturnStart.Value = item.NetworkManager.ServerTime.Time;
             session.Arrival.Value = session.ReturnStart.Value + RaiseTime + Mathf.Clamp(distance/24f,.32f,1.4f);
+            session.FeedbackClientRpc(AxeCue.Return,returnOrigin,Vector3.zero,session.Caller.Value);
             return session.Arrival.Value + SettleTime;
         }
 
@@ -74,6 +75,7 @@ namespace GraveRobbers.Interaction
 
             item.CarryBox.enabled = true;
             if (!receiver.CatchAxe(item)) { AbortRecall(); return; }
+            session.FeedbackClientRpc(AxeCue.Catch,grip,Vector3.zero,session.Caller.Value);
             session.ReturnStart.Value = 0;
             session.Caller.Value = ulong.MaxValue;
             receiver = null;
@@ -81,6 +83,7 @@ namespace GraveRobbers.Interaction
 
         void AbortRecall()
         {
+            session.FeedbackClientRpc(AxeCue.Stop,transform.position,Vector3.zero,session.Caller.Value);
             session.ReturnStart.Value = session.Arrival.Value = 0;
             session.Caller.Value = ulong.MaxValue;
             receiver = null;
@@ -93,8 +96,10 @@ namespace GraveRobbers.Interaction
             float since = (float)(item.NetworkManager.ServerTime.Time-session.Arrival.Value);
             if (since>=SettleTime) return;
             float blend = Ease(since/SettleTime);
-            grip = Vector3.Lerp(Palm(player),grip,blend);
-            rotation = Quaternion.Slerp(Upright(player),rotation,blend);
+            float recoil = Mathf.Sin(Mathf.Clamp01(since/.16f)*Mathf.PI)*(1-blend);
+            grip = Vector3.Lerp(Palm(player),grip,blend)
+                - (player.forward*.107f+Vector3.up*.057f)*recoil;
+            rotation = Quaternion.Slerp(Upright(player),rotation,blend)*Quaternion.Euler(-18*recoil,0,9*recoil);
         }
 
         internal static void RaiseHand(Transform player,Transform hand,float elapsed)

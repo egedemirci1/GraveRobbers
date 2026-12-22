@@ -49,9 +49,13 @@ namespace GraveRobbers.Player
                 _jumpQueued = true;
         }
 
+        bool CanPublishMovement => IsSpawned && IsOwner && NetworkManager &&
+            NetworkManager.IsListening && !NetworkManager.ShutdownInProgress &&
+            _lookPitch.GetBehaviour() == this;
+
         void Update()
         {
-            if (!_localReady || !IsOwner)
+            if (!_localReady || !CanPublishMovement)
                 return;
 
             // Esc bakışı kapatmaz; cursor oyun sırasında kilitli kalır.
@@ -139,8 +143,14 @@ namespace GraveRobbers.Player
 
             _pitch = Mathf.Clamp(_pitch - pitchDelta,
                 IsSeated ? -seatLookUp : minPitch, DownLimit);
-            _lookPitch.Value = (short)Mathf.RoundToInt(_pitch * 10f);
+            PublishLookPitch();
             cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
+        void PublishLookPitch()
+        {
+            if (CanPublishMovement)
+                _lookPitch.Value = (short)Mathf.RoundToInt(_pitch * 10f);
         }
 
         void HandleMove()

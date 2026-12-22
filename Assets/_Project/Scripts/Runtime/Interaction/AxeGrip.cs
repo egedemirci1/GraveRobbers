@@ -36,6 +36,25 @@ namespace GraveRobbers.Interaction
             WeaponGrip.ShovelArmRoll(hand,1f,1f);
         }
 
+        // Match the centre and axis of HiltGripR in CarryHandImporter.
+        internal static void Hilt(Transform hand,Transform player,LootItem item,Vector3 grip,Quaternion rotation)
+        {
+            if (!hand)
+            {
+                item.PlaceAt(grip,rotation);
+                return;
+            }
+            var end = hand.Find("hand.R_end");
+            float length = end ? Vector3.Distance(hand.position,end.position) : .174f;
+            var hold = rotation*Quaternion.Euler(0,-48,0);
+            Vector3 fingers = hold*Vector3.forward;
+            Vector3 palm = hold*Vector3.left;
+            Vector3 offset = length*(.45f*fingers+.18f*palm);
+            WeaponGrip.FixedWrist(hand,grip-offset,fingers,palm,player.right);
+            WeaponGrip.ShovelArmRoll(hand,1,1);
+            item.PlaceAt(hand.position+offset,rotation);
+        }
+
         internal static Pose Scoop(Transform hand, Transform player, Vector3 grip,
             Quaternion start, float lift, float phase)
         {

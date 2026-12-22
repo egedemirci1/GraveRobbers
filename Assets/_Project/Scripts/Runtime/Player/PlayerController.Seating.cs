@@ -55,8 +55,7 @@ namespace GraveRobbers.Player
 
             transform.SetPositionAndRotation(feetPosition, rotation);
             _pitch = seatPitch;
-            if (IsOwner && IsSpawned)
-                _lookPitch.Value = (short)Mathf.RoundToInt(_pitch * 10f);
+            PublishLookPitch();
             if (cameraTransform != null)
                 cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
 

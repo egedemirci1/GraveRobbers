@@ -7,7 +7,7 @@ namespace GraveRobbers.Editor
     // at import time so runtime meshes can stay non-readable.
     sealed class CarryHandImporter : AssetPostprocessor
     {
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 9;
 
         void OnPostprocessModel(GameObject root)
         {
@@ -28,6 +28,7 @@ namespace GraveRobbers.Editor
                 var right = new Vector3[vertices.Length];
                 var trigger = new Vector3[vertices.Length];
                 var shaft = new Vector3[vertices.Length];
+                var hilt = new Vector3[vertices.Length];
                 if (weights.Length != vertices.Length)
                     continue;
 
@@ -52,6 +53,24 @@ namespace GraveRobbers.Editor
                         if (weights[i].boneIndex0 != b)
                             continue;
                         Vector3 p = bind[b].MultiplyPoint3x4(vertices[i]);
+                        if (delta == right)
+                        {
+                            // Close around the 50 mm leather wrap. The thumb curls in opposition.
+                            float along = Vector3.Dot(p, finger) / length;
+                            float depth = Vector3.Dot(p, inward) / length;
+                            float lateral = Vector3.Dot(p, indexSide) / length;
+                            bool thumb = depth > .065f && lateral < -.2f;
+                            float alongGrip = along - .45f;
+                            if (alongGrip > 0 || thumb)
+                            {
+                                float bend = thumb ? -Mathf.Clamp(depth * 8f, .35f, 2.4f)
+                                    : Mathf.Min(alongGrip / .151f, 4.22f);
+                                float ring = thumb ? .191f : Mathf.Max(.145f,.202f-depth*.9f);
+                                hilt[i] = inverse.MultiplyVector(length * (
+                                    finger * (ring * Mathf.Sin(bend) - alongGrip) +
+                                    inward * (.18f - depth - ring * Mathf.Cos(bend))));
+                            }
+                        }
                         if (delta == left)
                         {
                             // Match the wrist offset used by CarryGrip on the 46 mm wrapped shaft.
@@ -100,6 +119,7 @@ namespace GraveRobbers.Editor
                 mesh.AddBlendShapeFrame("CarryCurlR", 100, right, null, null);
                 mesh.AddBlendShapeFrame("TriggerIndexR", 100, trigger, null, null);
                 mesh.AddBlendShapeFrame("ShovelGripL", 100, shaft, null, null);
+                mesh.AddBlendShapeFrame("HiltGripR", 100, hilt, null, null);
             }
         }
     }

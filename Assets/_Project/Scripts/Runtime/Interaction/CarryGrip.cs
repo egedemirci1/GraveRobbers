@@ -54,6 +54,16 @@ namespace GraveRobbers.Interaction
             Vector3 rear = axis + forward * near;
 
 #if UNITY_EDITOR
+            if (loot.TryGetComponent(out MeleeSword sword))
+            {
+                sword.Pose(player,rightHand,axis,shoulders);
+                return;
+            }
+            if (loot.TryGetComponent(out MeleeHammer hammer))
+            {
+                hammer.Pose(player,rightHand,axis,shoulders);
+                return;
+            }
             if (loot.TryGetComponent(out MeleeAxe axe))
             {
                 axe.Pose(player, rightHand, axis, shoulders);

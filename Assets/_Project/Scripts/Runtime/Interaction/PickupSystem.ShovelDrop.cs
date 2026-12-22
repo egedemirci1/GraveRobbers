@@ -137,7 +137,7 @@ namespace GraveRobbers.Interaction
                 : item.IsWeapon ? Quaternion.Euler(0, 90, 90)
                 : item.OneHanded ? Quaternion.Euler(0, 180, 0) : Quaternion.identity;
 #if UNITY_EDITOR
-            if (item.TryGetComponent<MeleeAxe>(out _)) local = Quaternion.Euler(0,0,-90);
+            if (item.IsMeleeTool) local = Quaternion.Euler(0,0,-90);
 #endif
             Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             Vector3 right = Vector3.Cross(Vector3.up, forward);
