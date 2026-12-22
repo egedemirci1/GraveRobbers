@@ -7,6 +7,8 @@ namespace GraveRobbers.Interaction
     {
         public int Health { get; private set; } = 100;
         public int Hits { get; private set; }
+        internal bool Slowed;
+        internal bool Living;
         int damage;
         float reset;
 
@@ -33,7 +35,7 @@ namespace GraveRobbers.Interaction
             var pos = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.12f);
             if (pos.z <= 0 || pos.z > 8) return;
             GUI.Box(new Rect(pos.x-85,Mathf.Max(6,Screen.height-pos.y-44),170,43),
-                $"{name}   {Health}/100\nHasar {damage}    İsabet {Hits}");
+                $"{name}   {Health}/100\n"+(Slowed ? "Mühür  ·  %65 yavaş" : $"Hasar {damage}    İsabet {Hits}"));
         }
     }
 }

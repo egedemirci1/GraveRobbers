@@ -99,6 +99,8 @@ namespace GraveRobbers.Interaction
             Quaternion rotation = Quaternion.Slerp(startRotation, carryRotation, lift);
 #if UNITY_EDITOR
             bool axe = loot.IsMeleeTool;
+            bool plantedStake = axe && loot.TryGetComponent<MeleeStake>(out _) &&
+                (startRotation*Vector3.up).y<-.88f;
             if (axe)
             {
                 // Make room underneath the grip, lifting the heel before the head.
@@ -134,7 +136,7 @@ namespace GraveRobbers.Interaction
             // The local X axis points up for guns and down for tools laid on their side.
             Vector3 floorAxis = loot.IsWeapon ? Vector3.right : Vector3.zero;
 #if UNITY_EDITOR
-            if (axe) floorAxis = Vector3.left;
+            if (axe && !plantedStake) floorAxis = Vector3.left;
 #endif
             if (contacts != null && !released && floorAxis != Vector3.zero)
             {
@@ -166,6 +168,7 @@ namespace GraveRobbers.Interaction
                         rotation, carryPosition, delta, lift);
                     var r = released ? contacts.Right : leftOnly ? default(Pose) :
 #if UNITY_EDITOR
+                        plantedStake ? MeleeStake.RingGrip(right,animator.transform,position,rotation,lift,phase) :
                         axe ? AxeGrip.Scoop(right,animator.transform,position,startRotation,lift,phase) :
 #endif
                         loot.OneHanded ? PalmPickup(right, loot, animator.transform, position,

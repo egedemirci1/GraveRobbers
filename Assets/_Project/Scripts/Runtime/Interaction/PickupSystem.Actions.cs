@@ -14,6 +14,18 @@ namespace GraveRobbers.Interaction
             var kb = Keyboard.current;
             var mouse = Mouse.current;
 #if UNITY_EDITOR
+            if (RightHeldItem && RightHeldItem.TryGetComponent(out MeleeSickle sickle) &&
+                !IsPlacing && !IsGroundPickingUp && SeatedIndex<0 && mouse!=null &&
+                kb?.eKey.wasPressedThisFrame!=true && kb?.gKey.wasPressedThisFrame!=true &&
+                sickle.ReadInput(this,mouse)) return;
+            if (RightHeldItem && RightHeldItem.TryGetComponent(out MeleeStake stake))
+            {
+                if (stake.Thrusting || mouse==null || IsPlacing || IsGroundPickingUp || SeatedIndex>=0 ||
+                    kb?.eKey.wasPressedThisFrame==true || kb?.gKey.wasPressedThisFrame==true)
+                    stake.CancelPress();
+                else if (stake.ReadPress(this,mouse)) return;
+                if (stake.Thrusting) return;
+            }
             if (RightHeldItem && RightHeldItem.TryGetComponent(out MeleeSword sword))
             {
                 if (sword.Swinging || mouse==null || IsPlacing || IsGroundPickingUp || SeatedIndex>=0 ||

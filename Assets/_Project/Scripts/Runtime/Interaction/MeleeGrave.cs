@@ -6,7 +6,7 @@ namespace GraveRobbers.Interaction
 {
     public sealed partial class MeleeRange
     {
-        public readonly MeleeGrave[] Graves = new MeleeGrave[4];
+        public readonly MeleeGrave[] Graves = new MeleeGrave[5];
         Texture2D grain;
         Texture2D boards;
         void BuildGraves(Transform root, Material iron, Material dark)
@@ -24,9 +24,10 @@ namespace GraveRobbers.Interaction
                 mat.mainTexture = grain;
                 mat.SetFloat("_Smoothness",.04f);
             }
-            var positions = new[]{-2.9f,2.9f,-6.25f,6.25f};
-            var names = new[]{"Ahşap","Mühürlü","Demir · Kılıç kartı","Yaldızlı · Çekiç kartı"};
-            var tiers = new[]{ChestTier.Wood,ChestTier.Sealed,ChestTier.Iron,ChestTier.Gilded};
+            var positions = new[]{-2.9f,2.9f,-6.25f,6.25f,-9.6f};
+            var names = new[]{"Ahşap · Mühürleme","Mühürlü","Demir · Kılıç kartı","Yaldızlı · Çekiç kartı",
+                "Mühürlü · Orak kartı"};
+            var tiers = new[]{ChestTier.Wood,ChestTier.Sealed,ChestTier.Iron,ChestTier.Gilded,ChestTier.Sealed};
             for (int i=0;i<Graves.Length;i++)
             {
                 var obj = new GameObject(names[i]);
@@ -48,6 +49,7 @@ namespace GraveRobbers.Interaction
                 mount.SetParent(p,false);
                 grave.Chest=mount.gameObject.AddComponent<GraveChest>();
                 grave.Chest.Build(tiers[i]);
+                grave.PrepareWatch();
                 grave.Refresh();
             }
         }
@@ -68,6 +70,34 @@ namespace GraveRobbers.Interaction
         internal BoxCollider Surface;
         internal Transform Coffin;
         internal GraveChest Chest;
+        GameObject watchPrefab;
+        Transform watchDisplay;
+
+        // Only the mesh follows the shaking chest. No pickup collider or physics until payout.
+        internal void PrepareWatch()
+        {
+            string model = Index switch { 0 => "TarnishedWatch", 2 => "SilverWatch", 3 => "GoldWatch", _ => null };
+            if (model==null) return;
+            watchPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                $"Assets/_Project/Prefabs/Loot/{model}.prefab");
+            var box = watchPrefab.GetComponent<BoxCollider>();
+            float bottom = box.center.y-box.size.y*.5f;
+            var display = new GameObject("Watch on lining");
+            watchDisplay = display.transform;
+            watchDisplay.SetParent(Chest.transform,false);
+            watchDisplay.localPosition = new(Index==0 ? 0 : .093f,GraveChest.Bed-bottom,-box.center.z);
+            display.AddComponent<MeshFilter>().sharedMesh = watchPrefab.GetComponent<MeshFilter>().sharedMesh;
+            display.AddComponent<MeshRenderer>().sharedMaterials = watchPrefab.GetComponent<MeshRenderer>().sharedMaterials;
+        }
+
+        internal void SpawnWatch()
+        {
+            // Sample the final pose even if the session updates before the lid on this frame.
+            Refresh();
+            var watch = Instantiate(watchPrefab,watchDisplay.position,watchDisplay.rotation);
+            watch.GetComponent<Unity.Netcode.NetworkObject>().Spawn(true);
+            watchDisplay.gameObject.SetActive(false);
+        }
         internal GraveSoil Soil;
         Mesh boxMesh,coverMesh;
 
@@ -130,7 +160,17 @@ namespace GraveRobbers.Interaction
             Coffin.localRotation = Quaternion.Euler(105*cover,0,0);
             float time = Started==0 ? 0 : (float)(now-Started);
             float angle = Chest.Sample(time);
-            if (cover>=1) height = angle>1 ? .32f : .4f;
+            if (cover>=1) height = angle>1 ? Chest.transform.localPosition.y+GraveChest.Bed : .4f;
+            if (watchDisplay && watchDisplay.gameObject.activeSelf && Range.Session && Range.Session.IsSpawned)
+            {
+                bool paid = Index switch
+                {
+                    0 => Range.Session.SealUnlocked,
+                    2 => Range.Session.LungeUnlocked,
+                    _ => Range.Session.QuakeUnlocked
+                };
+                if (paid) watchDisplay.gameObject.SetActive(false);
+            }
             Surface.size = cover>=1 ? new(.60f,height,.4f) : new(2.2f,height,1);
             Surface.center = Vector3.up*(height*.5f);
         }

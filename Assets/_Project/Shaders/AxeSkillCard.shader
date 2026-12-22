@@ -5,6 +5,7 @@ Shader "GraveRobbers/AxeSkillCard"
         _Burn ("Burn", Range(0,1)) = 0
         _Hammer ("Hammer", Float) = 0
         _Sword ("Sword", Float) = 0
+        _Sickle ("Sickle", Float) = 0
     }
     SubShader
     {
@@ -22,6 +23,7 @@ Shader "GraveRobbers/AxeSkillCard"
                 float _Burn;
                 float _Hammer;
                 float _Sword;
+                float _Sickle;
             CBUFFER_END
 
             struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -97,6 +99,19 @@ Shader "GraveRobbers/AxeSkillCard"
                     blade=max(max(abs(a.x)-.101+.043*a.y,abs(a.x)*2+a.y-.82),-.32-a.y);
                     base*=float3(.36,1.47,1.54);
                 }
+                if (_Sickle>.5)
+                {
+                    float2 s=float2(.84*p.x+.543*p.y,-.543*p.x+.84*p.y);
+                    float2 stem=s-float2(-.26,-.32);
+                    haft=Box(stem,float2(.042,.39));
+                    wrap=Box(stem+float2(0,.065),float2(.061,.27));
+                    head=Box(stem-float2(0,.32),float2(.085,.056));
+                    float2 arc=s-float2(.11,.135);
+                    blade=max(length(arc)-.444,.365-length(arc-float2(.079,-.115)));
+                    blade=max(blade,-.04-s.y);
+                    base=lerp(float3(.09,.008,.025),float3(.42,.022,.052),saturate(1-r));
+                    base=lerp(base,gold,Ink(ornament,aa));
+                }
                 float silhouette=min(min(haft,wrap),min(head,blade));
                 base=lerp(base,float3(.008,.005,.018),Ink(silhouette-.032,aa));
                 float3 metal=lerp(float3(.28,.54,.62),float3(.97,1,1),saturate(.5+h.y*2+h.x));
@@ -109,6 +124,11 @@ Shader "GraveRobbers/AxeSkillCard"
                 {
                     if (blade<0) pigment=a.x<0 ? float3(.28,.75,.84) : float3(1,1.2,1.3);
                     if (head<0 || a.y<-.67) pigment=gold;
+                }
+                else if (_Sickle>.5)
+                {
+                    if (blade<0) pigment=lerp(float3(1,.32,.23),float3(1,.94,.8),saturate(p.y+.35));
+                    if (head<0) pigment=gold;
                 }
                 else if(length(a-float2(0,.386))<.061) pigment=gold;
                 base=lerp(base,pigment,Ink(silhouette,aa));

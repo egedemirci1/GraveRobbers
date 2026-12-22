@@ -17,6 +17,7 @@ namespace GraveRobbers.Interaction
         PlayerController controller;
         double start;
         int graveIndex;
+        GraveChest chest;
         Transform card, hand, toolHand;
         float palmLength;
         Material paper;
@@ -29,7 +30,9 @@ namespace GraveRobbers.Interaction
             session = owner;
             reader = player;
             start = timestamp;
-            graveIndex = GetComponent<MeleeGrave>().Index;
+            var grave = GetComponent<MeleeGrave>();
+            graveIndex = grave.Index;
+            chest = grave.Chest;
             controller = reader.GetComponent<PlayerController>();
             left = reader.RightHeldItem || !reader.LeftHeldItem;
             hand = CarryGrip.Find(reader.transform.Find("Character"),left ? "hand.L" : "hand.R");
@@ -37,7 +40,8 @@ namespace GraveRobbers.Interaction
             palmLength = tip ? Vector3.Distance(hand.position,tip.position)*.5f : .087f;
             if (left) toolHand = CarryGrip.Find(reader.transform.Find("Character"),"hand.R");
             var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            face.name = graveIndex switch { 2 => "Atılma Kesisi", 3 => "Yer Sarsıntısı", _ => "Balta Fırlatma" };
+            face.name = graveIndex switch { 2 => "Atılma Kesisi", 3 => "Yer Sarsıntısı",
+                4 => "Kan Hasadı", _ => "Balta Fırlatma" };
             face.SetActive(false);
             Destroy(face.GetComponent<Collider>());
             card = face.transform;
@@ -47,6 +51,7 @@ namespace GraveRobbers.Interaction
             paper = new Material(Shader.Find("GraveRobbers/AxeSkillCard"));
             paper.SetFloat("_Hammer",graveIndex==3 ? 1 : 0);
             paper.SetFloat("_Sword",graveIndex==2 ? 1 : 0);
+            paper.SetFloat("_Sickle",graveIndex==4 ? 1 : 0);
             var display = face.GetComponent<MeshRenderer>();
             display.sharedMaterial = paper;
             display.shadowCastingMode = ShadowCastingMode.Off;
@@ -70,7 +75,6 @@ namespace GraveRobbers.Interaction
                 return;
             }
             float time = (float)(session.NetworkManager.ServerTime.Time-start);
-            if (time<Reveal) return;
             if (time>=UnlockTime+.36f)
             {
                 Destroy(this);
@@ -89,9 +93,13 @@ namespace GraveRobbers.Interaction
             float side = left ? -1 : 1;
             float tilt = Mathf.Sin((time-Inspect)*3.6f)*inspect;
 
-            Vector3 origin = transform.TransformPoint(0,.326f+.32f*rise,-.035f*rise);
+            // Rest beside the watch during the latch motion and follow the sealed chest's lift.
+            float offset = graveIndex is 2 or 3 ? -.093f : 0;
+            Vector3 rest = chest.transform.TransformPoint(offset,GraveChest.Bed+.002f,0);
+            Vector3 origin = Vector3.Lerp(rest,transform.TransformPoint(0,.646f,-.035f),rise);
             Quaternion face = Quaternion.LookRotation((origin-eye).normalized,Vector3.up);
-            Quaternion emerging = Quaternion.Slerp(transform.rotation*Quaternion.Euler(90,0,0),face,rise);
+            Quaternion emerging = Quaternion.Slerp(chest.transform.rotation*Quaternion.Euler(90,0,0),face,
+                Ease(.12f,1,rise));
             Quaternion reading = view*Quaternion.Euler(5-6*inspect,side*(18-15*inspect+6*tilt),
                 side*(12-10*inspect+3*tilt));
             Vector3 target = eye + view*new Vector3(side*(.11f-.096f*inspect),-.104f+.09f*inspect,

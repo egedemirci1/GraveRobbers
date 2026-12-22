@@ -57,6 +57,9 @@ namespace GraveRobbers.Interaction
 
         void SetPlacement(LootItem item, double start, Pose target)
         {
+#if UNITY_EDITOR
+            _planting = null;
+#endif
             _placing = item;
             _placingLeft = item.OneHanded && item == LeftHeldItem;
             _placement = target;
@@ -98,8 +101,22 @@ namespace GraveRobbers.Interaction
                     return;
                 }
                 if (phase > ReleasePhase) return;
+#if UNITY_EDITOR
+                if (_planting && !CanPlantAt(item,_placement))
+                {
+                    AbortPlacement();
+                    return;
+                }
+#endif
                 item.PlaceAt(_placement.position, _placement.rotation);
                 ServerReleaseHeld(item);
+#if UNITY_EDITOR
+                if (_planting)
+                {
+                    _planting.Activate(OwnerClientId,_placement);
+                    _planting = null;
+                }
+#endif
                 if (item.TryGetComponent(out NetworkTransform sync) && sync.CanCommitToTransform)
                     sync.Teleport(item.transform.position, item.transform.rotation, item.transform.localScale);
             }
@@ -120,6 +137,9 @@ namespace GraveRobbers.Interaction
 
         void CancelPlacement()
         {
+#if UNITY_EDITOR
+            _planting = null;
+#endif
             _placing = null;
             _busyUntil = 0;
             _noRoomUntil = Time.unscaledTime + 1.25f;

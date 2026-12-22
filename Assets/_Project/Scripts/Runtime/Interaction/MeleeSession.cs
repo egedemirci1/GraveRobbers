@@ -20,6 +20,17 @@ namespace GraveRobbers.Interaction
         readonly NetworkVariable<bool> quake = new();
         readonly NetworkVariable<NetworkObjectReference> swordReader = new();
         readonly NetworkVariable<bool> lunge = new();
+        readonly NetworkVariable<bool> seal = new();
+        readonly NetworkVariable<float> ghostX = new(-3f);
+        readonly NetworkVariable<double> sickleCover = new(), sickleChest = new();
+        readonly NetworkVariable<NetworkObjectReference> sickleReader = new();
+        readonly NetworkVariable<bool> harvest = new();
+        internal bool HarvestUnlocked => harvest.Value;
+        AxeSkillCard sickleCard;
+        float harvestNoticeUntil;
+        float patrolDirection = 1;
+        internal bool SealUnlocked => seal.Value;
+        float sealNoticeUntil;
         internal bool LungeUnlocked => lunge.Value;
         AxeSkillCard swordCard;
         double lungeNoticeUntil;
@@ -27,17 +38,16 @@ namespace GraveRobbers.Interaction
         AxeSkillCard hammerCard;
         double quakeNoticeUntil;
         AxeSkillCard card;
-        readonly bool[] paid = new bool[4];
-        static readonly string[] Watches = {"TarnishedWatch",null,"SilverWatch","GoldWatch"};
+        readonly bool[] paid = new bool[5];
         double noticeUntil;
         public bool Unlocked => unlocked.Value;
         NetworkVariable<double> Cover(int i) => i switch
         {
-            0 => woodCover, 1 => sealCover, 2 => ironCover, _ => goldCover
+            0 => woodCover, 1 => sealCover, 2 => ironCover, 4 => sickleCover, _ => goldCover
         };
         NetworkVariable<double> Chest(int i) => i switch
         {
-            0 => woodChest, 1 => sealChest, 2 => ironChest, _ => goldChest
+            0 => woodChest, 1 => sealChest, 2 => ironChest, 4 => sickleChest, _ => goldChest
         };
         internal double Opened(int index) => Cover(index).Value;
         internal double Started(int index) => Chest(index).Value;
@@ -64,6 +74,7 @@ namespace GraveRobbers.Interaction
                 if (Reading(player)) return;
                 if (index==1) cardReader.Value = player.NetworkObject;
                 else if (index==2) swordReader.Value = player.NetworkObject;
+                else if (index==4) sickleReader.Value = player.NetworkObject;
                 else hammerReader.Value = player.NetworkObject;
             }
             Chest(index).Value = now;
@@ -72,6 +83,7 @@ namespace GraveRobbers.Interaction
         internal bool Reading(PickupSystem player)
         {
             return (!Unlocked && Started(1)>0 && cardReader.Value.TryGet(out var a,NetworkManager) && a==player.NetworkObject)
+                || (!HarvestUnlocked && Started(4)>0 && sickleReader.Value.TryGet(out var d,NetworkManager) && d==player.NetworkObject)
                 || (!LungeUnlocked && Started(2)>0 && swordReader.Value.TryGet(out var c,NetworkManager) && c==player.NetworkObject)
                 || (!QuakeUnlocked && Started(3)>0 && hammerReader.Value.TryGet(out var b,NetworkManager) && b==player.NetworkObject);
         }
@@ -98,25 +110,47 @@ namespace GraveRobbers.Interaction
                 swordCard = Range.Graves[2].gameObject.AddComponent<AxeSkillCard>();
                 swordCard.Init(this,duelist.GetComponent<PickupSystem>(),ironChest.Value);
             }
+            if (!HarvestUnlocked && sickleChest.Value>0 && !sickleCard &&
+                sickleReader.Value.TryGet(out var reaper,NetworkManager))
+            {
+                sickleCard = Range.Graves[4].gameObject.AddComponent<AxeSkillCard>();
+                sickleCard.Init(this,reaper.GetComponent<PickupSystem>(),sickleChest.Value);
+            }
+            Patrol();
             if (!IsServer) return;
             for (int i=0;i<Range.Graves.Length;i++)
             {
                 if (paid[i] || Started(i)<=0 || now<Started(i)+Range.Graves[i].Duration) continue;
-                if (i==1)
+                if (i==1 || i==4)
                 {
-                    if (!cardReader.Value.TryGet(out _,NetworkManager))
+                    var reading = i==1 ? cardReader : sickleReader;
+                    if (!reading.Value.TryGet(out _,NetworkManager))
                     {
-                        sealChest.Value = 0;
-                        if (card) Destroy(card);
-                        cardReader.Value = default;
+                        Chest(i).Value = 0;
+                        var visual = i==1 ? card : sickleCard;
+                        if (visual) Destroy(visual);
+                        reading.Value = default;
                         continue;
                     }
                     if (now < Started(i)+AxeSkillCard.UnlockTime) continue;
-                    unlocked.Value = true;
-                    NotifyClientRpc();
+                    if (i==1)
+                    {
+                        unlocked.Value = true;
+                        NotifyClientRpc();
+                    }
+                    else
+                    {
+                        harvest.Value = true;
+                        HarvestNoticeClientRpc();
+                    }
                 }
                 else
                 {
+                    if (i==0)
+                    {
+                        seal.Value = true;
+                        SealNoticeClientRpc();
+                    }
                     if (i==2 || i==3)
                     {
                         var reading = i==2 ? swordReader : hammerReader;
@@ -140,13 +174,27 @@ namespace GraveRobbers.Interaction
                             QuakeNoticeClientRpc();
                         }
                     }
-                    var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
-                        $"Assets/_Project/Prefabs/Loot/{Watches[i]}.prefab");
-                    var watch = Instantiate(prefab,Range.Graves[i].Point,Quaternion.identity);
-                    watch.GetComponent<NetworkObject>().Spawn(true);
+                    Range.Graves[i].SpawnWatch();
                 }
                 paid[i]=true;
             }
+        }
+
+        void Patrol()
+        {
+            var ghost = Range.Targets[3];
+            if (!ghost) return;
+            var position = ghost.transform.position;
+            float speed = MeleeStake.SpeedAt(position);
+            if (IsServer && ghost.Health>0)
+            {
+                float x = ghostX.Value + patrolDirection*1.6f*speed*Time.deltaTime;
+                ghostX.Value = Mathf.Clamp(x,-5,5);
+                if (Mathf.Abs(x)>=5) patrolDirection = -patrolDirection;
+            }
+            position.x = ghostX.Value;
+            ghost.transform.position = position;
+            ghost.Slowed = speed<1;
         }
 
         [ClientRpc]
@@ -158,8 +206,18 @@ namespace GraveRobbers.Interaction
         [ClientRpc]
         void LungeNoticeClientRpc() => lungeNoticeUntil = Time.time+2;
 
+        [ClientRpc]
+        void SealNoticeClientRpc() => sealNoticeUntil = Time.time+2;
+
+        [ClientRpc]
+        void HarvestNoticeClientRpc() => harvestNoticeUntil = Time.time+2;
+
         void OnGUI()
         {
+            if (Time.time<harvestNoticeUntil)
+                GUI.Box(new Rect(Screen.width/2-200,189,400,28),"Kan Hasadı ekibe açıldı  ·  Sağ tık");
+            if (Time.time<sealNoticeUntil)
+                GUI.Box(new Rect(Screen.width/2-200,158,400,28),"Mühürleme ekibe açıldı  ·  Sağ tuşu basılı tut");
             if (Time.time<lungeNoticeUntil)
                 GUI.Box(new Rect(Screen.width/2-200,127,400,28),"Atılma Kesisi ekibe açıldı  ·  Sol tuşu basılı tut");
             if (Time.time<quakeNoticeUntil)

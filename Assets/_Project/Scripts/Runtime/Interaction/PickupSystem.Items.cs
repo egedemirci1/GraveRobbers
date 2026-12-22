@@ -223,6 +223,7 @@ namespace GraveRobbers.Interaction
                 return HandPlan.Blocked;
 #if UNITY_EDITOR
             if (item.TryGetComponent(out MeleeSession session) && session.Returning) return HandPlan.Blocked;
+            if (item.TryGetComponent(out MeleeStake stake) && stake.Sealed) return HandPlan.Blocked;
 #endif
             if (!right && !left)
                 return item.OneHanded ? HandPlan.Right : HandPlan.Both;

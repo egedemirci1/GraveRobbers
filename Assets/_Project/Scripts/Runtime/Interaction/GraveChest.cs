@@ -20,6 +20,8 @@ namespace GraveRobbers.Interaction
         int Rank => (int)tier;
         float Crown => tier switch { ChestTier.Wood=>.015f, ChestTier.Iron=>.036f, _=>.046f };
         float bandOffset;
+        // Leave room for the watch below the closed lid. The quilt tops sit 8.5 mm above the seams.
+        internal const float Bed = .1885f;
         Transform Child(Transform parent,string label,Vector3 position)
         {
             var child=new GameObject(label).transform;
@@ -62,13 +64,13 @@ namespace GraveRobbers.Interaction
         {
             var b=new ChestMesh();
             b.Block(iron,new(0,.016f,0),new(.593f,.029f,.397f),.006f);
-            b.Block(stain,new(0,.123f,0),new(.569f,.203f,.365f));
-            b.Block(lining,new(0,.222f,0),new(.55f,.016f,.35f),.007f);
+            b.Block(stain,new(0,.098f,0),new(.569f,.153f,.365f));
+            b.Block(lining,new(0,.172f,0),new(.55f,.016f,.35f),.007f);
             var piping=Finish(Magic ? 0x805491 : 0x993a40);
             for(int row=-1;row<=1;row++)
             for(int col=-2;col<=2;col++)
             {
-                Vector3 p=new(col*.106f,.230f,row*.108f);
+                Vector3 p=new(col*.106f,Bed-.0085f,row*.108f);
                 b.Block(piping,p,new(.104f,.012f,.106f),.009f);
                 b.Block(lining,p+Vector3.up*.004f,new(.098f,.009f,.100f),.011f);
                 if(row<1 && col<2)

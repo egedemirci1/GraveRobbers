@@ -35,6 +35,20 @@ namespace GraveRobbers.Interaction
             Extrude(mat,(a+b)*.5f,Quaternion.FromToRotation(Vector3.up,axis),path,axis.magnitude,radius*.16f);
         }
 
+        internal void Spike(Material mat,float y,float height,float radius)
+        {
+            int group = finishes.IndexOf(mat);
+            if (group<0)
+            {
+                group = finishes.Count;
+                finishes.Add(mat);
+                triangles.Add(new List<int>());
+            }
+            Vector3 Edge(int i) => new(radius*Mathf.Cos(i*Mathf.PI/4),y,radius*Mathf.Sin(i*Mathf.PI/4));
+            for (int i=0;i<8;i++)
+                Face(triangles[group],Edge(i),Vector3.up*(y+height),Edge(i+1));
+        }
+
         internal void Ring(Material mat,Vector3 center,float radius,float thickness,int count=16)
         {
             Vector3 last = center+Vector3.right*radius;

@@ -8,7 +8,7 @@ namespace GraveRobbers.Interaction
     public sealed partial class MeleeRange : MonoBehaviour, INetworkPrefabInstanceHandler
     {
         public LootItem Axe { get; private set; }
-        internal readonly MeleeDummy[] Targets = new MeleeDummy[3];
+        internal readonly MeleeDummy[] Targets = new MeleeDummy[4];
         readonly System.Collections.Generic.List<Material> materials = new();
 
         const uint AxeHash = 0x47524158;
@@ -25,6 +25,8 @@ namespace GraveRobbers.Interaction
             manager.PrefabHandler.AddHandler(AxeHash, this);
             manager.PrefabHandler.AddHandler(HammerHash, new HammerHandler(this));
             manager.PrefabHandler.AddHandler(SwordHash, new SwordHandler(this));
+            manager.PrefabHandler.AddHandler(StakeHash, new StakeHandler(this));
+            manager.PrefabHandler.AddHandler(SickleHash, new SickleHandler(this));
             Build();
         }
 
@@ -37,6 +39,8 @@ namespace GraveRobbers.Interaction
             CreateAxe(new(-.205f,1.2f,1.16f), Quaternion.Euler(0,0,-90)).Spawn(true);
             CreateHammer(new(-1.28f,.13f,.84f),Quaternion.Euler(0,0,-90)).Spawn(true);
             CreateSword(new(.68f,.063f,1.42f),Quaternion.Euler(0,0,-90)).Spawn(true);
+            CreateStake(new(.77f,.058f,.64f),Quaternion.Euler(0,0,-90)).Spawn(true);
+            CreateSickle(new(-.74f,.06f,.55f),Quaternion.Euler(0,0,-90)).Spawn(true);
             var shovel = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
                 "Assets/_Project/Art/Props/Shovel/Tool_Shovel.prefab");
             Instantiate(shovel,new Vector3(1.45f,.18f,.65f),Quaternion.identity)
@@ -100,6 +104,7 @@ namespace GraveRobbers.Interaction
             var red = Finish(0xa33429);
             var leather = Finish(0x41271e);
             BuildGraves(root,steel,leather);
+            BuildWraith(root);
             var amber = Finish(0xe5a743);
 
             // The rack folds away on first pickup, keeping the central lane clear.
@@ -133,6 +138,7 @@ namespace GraveRobbers.Interaction
                 hit.size = new(.68f,i==0 ? 1.96f : 2f,.22f);
                 hit.center = Vector3.up * hit.size.y * .5f;
                 Targets[i+1] = target.AddComponent<MeleeDummy>();
+                Targets[i+1].Living = i==0;
             }
             foreach (int d in new[]{5,10,20})
             {
@@ -177,7 +183,8 @@ namespace GraveRobbers.Interaction
 
     public partial class LootItem
     {
-        internal bool HasHilt => TryGetComponent<MeleeHammer>(out _) || TryGetComponent<MeleeSword>(out _);
+        internal bool HasHilt => TryGetComponent<MeleeHammer>(out _) || TryGetComponent<MeleeSword>(out _)
+            || TryGetComponent<MeleeStake>(out _) || TryGetComponent<MeleeSickle>(out _);
         internal bool IsMeleeTool => TryGetComponent<MeleeAxe>(out _) || HasHilt;
         internal void ConfigureAxe() => carryType = CarryType.OneHanded;
     }
