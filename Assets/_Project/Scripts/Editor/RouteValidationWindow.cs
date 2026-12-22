@@ -32,7 +32,7 @@ public sealed class RouteValidationWindow : EditorWindow
         length = grade = budget = 0;
         failure = null;
         if (!route || EditorApplication.isPlayingOrWillChangePlaymode)
-            failure = "Open Prototype in Edit Mode.";
+            failure = "Open Gameplay in Edit Mode.";
         else if (first < 1 || count < 1 || (long)first + count - 1 > int.MaxValue || loop < 1)
             failure = "Enter a positive seed range and loop.";
         else

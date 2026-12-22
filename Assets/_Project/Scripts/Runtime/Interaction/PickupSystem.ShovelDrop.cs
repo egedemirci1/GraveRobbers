@@ -192,8 +192,9 @@ namespace GraveRobbers.Interaction
         {
             // The standing controller doesn't cover the head and shoulders during pickup IK.
             // Keep the low area clear for the floor and small props at the player's feet.
-            Vector3 center = stance + facing * new Vector3(0f, 1.08f, .53f);
-            return SpaceFree(item, center, new Vector3(.34f, .65f, .51f), facing);
+            float halfDrop = playerController ? playerController.StanceDrop * .5f : 0f;
+            Vector3 center = stance + facing * new Vector3(0f, 1.08f - halfDrop, .53f);
+            return SpaceFree(item, center, new Vector3(.34f, .65f - halfDrop, .51f), facing);
         }
 
         bool ClearForPlacement(LootItem item, Pose target)

@@ -26,6 +26,7 @@ namespace GraveRobbers.World
         readonly HashSet<int> _needed = new();
         readonly List<int> _remove = new();
         GameObject _gate;
+        Material _yardLamp;
         float _refresh;
         public static SeededRoute Current { get; private set; }
         public int Seed => _seed.Value;
@@ -115,6 +116,18 @@ namespace GraveRobbers.World
             root.transform.SetParent(transform, false);
             root.transform.localPosition = Vector3.forward * ((index - _origin.Value) * RouteLayout.End);
             _chunks.Add(index, root);
+            if (index == _origin.Value)
+            {
+                var yard = (Material[])Palette(biomes[0]).Clone();
+                if (!_yardLamp)
+                {
+                    _yardLamp = new Material(yard[(int)Surface.Light]) { name = "Son Durak - amber glass" };
+                    _yardLamp.EnableKeyword("_EMISSION");
+                    _yardLamp.SetColor("_EmissionColor", new Color(.68f, .32f, .09f));
+                }
+                yard[(int)Surface.Light] = _yardLamp;
+                new DepartureYard().Build(root.transform, yard);
+            }
             new RouteBuilder(layout).Build(root.transform, Palette(biome),
                 biome.cemetery ? biome.cemetery : cemeteryPrefab, biome.station ? biome.station : stationPrefab,
                 Application.isPlaying && index == FirstGraveSection ? this : null);
@@ -183,6 +196,8 @@ namespace GraveRobbers.World
             foreach (var palette in _palettes.Values)
                 foreach (var mat in palette) Release(mat);
             _palettes.Clear();
+            Release(_yardLamp);
+            _yardLamp = null;
             Release(_gate);
             _gate = null;
         }

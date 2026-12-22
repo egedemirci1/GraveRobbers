@@ -21,7 +21,7 @@ namespace GraveRobbers.World
                 report.Error = "Check pickup/FuelFiller, route materials, biomes and positive seed";
                 return report;
             }
-            // The Prototype spawn is 29 m behind the route. Keep the plan identical
+            // The Gameplay spawn is 29 m behind the route. Keep the plan identical
             // on resume, late join and preview, regardless of the truck's live pose.
             report.Budget = Mathf.Min(tank.RouteBudget(true) - 32,
                 tank.RouteBudget(false) - (RouteLayout.End - RouteLayout.Station));

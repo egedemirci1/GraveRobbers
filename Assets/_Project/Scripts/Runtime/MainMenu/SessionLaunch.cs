@@ -11,7 +11,6 @@ namespace GraveRobbers.MainMenu
     public sealed class SessionLaunch : MonoBehaviour
     {
         public static string Message;
-        const string GameScene = "Prototype";
         const string MenuScene = "MainMenu";
         static SessionLaunch active;
         NetworkManager manager;
@@ -35,7 +34,7 @@ namespace GraveRobbers.MainMenu
 
         IEnumerator Launch(bool host, string address, ushort port)
         {
-            var load = SceneManager.LoadSceneAsync(GameScene);
+            var load = SceneManager.LoadSceneAsync(GameScenes.Gameplay);
             if (load == null) { Fail("Game scene could not be loaded."); yield break; }
             yield return load;
             manager = NetworkManager.Singleton;
@@ -45,7 +44,7 @@ namespace GraveRobbers.MainMenu
                 yield break;
             }
 
-            // The prototype's debug buttons are useful for direct scene testing only.
+            // The debug buttons are useful for direct scene testing only.
             var debug = FindAnyObjectByType<GraveRobbers.Networking.NetworkTestUI>();
             if (debug != null) debug.enabled = false;
             var data = transport.ConnectionData;

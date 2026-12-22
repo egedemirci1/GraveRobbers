@@ -12,11 +12,11 @@ namespace GraveRobbers.Editor
 {
     /// <summary>
     /// Turns the low-poly gun models into the same server-auth pickups as the loot cubes
-    /// and lines them up in the Prototype scene.
+    /// and lines them up in the Gameplay scene.
     /// </summary>
     public static class WeaponPickupSetup
     {
-        const string ScenePath = "Assets/_Project/Scenes/Prototype.unity";
+        const string ScenePath = GraveRobbers.GameScenes.GameplayPath;
         const string WeaponFolder = "Assets/_Project/Prefabs/Weapons";
         const string PrefabListPath = "Assets/_Project/Settings/Networking/GraveRobbersNetworkPrefabs.asset";
         const string VisualRoot = "Assets/ThirdParty/Low Poly Weapons VOL.1/Prefabs";
@@ -46,12 +46,12 @@ namespace GraveRobbers.Editor
             EditorApplication.delayCall += RunIfRequested;
         }
 
-        [MenuItem("Grave Robbers/Add Weapons To Prototype")]
+        [MenuItem("Grave Robbers/Add Weapons To Gameplay")]
         public static void AddWeaponsToPrototype()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
-                Debug.LogWarning("Leave Play Mode, then run Grave Robbers/Add Weapons To Prototype.");
+                Debug.LogWarning("Leave Play Mode, then run Grave Robbers/Add Weapons To Gameplay.");
                 return;
             }
 
@@ -60,7 +60,7 @@ namespace GraveRobbers.Editor
             {
                 if (scene.isDirty)
                 {
-                    Debug.LogError("Save the open scene, then run Grave Robbers/Add Weapons To Prototype.");
+                    Debug.LogError("Save the open scene, then run Grave Robbers/Add Weapons To Gameplay.");
                     return;
                 }
 
@@ -88,7 +88,7 @@ namespace GraveRobbers.Editor
             PlaceInScene(scene, created);
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"Placed {created.Count} weapons in Prototype. Look at one and press E.");
+            Debug.Log($"Placed {created.Count} weapons in Gameplay. Look at one and press E.");
         }
 
         static void RunIfRequested()

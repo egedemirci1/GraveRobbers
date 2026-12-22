@@ -1,6 +1,5 @@
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace GraveRobbers.Player
@@ -13,21 +12,26 @@ namespace GraveRobbers.Player
     public class PlayerStamina : NetworkBehaviour
     {
         static readonly int BlurIntensityId = Shader.PropertyToID("_BlurIntensity");
+        static readonly int VignetteId = Shader.PropertyToID("_Vignette");
 
         [Header("Stamina")]
         [SerializeField] float maxStamina = 100f;
-        [SerializeField] float drainPerSecond = 35f;
-        [SerializeField] float regenPerSecond = 3.5f;
-        [SerializeField] float regenDelay = 1.5f;
+        [SerializeField] float drainPerSecond = 18.1f;
+        [SerializeField, Range(0f, .5f)] float heavyLoadPenalty = .20f;
+        [SerializeField] float regenPerSecond = 10f;
+        [SerializeField] float restRegenPerSecond = 12f;
+        [SerializeField] float seatRegenPerSecond = 15f;
+        [SerializeField] float regenDelay = .8f;
         [SerializeField] float resumeAt = 25f;
 
         [Header("Exhaustion look")]
-        [SerializeField] float effectStartNormalized = 0.65f;
+        [SerializeField] Shader exhaustionShader;
+        [SerializeField] float effectStartNormalized = .55f;
         [SerializeField] float effectFadeInSpeed = 2.2f;
-        [SerializeField] float effectFadeOutSpeed = 0.22f;
-        [SerializeField] float maxBlurIntensity = 1f;
-        [SerializeField] float maxVignetteIntensity = 0.58f;
-        [SerializeField] float vignetteSmoothness = 0.32f;
+        [SerializeField] float effectFadeOutSpeed = .85f;
+        [SerializeField] float maxBlurIntensity = .55f;
+        [SerializeField, Range(0f, 1f)] float maxVignetteIntensity = .8f;
+        [SerializeField, Range(0f, 1f)] float vignetteSmoothness = .4f;
 
         float _stamina;
         float _regenDelayLeft;
@@ -39,10 +43,6 @@ namespace GraveRobbers.Player
         GameObject _overlay;
         MeshRenderer _overlayRenderer;
         Material _blurMaterial;
-        Volume _volume;
-        VolumeProfile _profile;
-        Vignette _vignette;
-        GUIStyle _debugStyle;
 
         public float Normalized => maxStamina <= 0.01f ? 0f : _stamina / maxStamina;
         public bool CanSprint => !_exhausted && _stamina > 0.5f;
@@ -64,8 +64,9 @@ namespace GraveRobbers.Player
 
             _drivesEffects = true;
             _stamina = maxStamina;
+            _regenDelayLeft = _effect = 0f;
+            _exhausted = false;
             EnsureOverlay();
-            EnsureVignette();
             ApplyVisual(0f);
         }
 
@@ -78,7 +79,6 @@ namespace GraveRobbers.Player
             }
 
             DestroyOverlay();
-            DestroyVignette();
             base.OnNetworkDespawn();
         }
 
@@ -88,36 +88,18 @@ namespace GraveRobbers.Player
                 ApplyVisual(0f);
         }
 
-        void OnGUI()
-        {
-            if (!_drivesEffects)
-                return;
-
-            if (_debugStyle == null)
-            {
-                _debugStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 22,
-                    fontStyle = FontStyle.Bold
-                };
-                _debugStyle.normal.textColor = Color.white;
-            }
-
-            float shown = Mathf.Clamp(Normalized * 100f, 0f, 100f);
-            GUI.Label(new Rect(16f, 16f, 320f, 36f), $"Stamina {shown:0} / 100", _debugStyle);
-        }
-
         /// <summary>
         /// Owner movement tick. Pass true only on a frame that actually sprints.
         /// </summary>
-        public void TickSprint(bool sprinting)
+        public void TickSprint(bool sprinting, bool moving, bool crouched, bool seated, float load)
         {
             if (_drivesEffects == false && IsSpawned && !IsOwner)
                 return;
 
-            if (sprinting && !_exhausted && _stamina > 0f)
+            if (sprinting && moving && !seated && !crouched && CanSprint)
             {
-                _stamina = Mathf.Max(0f, _stamina - drainPerSecond * Time.deltaTime);
+                float cost = drainPerSecond * (1f + heavyLoadPenalty * Mathf.Clamp01(load));
+                _stamina = Mathf.Max(0f, _stamina - cost * Time.deltaTime);
                 _regenDelayLeft = regenDelay;
                 if (_stamina <= 0.5f)
                 {
@@ -127,10 +109,11 @@ namespace GraveRobbers.Player
             }
             else
             {
-                if (_regenDelayLeft > 0f)
-                    _regenDelayLeft -= Time.deltaTime;
-                else
-                    _stamina = Mathf.Min(maxStamina, _stamina + regenPerSecond * Time.deltaTime);
+                float delay = Mathf.Min(_regenDelayLeft, Time.deltaTime);
+                _regenDelayLeft -= delay;
+                float rate = seated ? seatRegenPerSecond
+                    : crouched || !moving ? restRegenPerSecond : regenPerSecond;
+                _stamina = Mathf.Min(maxStamina, _stamina + rate * (Time.deltaTime - delay));
 
                 if (_exhausted && _stamina >= resumeAt)
                     _exhausted = false;
@@ -165,14 +148,13 @@ namespace GraveRobbers.Player
                     FitOverlay();
             }
 
-            if (_blurMaterial != null)
-                _blurMaterial.SetFloat(BlurIntensityId, amount * maxBlurIntensity);
-
-            if (_cameraData != null)
-                _cameraData.renderPostProcessing = visible;
-
-            if (_vignette != null)
-                _vignette.intensity.value = visible ? amount * maxVignetteIntensity : 0f;
+            if (!visible || !_blurMaterial) return;
+            // A small breathing variation only at the end of the sprint.
+            float strain = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.20f, 0f, Normalized));
+            float breath = 1f - strain * .04f * (1f + Mathf.Sin(Time.time * 4.8f));
+            _blurMaterial.SetFloat(VignetteId, amount * maxVignetteIntensity * breath);
+            float blur = _cameraData && _cameraData.requiresColorTexture ? amount * amount * maxBlurIntensity : 0f;
+            _blurMaterial.SetFloat(BlurIntensityId, blur);
         }
 
         void EnsureOverlay()
@@ -186,7 +168,7 @@ namespace GraveRobbers.Player
 
             _cameraData = _camera.GetComponent<UniversalAdditionalCameraData>();
 
-            var shader = Shader.Find("GraveRobbers/StaminaEdgeBlur");
+            var shader = exhaustionShader ? exhaustionShader : Shader.Find("GraveRobbers/StaminaEdgeBlur");
             if (shader == null)
             {
                 Debug.LogError("PlayerStamina: StaminaEdgeBlur shader is missing.", this);
@@ -199,8 +181,8 @@ namespace GraveRobbers.Player
                 name = "StaminaEdgeBlurRuntime"
             };
             _blurMaterial.SetFloat(BlurIntensityId, 0f);
-            _blurMaterial.SetFloat("_InnerRadius", 0.62f);
-            _blurMaterial.SetFloat("_OuterRadius", 1f);
+            _blurMaterial.SetFloat("_InnerRadius", Mathf.Lerp(.55f, .2f, vignetteSmoothness));
+            _blurMaterial.SetFloat("_OuterRadius", 1.14f);
             _blurMaterial.SetFloat("_SampleRadius", 0.008f);
 
             _overlay = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -251,47 +233,5 @@ namespace GraveRobbers.Player
             }
         }
 
-        void EnsureVignette()
-        {
-            if (_vignette != null)
-                return;
-
-            _volume = gameObject.AddComponent<Volume>();
-            _volume.isGlobal = true;
-            _volume.priority = 20f;
-            _volume.weight = 1f;
-
-            _profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            _profile.hideFlags = HideFlags.HideAndDontSave;
-            _volume.sharedProfile = _profile;
-
-            var tonemap = _profile.Add<Tonemapping>(true);
-            tonemap.mode.value = TonemappingMode.None;
-
-            _vignette = _profile.Add<Vignette>(true);
-            _vignette.color.value = Color.black;
-            _vignette.center.value = new Vector2(0.5f, 0.5f);
-            _vignette.intensity.value = 0f;
-            _vignette.smoothness.value = vignetteSmoothness;
-            _vignette.rounded.value = false;
-        }
-
-        void DestroyVignette()
-        {
-            _vignette = null;
-
-            if (_volume != null)
-            {
-                _volume.sharedProfile = null;
-                Destroy(_volume);
-                _volume = null;
-            }
-
-            if (_profile != null)
-            {
-                Destroy(_profile);
-                _profile = null;
-            }
-        }
     }
 }

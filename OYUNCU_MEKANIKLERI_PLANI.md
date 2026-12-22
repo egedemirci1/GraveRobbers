@@ -4,7 +4,7 @@
 
 ## P1 uygulama ve test durumu
 
-| Konu | Prototype sahnesinde doğrulanan | Açık test |
+| Konu | Gameplay sahnesinde doğrulanan | Açık test |
 |---|---|---|
 | Sürücü devri | İkinci oyuncu direksiyona geçince önceki sürücünün gönderdiği farklı konum reddedildi. Son sürümde sürücü indikten sonra park konumu korundu. | Hareket halinde, gecikme altında sürücü değişimi. Frenlemeye tanınan 4 saniyeyi yüksek hızda ve yokuşta ölç. |
 | Geç katılım | Araç 19 m taşınıp park edildikten sonra bağlanan ikinci oyuncunun araç konumu sunucuyla milimetre hassasiyetinde eşleşti. | Yüklü kasa, açık kapı ve sürücü bağlantısının kesilmesiyle tekrarla. |
@@ -40,7 +40,7 @@ Bu testler tam rota sürüşünü kapsamıyor. Sonraki ortak test seed 7319 ile 
 
 ## Faz D–H · Birinci şahıs kamera ve el hareketleri
 
-Durum **D, E, G ve H kabul kontrolleri tamamlandı. Faz F'de iki görsel kontrol açık.** Ölçümler Unity önizlemesinde ve Prototype sahnesindeki yerel sunucu ile iki istemcide yapıldı. “Yer yok” hatası ve Faz 7 kazı ödülleri ayrı işler.
+Durum **D, E, G ve H kabul kontrolleri tamamlandı. Faz F'de iki görsel kontrol açık.** Ölçümler Unity önizlemesinde ve Gameplay sahnesindeki yerel sunucu ile iki istemcide yapıldı. “Yer yok” hatası ve Faz 7 kazı ödülleri ayrı işler.
 
 ### Faz D · Aşağı bakış ve gövde görünürlüğü
 
@@ -65,7 +65,7 @@ Durum **D, E, G ve H kabul kontrolleri tamamlandı. Faz F'de iki görsel kontrol
 
 - [x] Benelli M4'ün iki avuç noktası model yüzeyine göre düzeltildi. M1911 ve Uzi için de nişan hizalandıktan sonra destek kolu yeniden çözülüyor. Dört karakter, dokuz silah ve dört açıyla çift el temas noktaları ölçüldü. Bu ölçüm parmak uçlarını kapsamıyor.
 - [x] M107'nin kol ve namlu pozu korundu. Sağ işaret parmağı için dört karakterde ayrı bir bükülme şekli üretildi. Yerel sunucuda Benelli M4 ateş edildiğinde şarjör 8'den 7'ye indi.
-- [x] Prototype sahnesinde dokuz silah da bir mermi tüketti ve şarjörünü yeniden doldurdu. Animasyondan sonra 0°, 30°, 60° ve 70° açılarda 36 çift el ve 24 tek el örneğinde namlu ile saçılma öncesi hedef arasındaki en büyük açı 0,02° oldu. Ateş anındaki geri tepme bu ölçüme dahil edilmedi.
+- [x] Gameplay sahnesinde dokuz silah da bir mermi tüketti ve şarjörünü yeniden doldurdu. Animasyondan sonra 0°, 30°, 60° ve 70° açılarda 36 çift el ve 24 tek el örneğinde namlu ile saçılma öncesi hedef arasındaki en büyük açı 0,02° oldu. Ateş anındaki geri tepme bu ölçüme dahil edilmedi.
 - [x] M107 ve Benelli M4 için önden, yandan, tetik hizasından ve oyuncu gözünden görüntüler alındı. İşaret parmağı bükülürken uzunluğu korunuyor. İki modelin tetik noktaları ayrı ayarlandı. Son ölçümde yerel karakterin dört açıda tek ve çift el tutuşlarında toplam 16 örnekte parmak ucu merkezinin hedefe uzaklığı 0,1 mm'nin altında kaldı. Ölçüm tüm parmağın yüzeyle temasını kapsamıyor.
 - [x] M2 ile ilk denemelerde hareket girdisi sıfırdı. Sanal oyun kumandası girdisi her güncellemede uygulandığında oyuncu 0,75 hız çarpanıyla 7,1 m yürüdü.
 - [ ] Benelli M4'ün yan görüntüsünde yatay tutuşta sağ bilek keskin bükülüyor. Dipçiğin omuzla temasını, destek elini ve kabzayı kavrayan diğer parmakları dört karakterde tekrar kontrol et. M107'nin aşağı bakışında da bilek açısını karşılaştır.
@@ -83,11 +83,30 @@ Durum **D, E, G ve H kabul kontrolleri tamamlandı. Faz F'de iki görsel kontrol
 ### Faz H · Araca biniş ve inişte kesintisiz kamera
 
 - [x] Binişte kamera önceki göz konumu ve bakıştan başlıyor. İnişte ayaktaki göz konumu ve canlı bakış yönü kullanılıyor. Düz ve 12° eğimli araçta 24 farklı açı birleşiminde geçiş uçları 1 mm ve 0,1° tolerans içinde eşleşti.
-- [x] Prototype sahnesinde iki ön koltukta da giriş ve çıkışın sınır karelerinde ölçülen fark 0,000 m ve 0,00° oldu.
+- [x] Gameplay sahnesinde iki ön koltukta da giriş ve çıkışın sınır karelerinde ölçülen fark 0,000 m ve 0,00° oldu.
 - [x] Sabit simülasyon adımıyla yapılan ilk denemede çıkış zaman aşımına uğradı. Gerçek süreyle bekleyip sürücü için 30, yolcu için 60 FPS hedefleyerek tekrarlandı. İnişte bakış girdisi verildi. İki çıkış da tamamlandı ve geçiş sınırında sıçrama ölçülmedi. Gerçek FPS sabitlenmedi.
 - [x] **Kabul** Sabit araçla düz zeminde ve 9° rampada sürücü ve ön yolcu için toplam sekiz biniş ve iniş tamamlandı. 30 FPS'de kapıya bakıldı, 60 FPS'de 36° yandan başlandı ve sürekli yatay bakış girdisi verildi. Geçiş uçlarında en büyük ölçülen konum farkı 0,1 mm oldu. Kamera dört kapı çarpışma alanının dışında kaldı. Sürücü binişinde dönüş ile girdinin birbirini dengelediği birkaç karede açı farkı ölçüm eşiğinin altında kaldı. İnişte sürekli girdiyle bakışın durduğu bir kare ölçülmedi.
 
 **Ortak doğrulama** Dört karakterde aynı kısa senaryoları tekrarla. İki ayrı istemcide oyuncu ve gözlemci rollerini değiştir. Yerel kamera kayıtlarıyla uzaktan görülen el, eşya ve gövde pozlarını karşılaştır. Her fazın önce ve sonra görüntülerini, seçilen ayarları ve kalan hataları bu bölümde kaydet.
+
+## Faz I · Eğilme ve alçak geçitler
+
+1. **Girdi ve fizik** Ctrl basılıyken eğil. Mevcut C ve oyun kumandası bağlarını koru. Ayak seviyesini değiştirmeden kapsülü kısalt. Baş üstü boş değilse kalkmayı ertele.
+2. **Hareket ve kamera** Yürüyüşü yavaşlat, koşmayı ve zıplamayı durdur. Göz yüksekliğini gövdeyle birlikte değiştir. Fare ve nişan yönünü koru.
+3. **Animasyon** Kalçayı indir, dizleri bük ve ayakların yürüyüşünü koru. Yerinde dönüş adımlarını kısalt. Eldeki nesneleri yeni omuz yüksekliğine göre taşı.
+4. **Etkileşim ve ağ** Kazı ve yerden alma sırasında ek çömelmeyi sınırla. Araç pozunu ayrı tut. Uzak karakterin gövdesi ve çarpışma kapsülü aynı duruşu izlesin.
+5. **Kabul** Boş el, yürüme, hızlı dönüş, alçak tavan, eşya, silah, kazı, yakıt, araç geçişi ve iki istemciyle doğrulama sonuçlarını ayrı kaydet.
+
+### Faz I test kaydı
+
+- [x] Sol Ctrl ve C basılı tutulduğunda kapsül ve oyuncu engelleyicisi 1,80 m'den 1,32 m'ye, göz yüksekliği 1,67 m'den 1,23 m'ye indi. Kapsül tabanı yer değiştirmedi. Geçiş süresi 0,23 saniye.
+- [x] 1,44 m yüksekliğinde test geçidinde tuş bırakıldığında karakter eğik kaldı. Koşma ve zıplama girdileriyle yürüyüş hızı 2,16 m/sn oldu. Açık alana çıkınca karakter ayağa kalktı.
+- [x] Eğik durumda 90° yerinde dönüşte destek ayağında ölçülebilir kayma görülmedi. Ayaktaki dönüş testleri ayrıca 19°, 90°, 179° ve 360° ile yapıldı.
+- [x] Gümüş saat, M107, kürek ve bidon eğilmişken alındı. M107 atışında şarjör 5'ten 4'e indi. Kürekle kazarken dizler ikinci kez tam çömelmedi. Yakıt ikmalinde depo 20 litreden 40 litreye çıktı.
+- [x] Eğilmiş durumdan ön yolcu koltuğuna geçildi. Eğilme sıfırlandı. İnişten sonra 1,80 m kapsül ve hareket denetleyicisi etkin kaldı.
+- [x] Bir yerel sunucu ve iki ayrı Multiplayer Play Mode istemcisiyle denendi. İlk istemci oyun kumandası girdisiyle eğildi. İkinci istemci ve sunucu bu oyuncunun engelleyici yüksekliğini önce 1,32 m, ayağa kalkınca 1,80 m olarak kaydetti. Diğer karakterler ayakta kaldı.
+- [x] Bidon araca dönükken öne eğilme alanı dolu olduğu için bırakılamadı. Aynı konumda araçtan uzağa dönünce eğik durumda yere bırakıldı.
+- [ ] Dört karakterin tamamında eğilerek merdiven ve rampa geçişlerini, her silahla diz ve dipçik temasını görsel olarak incele.
 
 ## Kod incelemesi
 

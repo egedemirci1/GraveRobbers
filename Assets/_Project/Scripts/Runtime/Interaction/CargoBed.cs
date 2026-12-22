@@ -32,7 +32,7 @@ namespace GraveRobbers.Interaction
         {
             var floor = truck.Find("VehicleCollision/BedFloor");
             if (!floor || !floor.TryGetComponent(out BoxCollider box)) return;
-            // Both Prototype's authored collider and the generated chassis use this surface.
+            // Both Gameplay's authored collider and the generated chassis use this surface.
             float thickness = Height(MidZ) - .33f;
             box.size = new Vector3(box.size.x, thickness, box.size.z);
             floor.localRotation = Tilt;

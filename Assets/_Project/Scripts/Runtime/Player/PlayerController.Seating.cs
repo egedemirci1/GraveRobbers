@@ -30,6 +30,8 @@ namespace GraveRobbers.Player
             float seatPitch = Mathf.Clamp(_pitch, -seatLookUp, seatLookDown);
             _entryPitchOffset = _pitch - seatPitch;
             IsSeated = true;
+            if (IsOwner) _crouching.Value = false;
+            SetCrouchAmount(0f);
             _digEyeOffset = _digEyeVelocity = Vector3.zero;
             if (_camera != null && _camera.transform != cameraTransform)
                 _camera.transform.localRotation = Quaternion.identity;

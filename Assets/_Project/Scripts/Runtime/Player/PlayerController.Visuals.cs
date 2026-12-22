@@ -74,6 +74,7 @@ namespace GraveRobbers.Player
             if (_headBone == null)
                 _headBone = FindHead(visual);
             var animator = visual.GetComponentInChildren<Animator>(true);
+            BindCrouch(animator);
             if (!_digNeck && animator && animator.isHuman)
                 _digNeck = animator.GetBoneTransform(HumanBodyBones.Neck);
             _pickupHead = animator && animator.isHuman

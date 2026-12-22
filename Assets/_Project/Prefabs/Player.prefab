@@ -333,6 +333,9 @@ MonoBehaviour:
   lookSensitivity: 0.12
   minPitch: -85
   maxPitch: 85
+  seatYawLimit: 95
+  seatLookUp: 50
+  seatLookDown: 65
   lockCursor: 1
 --- !u!114 &73756318090478214
 MonoBehaviour:
@@ -351,6 +354,7 @@ MonoBehaviour:
   rayOrigin: {fileID: 6377982416593174085}
   playerController: {fileID: 1629743391254410501}
   doorRange: 3.5
+  seatRange: 3.5
   lootMask:
     serializedVersion: 2
     m_Bits: 64
@@ -368,15 +372,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GraveRobbers.Player.PlayerStamina
   ShowTopMostFoldoutHeaderGroup: 1
   maxStamina: 100
-  drainPerSecond: 35
-  regenPerSecond: 3.5
-  regenDelay: 1.5
+  drainPerSecond: 18.1
+  heavyLoadPenalty: 0.2
+  regenPerSecond: 10
+  restRegenPerSecond: 12
+  seatRegenPerSecond: 15
+  regenDelay: 0.8
   resumeAt: 25
-  effectStartNormalized: 0.65
+  exhaustionShader: {fileID: 4800000, guid: a91c4e70b2d64f1a8c3e5b7d9f0a2c64, type: 3}
+  effectStartNormalized: 0.55
   effectFadeInSpeed: 2.2
-  effectFadeOutSpeed: 0.22
-  maxBlurIntensity: 1
-  maxVignetteIntensity: 0.4
+  effectFadeOutSpeed: 0.85
+  maxBlurIntensity: 0.55
+  maxVignetteIntensity: 0.8
   vignetteSmoothness: 0.4
 --- !u!114 &6359011910121862563
 MonoBehaviour:

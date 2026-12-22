@@ -47,6 +47,7 @@ namespace GraveRobbers.Player
 
         public bool Bind(GameObject visual, int avatarIndex)
         {
+            _turn = null;
             _bones = visual.GetComponentsInChildren<Transform>(true);
             _localPositions = new Vector3[_bones.Length];
             _localRotations = new Quaternion[_bones.Length];

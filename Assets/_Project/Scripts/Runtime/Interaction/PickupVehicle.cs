@@ -375,7 +375,7 @@ namespace GraveRobbers.Interaction
             wheel.sidewaysFriction = side;
         }
 
-        // Local dimensions of pickup.fbx. Prototype stores these on the instance;
+        // Local dimensions of pickup.fbx. Gameplay stores these on the instance;
         // other scenes can build the same compound collider at runtime.
         static void BuildChassis(Transform truck)
         {

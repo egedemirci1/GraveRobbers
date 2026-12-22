@@ -1,3 +1,4 @@
+using GraveRobbers.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -43,7 +44,10 @@ namespace GraveRobbers.Interaction
 
             // Slot zero keeps the original prop beside the fuel can.
             var samples = new GameObject[spawnPositions.Length];
-            if (gameObject.scene.name == "Prototype")
+            var route = SeededRoute.Current;
+            bool useRacks = gameObject.scene.name == GameScenes.Gameplay && route && route.gameObject.scene == gameObject.scene;
+            if (useRacks) DepartureYard.StockEquipment(route.transform);
+            if (gameObject.scene.name == GameScenes.Gameplay)
             {
                 foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
                 {
@@ -68,6 +72,8 @@ namespace GraveRobbers.Interaction
                     continue;
                 }
 
+                if (useRacks && instance.TryGetComponent(out LootItem loot))
+                    DepartureYard.StockSample(route.transform, loot, i);
                 netObj.Spawn(true);
             }
         }

@@ -78,6 +78,8 @@ namespace GraveRobbers.Player
         // The root transform carries yaw only. Replicate vertical look in tenths of a degree.
         readonly NetworkVariable<short> _lookPitch = new(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        readonly NetworkVariable<bool> _crouching = new(
+            false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         float _pitch;
         public float LookPitch => _pitch;
         bool _jumpQueued;
@@ -124,6 +126,8 @@ namespace GraveRobbers.Player
                 SetLocalGearActive(false);
 
             EnsureBodyBlocker();
+            _standingHeight = _controller.height;
+            _standingCenter = _controller.center;
         }
 
         public override void OnNetworkSpawn()
@@ -136,6 +140,7 @@ namespace GraveRobbers.Player
             _animSprint.OnValueChanged += OnAnimStateChanged;
             _animGrounded.OnValueChanged += OnAnimStateChanged;
             AttachCharacterVisual();
+            SetCrouchAmount(_crouching.Value ? 1f : 0f);
             ApplyNetworkAnim();
 
             if (IsServer)
@@ -171,6 +176,7 @@ namespace GraveRobbers.Player
 
         public override void OnNetworkDespawn()
         {
+            SetCrouchAmount(0f);
             _spawnIndex.OnValueChanged -= OnSpawnIndexChanged;
             _animSpeed.OnValueChanged -= OnAnimStateChanged;
             _animSprint.OnValueChanged -= OnAnimStateChanged;
@@ -206,6 +212,7 @@ namespace GraveRobbers.Player
         {
             if (IsSpawned && !IsOwner)
             {
+                AdvanceCrouch(_crouching.Value && (!_pickup || _pickup.SeatedIndex < 0));
                 float target = Mathf.Clamp(_lookPitch.Value * .1f, minPitch, maxPitch);
                 _pitch = Mathf.Lerp(_pitch, target, 1f - Mathf.Exp(-24f * Time.deltaTime));
             }
@@ -217,6 +224,10 @@ namespace GraveRobbers.Player
             }
 
             KeepHeadBehindCamera();
+            if (IsSpawned && _walkAnimation)
+                _walkAnimation.ApplyStandingTurn(IsSeated || (_pickup && _pickup.SeatedIndex >= 0), CrouchAmount);
+            if (IsSpawned && CrouchAmount > 0f)
+                ApplyCrouchPose();
             if (IsOwner && _localReady && !IsSeated)
             {
                 FollowEyes();

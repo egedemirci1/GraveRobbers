@@ -81,6 +81,8 @@ namespace GraveRobbers.Interaction
                     // Place the wrist in the open handle and brace the tank with the other hand.
                     Vector3 grip = axis + right * .085f + forward * .425f;
                     grip.y = shoulders - .245f;
+                    if (player.TryGetComponent<PlayerController>(out var carrier))
+                        grip += (forward * .105f + Vector3.up * .125f) * carrier.CrouchAmount;
                     Vector3 support = rotation * (l - r);
                     Vector3 rightOffset = CanWrist(rightHand, forward, Vector3.up);
                     Vector3 leftOffset = CanWrist(left, forward, right);

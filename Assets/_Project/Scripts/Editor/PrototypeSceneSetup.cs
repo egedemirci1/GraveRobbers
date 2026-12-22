@@ -46,10 +46,9 @@ namespace GraveRobbers.Editor
 
             DirectoryEnsure("Assets/_Project/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(ScenePath, true)
-            };
+            // A scratch prototype must not replace the menu and gameplay build list.
+            if (EditorBuildSettings.scenes.Length == 0)
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
 
             Debug.Log(
                 "Co-op prototype ready (2-4 players): Host/Client, E pick/drop, LMB dig/fire. " +

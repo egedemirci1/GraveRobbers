@@ -107,7 +107,9 @@ namespace GraveRobbers.Interaction
 
         const float ShotRange = 100f;
         readonly RaycastHit[] _shotHits = new RaycastHit[16];
-        Vector3 ShotOrigin => rayOrigin ? rayOrigin.position : transform.position + Vector3.up * 1.6f;
+        Vector3 ShotOrigin => !IsOwner && playerController && playerController.IsCrouching
+            ? playerController.DigSight().origin
+            : rayOrigin ? rayOrigin.position : transform.position + Vector3.up * 1.6f;
 
         internal Vector3 RifleTarget(LootItem gun, Vector3 replicatedLook)
         {

@@ -250,12 +250,13 @@ namespace GraveRobbers.Interaction
                 return false;
 
             Vector3 feet = transform.position;
-            Vector3 eye = feet + Vector3.up * 1.6f;
+            float drop = playerController ? playerController.StanceDrop : 0f;
+            Vector3 eye = feet + Vector3.up * (1.6f - drop);
             contact = loot.CarryBox.ClosestPoint(eye);
             float height = contact.y - feet.y;
             Vector3 offset = Vector3.ProjectOnPlane(contact - feet, Vector3.up);
             float distance = offset.magnitude;
-            if (height < -.35f || height > 2.1f || distance > PickupReach) return false;
+            if (height < -.35f || height > 2.1f - drop || distance > PickupReach) return false;
 
             // Only a load inside the open bed can be reached over the rail.
             if (CargoBed.Contains(contact))
@@ -269,13 +270,13 @@ namespace GraveRobbers.Interaction
             float step = PickupStep(distance, contact, feet);
             Vector3 direction = distance > .01f ? offset.normalized : transform.forward;
             Quaternion facing = Quaternion.LookRotation(direction);
-            if (step > 0f && !SpaceFree(loot, feet + direction * (step * .5f) + Vector3.up * 1.02f,
-                new Vector3(.32f, .72f, step * .5f + .32f), facing)) return false;
+            if (step > 0f && !SpaceFree(loot, feet + direction * (step * .5f) + Vector3.up * (1.02f - drop * .5f),
+                new Vector3(.32f, .72f - drop * .5f, step * .5f + .32f), facing)) return false;
 
             Vector3 stance = feet + direction * step;
             // A high pickup reaches over the bed rail. A low pickup bends at the hips.
             if (height >= .75f)
-                return SpaceFree(loot, stance + direction * .28f + Vector3.up * 1.59f,
+                return SpaceFree(loot, stance + direction * .28f + Vector3.up * (1.59f - drop),
                     new Vector3(.25f, .19f, .31f), facing);
             return RoomToBend(loot, stance, facing);
         }

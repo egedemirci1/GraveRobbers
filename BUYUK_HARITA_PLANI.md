@@ -23,7 +23,7 @@ Bu belge bir geliştirme planıdır. Aşağıdaki mesafeler ve süreler ilk oyun
 
 ### Unity biyom prototipi
 
-- `Prototype > Seeded Route` üzerinde `Fixed Seed` sıfırken sunucu yeni bir seed seçer. Editör önizlemesi bu durumda 7319 kullanır. `Preview Region` sıfırdan başlar. Bileşenin menüsünden **Preview route** ile seçilen bölgeyi oluştur, **Clear route preview** ile kaldır.
+- `Gameplay > Seeded Route` üzerinde `Fixed Seed` sıfırken sunucu yeni bir seed seçer. Editör önizlemesi bu durumda 7319 kullanır. `Preview Region` sıfırdan başlar. Bileşenin menüsünden **Preview route** ile seçilen bölgeyi oluştur, **Clear route preview** ile kaldır.
 - Her bölge 4 × 540 m uzunluğunda. Beş bölge bir döngü oluşturur. 10,8 km yolun ileri eksendeki uzunluğudur. Virajlar, yol ayrımları ve geri dönüşler sürüş mesafesini değiştirir.
 - [Orman](Assets/_Project/Data/Biomes/Forest.asset), [kırsal](Assets/_Project/Data/Biomes/Farmland.asset) ve [dağ](Assets/_Project/Data/Biomes/Highlands.asset) ayarları ayrı varlıklardır. Aynı biyom tekrar geldiğinde bölüm numarası yol ve dekoru değiştirir. İlerleyen döngülerde virajlar en fazla %20 sertleşir.
 - Sürücü her bölgenin sonunda istasyon hizasında durup **F** ile ücretsiz yakıt alabilir. Son istasyonda **Y** yeni döngüyü açar, **N** tuşuna üç saniye içinde iki kez basmak ekibi menüye döndürür.
@@ -32,7 +32,7 @@ Bu belge bir geliştirme planıdır. Aşağıdaki mesafeler ve süreler ilk oyun
 
 ### Seed kontrolü
 
-Prototype sahnesini açık tutup Play Mode dışında **Grave Robbers → Map Validator** penceresini aç. Başlangıç seed'ini, adedi ve döngüyü seçip **Validate** düğmesine bas. Tek bir seed için adedi 1 yap. Her seed için beş bölge taranır. Tarama sırasında biyom ve yakıt ayarlarını sabit tut.
+Gameplay sahnesini açık tutup Play Mode dışında **Grave Robbers → Map Validator** penceresini aç. Başlangıç seed'ini, adedi ve döngüyü seçip **Validate** düğmesine bas. Tek bir seed için adedi 1 yap. Her seed için beş bölge taranır. Tarama sırasında biyom ve yakıt ayarlarını sabit tut.
 
 - [RouteGraph](Assets/_Project/Scripts/Runtime/World/RouteGraph.cs) yolun her iki kolunda metre aralıklarıyla genişliği, eğimi, yatay viraj yarıçapını, bölüm birleşimlerini ve durak girişlerini denetler. Alt sınırlar 6 m genişlik ve 20 m yarıçap, üst sınır %12 eğimdir.
 - Her bölgedeki dört bölümden en az birinde ayrım vardır. Her ayrım duraklardan önce birleşir. İlk üretim başarısızsa üç yeni varyasyon ve ardından düşük eğimli bir yedek denenir. Yakıt yetmezse bölgenin tamamı yedek düzende tekrar ölçülür.
@@ -76,7 +76,7 @@ Bu örnekte yol ağı 4,65 km. Garajdan şapel üzerinden istasyona 1,7 km, iki 
 
 ## 4. Yakıt ve geri dönüş güvencesi
 
-[Prototype sahnesindeki](Assets/_Project/Scenes/Prototype.unity) ayarlar 60 L depo, 30 L başlangıç ve litre başına 100 m. Tam depo 6 km, başlangıç 3 km, 20 L bidon 2 km ek menzil sağlar.
+[Gameplay sahnesindeki](Assets/_Project/Scenes/Gameplay.unity) ayarlar 60 L depo, 30 L başlangıç ve litre başına 100 m. Tam depo 6 km, başlangıç 3 km, 20 L bidon 2 km ek menzil sağlar.
 
 - İlk garantili ikmal noktası en fazla 2,4 km uzaklıkta olsun. Sonraki güvenli duraklara tam depoyla gidilen zorunlu etaplar 4,8 km'yi geçmesin. Böylece doğrudan rotada en az %20 pay kalır.
 - Hesaba zorunlu mezarlık sapmalarını, dönüş yolunu ve kapalı köprüleri kat. İstasyondaki yakıtın satın alınabilir olduğunu da doğrula. İlk garantili ödül bir sonraki zorunlu etabın eksik yakıtını karşılamalı.

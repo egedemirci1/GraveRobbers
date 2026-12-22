@@ -3,6 +3,7 @@ Shader "GraveRobbers/StaminaEdgeBlur"
     Properties
     {
         _BlurIntensity ("Blur Intensity", Range(0, 1)) = 0
+        _Vignette ("Edge Darkening", Range(0, 1)) = 0
         _InnerRadius ("Inner Radius", Range(0, 1)) = 0.62
         _OuterRadius ("Outer Radius", Range(0.2, 1.2)) = 1
         _SampleRadius ("Sample Radius", Range(0, 0.02)) = 0.008
@@ -13,14 +14,14 @@ Shader "GraveRobbers/StaminaEdgeBlur"
         Tags
         {
             "RenderPipeline" = "UniversalPipeline"
-            "Queue" = "Transparent"
+            "Queue" = "Transparent+100"
             "RenderType" = "Transparent"
         }
 
         ZWrite Off
         ZTest Always
         Cull Off
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend One OneMinusSrcAlpha
 
         Pass
         {
@@ -34,6 +35,7 @@ Shader "GraveRobbers/StaminaEdgeBlur"
 
             CBUFFER_START(UnityPerMaterial)
                 float _BlurIntensity;
+                float _Vignette;
                 float _InnerRadius;
                 float _OuterRadius;
                 float _SampleRadius;
@@ -62,14 +64,13 @@ Shader "GraveRobbers/StaminaEdgeBlur"
                 float2 screenUv = GetNormalizedScreenSpaceUV(input.positionCS);
 
                 float aspect = _ScaledScreenParams.x * rcp(max(_ScaledScreenParams.y, 1));
-                float2 fromCenter = (screenUv - 0.5) * float2(aspect, 1);
-                float corner = length(float2(aspect * 0.5, 0.5));
-                float edge = saturate(length(fromCenter) / max(corner, 1e-4));
+                float edge = length(screenUv * 2 - 1);
                 float mask = smoothstep(_InnerRadius, max(_OuterRadius, _InnerRadius + 0.01), edge);
-                float amount = mask * intensity;
+                float dark = mask * saturate(_Vignette);
+                float amount = mask * mask * intensity;
 
                 if (amount <= 0.001)
-                    return half4(0, 0, 0, 0);
+                    return half4(0, 0, 0, dark);
 
                 float radius = _SampleRadius * amount;
                 float2 texel = float2(radius / max(aspect, 1e-4), radius);
@@ -89,7 +90,9 @@ Shader "GraveRobbers/StaminaEdgeBlur"
                 }
 
                 blurred *= 0.0833333;
-                return half4(blurred, amount);
+                // Premultiplied blend darkens the existing scene even without an opaque texture.
+                float mixWeight = amount * (1 - dark);
+                return half4(blurred * mixWeight, dark + mixWeight);
             }
             ENDHLSL
         }

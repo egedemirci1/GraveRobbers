@@ -64,7 +64,7 @@ public static class FuelCanSetup
             EditorUtility.SetDirty(list);
         }
         var previous = SceneManager.GetActiveScene();
-        var scene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/Prototype.unity", OpenSceneMode.Additive);
+        var scene = EditorSceneManager.OpenScene(GraveRobbers.GameScenes.GameplayPath, OpenSceneMode.Additive);
         SceneManager.SetActiveScene(scene);
         var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
         instance.transform.position = new Vector3(1.5f, .12f, 2f);
@@ -74,7 +74,7 @@ public static class FuelCanSetup
         SceneManager.SetActiveScene(previous);
         EditorSceneManager.CloseScene(scene, true);
         AssetDatabase.SaveAssets();
-        Debug.Log("Fuel can prefab registered and placed in Prototype.");
+        Debug.Log("Fuel can prefab registered and placed in Gameplay.");
     }
 }
 #endif

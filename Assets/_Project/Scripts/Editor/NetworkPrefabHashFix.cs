@@ -110,7 +110,7 @@ namespace GraveRobbers.Editor
 
         static void RegenerateSceneHashes()
         {
-            const string scenePath = "Assets/_Project/Scenes/Prototype.unity";
+            const string scenePath = GraveRobbers.GameScenes.GameplayPath;
             var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             MethodInfo validate = typeof(NetworkObject).GetMethod(
                 "OnValidate",

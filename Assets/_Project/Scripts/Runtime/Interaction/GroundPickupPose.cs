@@ -57,10 +57,12 @@ namespace GraveRobbers.Interaction
 
             Vector3 left = leftFoot.position, right = rightFoot.position;
             Quaternion leftRot = leftFoot.rotation, rightRot = rightFoot.rotation;
-            hips.position += (-Vector3.up * .22f + player.forward * .06f) * bend;
+            float crouch = player.TryGetComponent<GraveRobbers.Player.PlayerController>(out var mover)
+                ? mover.CrouchAmount : 0f;
+            hips.position += (-Vector3.up * .22f * (1f - crouch) + player.forward * .06f) * bend;
             float low = Mathf.InverseLerp(.65f, .03f, pickupHeight);
             float ground = Mathf.InverseLerp(.22f, .04f, pickupHeight);
-            hips.rotation = Quaternion.AngleAxis((42f * low + 21f * ground) * bend, player.right) * hips.rotation;
+            hips.rotation = Quaternion.AngleAxis((42f * low + 21f * ground) * (1f - .7f * crouch) * bend, player.right) * hips.rotation;
             spine.rotation = Quaternion.AngleAxis((38f - 5f * low) * bend, player.right) * spine.rotation;
             Solve(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
                 HumanBodyBones.LeftFoot, left, player.forward);
@@ -340,7 +342,9 @@ namespace GraveRobbers.Interaction
             var right = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             if (!hips || !left || !right) return;
             Pose a = new(left.position, left.rotation), b = new(right.position, right.rotation);
-            hips.position += (Vector3.down * .25f + forward * .045f) * weight;
+            float crouch = character.parent.TryGetComponent<GraveRobbers.Player.PlayerController>(out var mover)
+                ? mover.CrouchAmount : 0f;
+            hips.position += (Vector3.down * .25f * (1f - crouch) + forward * .045f) * weight;
             Solve(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
                 HumanBodyBones.LeftFoot, a.position, forward);
             Solve(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,

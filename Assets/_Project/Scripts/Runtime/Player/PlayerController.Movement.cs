@@ -23,6 +23,7 @@ namespace GraveRobbers.Player
             _lookAction = _playerMap.FindAction("Look", throwIfNotFound: true);
             _jumpAction = _playerMap.FindAction("Jump", throwIfNotFound: true);
             _sprintAction = _playerMap.FindAction("Sprint", throwIfNotFound: true);
+            _crouchAction = _playerMap.FindAction("Crouch");
 
             _jumpAction.performed += OnJumpPerformed;
             _playerMap.Enable();
@@ -39,6 +40,7 @@ namespace GraveRobbers.Player
             _lookAction = null;
             _jumpAction = null;
             _sprintAction = null;
+            _crouchAction = null;
         }
 
         void OnJumpPerformed(InputAction.CallbackContext _)
@@ -59,6 +61,7 @@ namespace GraveRobbers.Player
             HandleLook();
             if (IsSeated)
             {
+                _stamina?.TickSprint(false, false, false, true, 0f);
                 _velocity = Vector3.zero;
                 _jumpQueued = false;
                 if (_animSpeed.Value != 0f || _animSprint.Value)
@@ -143,6 +146,7 @@ namespace GraveRobbers.Player
         void HandleMove()
         {
             bool grounded = _controller.isGrounded;
+            UpdateCrouch(grounded);
             if (grounded && _velocity.y < 0f)
                 _velocity.y = groundedStickForce;
 
@@ -152,19 +156,26 @@ namespace GraveRobbers.Player
             if (move.sqrMagnitude > 1f)
                 move.Normalize();
 
-            bool wantsSprint = _sprintAction.IsPressed() && move.sqrMagnitude > 0.01f;
-            if (_stamina != null)
-            {
-                _stamina.TickSprint(wantsSprint && _stamina.CanSprint);
-                wantsSprint = wantsSprint && _stamina.CanSprint;
-            }
+            bool moving = move.sqrMagnitude > 0.01f;
+            bool wantsSprint = moving && !IsCrouching && _sprintAction.IsPressed()
+                && (!_stamina || _stamina.CanSprint);
 
             float speed = (wantsSprint ? sprintSpeed : walkSpeed) * SpeedMultiplier;
+            speed *= Mathf.Lerp(1f, .48f, CrouchAmount);
+            Vector3 before = transform.position;
             _controller.Move(move * (speed * Time.deltaTime));
-            bool moving = move.sqrMagnitude > 0.01f;
+            if (_stamina)
+            {
+                Vector3 travel = transform.position - before;
+                travel.y = 0f;
+                bool advanced = moving && travel.sqrMagnitude > .0001f * Time.deltaTime * Time.deltaTime;
+                // RefreshCarrySpeed maps 5 to 10 weight units onto 0.80 to 0.55 speed.
+                float load = Mathf.InverseLerp(.80f, .55f, SpeedMultiplier);
+                _stamina.TickSprint(wantsSprint, advanced, IsCrouching, false, load);
+            }
             _sprinting = wantsSprint && moving;
 
-            if (_jumpQueued && grounded && !pickingUp)
+            if (_jumpQueued && grounded && !pickingUp && !IsCrouching)
                 _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
 
             _jumpQueued = false;

@@ -103,4 +103,4 @@ Loot sat → benzin al → upgrade → daha tehlikeli bölge.
 
 ## Değişiklik Notu
 
-Bu sürüm GDD'yi 2 kişilik co-op varsayımından 2–4 oyuncu online co-op'a günceller. Prototype sahnedeki max bağlantı, spawn claim, loot race ve ClientId renk kuralları kanonik kabul edilir.
+Bu sürüm GDD'yi 2 kişilik co-op varsayımından 2–4 oyuncu online co-op'a günceller. Gameplay sahnedeki max bağlantı, spawn claim, loot race ve ClientId renk kuralları kanonik kabul edilir.

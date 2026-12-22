@@ -4,7 +4,7 @@ Bu liste [ana yol haritasındaki](YOL_HARITASI.md) ilk iki fazı ayrıntılandı
 
 ## 1 · İki oyuncuyla ilk istasyon
 
-- [ ] Prototype sahnesinde Fixed Seed değerini 7319 yap. Host ve misafir aynı bölgeleri ve yol ayrımlarını görmeli.
+- [ ] Gameplay sahnesinde Fixed Seed değerini 7319 yap. Host ve misafir aynı bölgeleri ve yol ayrımlarını görmeli.
 - [ ] İlk 540 m sınırını iki yönde geç. Bir oyuncu ilk bölgede beklerken diğeri ilerlesin. Geri dönüşte zemin ve eşyalar yerinde kalmalı.
 - [ ] İlk istasyonda durup F ile ikmal yap. Her iki ekranda depo 60 L olmalı.
 - [ ] Son istasyonda Y ile devamı, ayrı bir turda N tuşuna iki kez basarak menüye dönüşü doğrula.
