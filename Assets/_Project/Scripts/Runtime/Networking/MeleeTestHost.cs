@@ -15,8 +15,17 @@ namespace GraveRobbers.Networking
 
             const string loopback = "127.0.0.1";
             GetComponent<UnityTransport>().SetConnectionData(loopback, 17957, loopback);
+#if UNITY_EDITOR
+            gameObject.AddComponent<GraveRobbers.Interaction.MeleeRange>().Prepare(manager);
+            if (!Unity.Multiplayer.Playmode.CurrentPlayer.IsMainEditor)
+            {
+                if (!manager.StartClient()) Debug.LogError("MeleeTest client failed to start.");
+                return;
+            }
+#endif
             if (!manager.StartHost())
                 Debug.LogError("MeleeTest could not start the local player session.", this);
+
         }
     }
 }

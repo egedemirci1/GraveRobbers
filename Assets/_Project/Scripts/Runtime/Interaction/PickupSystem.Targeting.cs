@@ -108,6 +108,9 @@ namespace GraveRobbers.Interaction
 
         static void HighlightTarget(LootItem item, bool active)
         {
+#if UNITY_EDITOR
+            if (item.TryGetComponent<MeleeAxe>(out _)) return;
+#endif
             if (item.TryGetComponent(out Heirloom collectible)) collectible.Highlight(active);
             else item.SetHighlight(active);
         }

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320">
+  <rect width="960" height="320" fill="#f4f1e9"/>
+  <g font-family="Arial,sans-serif" fill="#302a25">
+    <text x="22" y="30" font-size="20">Kapak hareketi · Sağ yan görünüş</text>
+    <text x="22" y="51" font-size="13">Arka menteşe solda. Kesikli çizgi kapalı konumu gösterir.</text>
+    <g transform="translate(64 160)">
+      <rect x="0" y="0" width="120" height="72" fill="#906440" stroke="#332b26"/>
+      <rect x="0" y="-24" width="120" height="24" fill="#c2a478" stroke="#332b26"/>
+      <circle r="4" fill="#51483c"/>
+    </g>
+    <g transform="translate(384 160)">
+      <rect x="0" y="0" width="120" height="72" fill="#906440" stroke="#332b26"/>
+      <rect x="0" y="-24" width="120" height="24" fill="none" stroke="#81786b" stroke-dasharray="4 4"/>
+      <g transform="rotate(-45)">
+        <rect x="0" y="-24" width="120" height="24" fill="#c2a478" stroke="#332b26"/>
+      </g>
+      <circle r="4" fill="#51483c"/>
+    </g>
+    <g transform="translate(704 160)">
+      <rect x="0" y="0" width="120" height="72" fill="#906440" stroke="#332b26"/>
+      <rect x="0" y="-24" width="120" height="24" fill="none" stroke="#81786b" stroke-dasharray="4 4"/>
+      <g transform="rotate(-105)">
+        <rect x="0" y="-24" width="120" height="24" fill="#c2a478" stroke="#332b26"/>
+      </g>
+      <circle r="4" fill="#51483c"/>
+    </g>
+    <text x="32" y="263" font-size="15">1 · Kapalı · 0°</text>
+    <text x="352" y="263" font-size="15">2 · Açılış · 45°</text>
+    <text x="672" y="263" font-size="15">3 · Açık · 105°</text>
+    <text x="22" y="300" font-size="12">Yaldızlı ve mühürlü sandıkta son açı 110°. Ölçek 3 px/cm.</text>
+  </g>
+</svg>

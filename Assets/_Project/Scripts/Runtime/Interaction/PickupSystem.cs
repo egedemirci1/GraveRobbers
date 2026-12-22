@@ -301,6 +301,9 @@ namespace GraveRobbers.Interaction
             }
             FinishWeaponPose(rightItem, leftItem, holstered);
             AnimateThrow();
+#if UNITY_EDITOR
+            PoseRecall();
+#endif
             if (IsOwner && playerController != null)
             {
                 playerController.KeepDigViewClear(carrying && loot.IsShovel ? DigPhase : -1f);

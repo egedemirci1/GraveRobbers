@@ -221,11 +221,24 @@ namespace GraveRobbers.Interaction
         {
             if (!item || item.IsHeld.Value || item.Armed || (back && (!item.OneHanded || item.IsWeapon)))
                 return HandPlan.Blocked;
+#if UNITY_EDITOR
+            if (item.TryGetComponent(out MeleeSession session) && session.Returning) return HandPlan.Blocked;
+#endif
             if (!right && !left)
                 return item.OneHanded ? HandPlan.Right : HandPlan.Both;
             if (right && left && right != left) return HandPlan.Blocked;
 
             var held = right ? right : left;
+#if UNITY_EDITOR
+            if (item.TryGetComponent<MeleeAxe>(out _))
+            {
+                if (!held.OneHanded || held.IsWeapon || held.TryGetComponent<MeleeAxe>(out _))
+                    return HandPlan.Blocked;
+                return right ? HandPlan.MoveRightToLeft : HandPlan.Right;
+            }
+            if (held.TryGetComponent<MeleeAxe>(out _) && item.IsWeapon)
+                return HandPlan.Blocked;
+#endif
             if (held.IsWeapon)
                 return right && item.OneHanded && !item.IsWeapon ? HandPlan.Left : HandPlan.Blocked;
             if (!held.OneHanded) return HandPlan.Blocked;

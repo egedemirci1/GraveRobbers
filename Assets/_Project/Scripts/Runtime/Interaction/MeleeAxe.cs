@@ -1,0 +1,164 @@
+#if UNITY_EDITOR
+using UnityEngine;
+using UnityEngine.InputSystem;
+using GraveRobbers.Player;
+
+namespace GraveRobbers.Interaction
+{
+    public sealed partial class MeleeAxe : MonoBehaviour
+    {
+        const float Windup = .20f, Contact = .12f, Total = .64f;
+        float start = float.NegativeInfinity;
+        float previous;
+        bool blocked;
+        LootItem item;
+        PickupSystem owner;
+        float tiredUntil;
+        const double HoldThreshold = .25;
+        double pressedAt = -1;
+        double HeldSeconds => pressedAt < 0 ? 0 : Time.unscaledTimeAsDouble - pressedAt;
+
+        internal void CancelPress() => pressedAt = -1;
+        void OnDisable() => CancelPress();
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused) CancelPress();
+        }
+
+        internal void ReadPress(PickupSystem player, Mouse mouse, Vector3 aim)
+        {
+            var button = mouse.leftButton;
+            if (mouse.rightButton.wasPressedThisFrame || Swinging || player.IsPlacing)
+            {
+                CancelPress();
+                return;
+            }
+            if (button.wasPressedThisFrame && pressedAt<0)
+            {
+                if (!Unlocked)
+                {
+                    Strike(player);
+                    return;
+                }
+                pressedAt = Time.unscaledTimeAsDouble;
+            }
+            if (pressedAt<0) return;
+            if (!button.wasReleasedThisFrame)
+            {
+                if (!button.isPressed) CancelPress();
+                return;
+            }
+            // Resolve once on release. The two actions never share a press.
+            double duration = HeldSeconds;
+            CancelPress();
+            if (duration < HoldThreshold)
+            {
+                if (Strike(player)) start -= Mathf.Min((float)duration,Windup);
+            }
+            else if (!player.GetComponent<PlayerStamina>().CanSpendMelee(20))
+                tiredUntil = Time.time + .7f;
+            else player.TryThrowAxe(this,aim);
+        }
+
+        public bool Swinging => Time.time-start<Total;
+        void Awake()
+        {
+            item = GetComponent<LootItem>();
+            body = GetComponent<Rigidbody>();
+            session = GetComponent<MeleeSession>();
+        }
+
+        internal bool Strike(PickupSystem player)
+        {
+            if (!player.IsHost || !player.IsOwner || !item.IsHeld.Value ||
+                player.RightHeldItem != item || player.SeatedIndex >= 0 ||
+                Time.time - start < Total) return false;
+            if (!player.GetComponent<PlayerStamina>().TrySpendMelee(12))
+            {
+                tiredUntil = Time.time + .7f;
+                return false;
+            }
+            owner = player;
+            start = Time.time;
+            blocked = false;
+            previous = 0;
+            return true;
+        }
+
+        void Update()
+        {
+            if (!item.IsHeld.Value || item.HeldByClientId.Value!=item.NetworkManager.LocalClientId)
+                CancelPress();
+            if (!item.IsHeld.Value || !owner || owner.RightHeldItem != item || owner.SeatedIndex >= 0)
+                start = float.NegativeInfinity;
+        }
+
+        static float Ease(float t) => Mathf.SmoothStep(0,1,t);
+
+        internal void Pose(Transform player, Transform hand, Vector3 axis, float shoulders)
+        {
+            // Press and attack share the same shoulder pose and time cursor.
+            float elapsed = pressedAt<0 ? Time.time-start : Mathf.Min((float)HeldSeconds,Windup);
+            float progress = Mathf.Clamp01((elapsed-Windup)/Contact);
+            float draw = elapsed < Windup ? Ease(elapsed/Windup) : 1-Ease(progress);
+            float swing = elapsed < Windup+Contact ? - .68f*draw + Ease(progress) :
+                1-Ease((elapsed-Windup-Contact)/(Total-Windup-Contact));
+            var grip = axis + player.right * (.29f-.26f*swing)
+                + player.forward * (.41f+.1f*Mathf.Sin(progress*Mathf.PI)-.21f*draw);
+            grip.y = shoulders - .22f - .24f*swing + .14f*draw;
+            var rotation = player.rotation * Quaternion.Euler(24+78*swing,0,-10+36*swing);
+            BlendCatch(player,ref grip,ref rotation);
+            item.PlaceAt(grip,rotation);
+            AxeGrip.Carry(hand,player,grip,rotation);
+            if (pressedAt>=0 || blocked || elapsed < Windup || previous >= 1 || !owner || !owner.IsHost) return;
+            // Sample skipped portions of the arc too, even at low frame rates.
+            while (previous < progress && !blocked)
+            {
+                previous = Mathf.Min(progress, previous + .05f);
+                owner.CheckAxeContact(previous, out blocked);
+            }
+        }
+
+        void OnGUI()
+        {
+            if (!item || !item.IsSpawned) return;
+            if (!item.IsHeld.Value)
+            {
+                if (session.Caller.Value==item.NetworkManager.LocalClientId)
+                    GUI.Box(new Rect(Screen.width/2-115,Screen.height-88,230,26),
+                        session.Returning ? "Balta geri dönüyor" : "E  ·  Baltayı çağır");
+                return;
+            }
+            if (item.HeldByClientId.Value!=item.NetworkManager.LocalClientId) return;
+            GUI.Box(new Rect(Screen.width/2-190,Screen.height-95,380,46),
+                Time.time < tiredUntil ? "Yetersiz stamina" :
+                HeldSeconds >= HoldThreshold ? "Fırlatma hazır  ·  Sol tuşu bırak\nSağ tık  ·  İptal" :
+                Unlocked ? "Balta  ·  Sol tık  Kes  /  Basılı tut ve bırak  Fırlat\nE  Baltayı çağır     /     G  Bırak" :
+                "Balta  ·  Sol tık  Kes  /  G  Bırak\nFırlatma kilitli  ·  Mühürlü sandıktan açılır");
+        }
+    }
+
+    public partial class PickupSystem
+    {
+        internal void CheckAxeContact(float phase, out bool blocked)
+        {
+            blocked = false;
+            var aim = rayOrigin ? rayOrigin : transform;
+            var dir = aim.rotation * Quaternion.Euler(Mathf.Lerp(-13,13,phase),
+                Mathf.Lerp(26,-26,phase),0) * Vector3.forward;
+            RaycastHit nearest = default;
+            float distance = float.PositiveInfinity;
+            foreach (var hit in Physics.SphereCastAll(aim.position,.105f,dir,1.36f,
+                         Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.distance >= distance) continue;
+                nearest = hit;
+                distance = hit.distance;
+            }
+            if (!nearest.collider) return;
+            blocked = true;
+            if (nearest.collider.TryGetComponent(out MeleeDummy dummy)) dummy.Hit();
+        }
+    }
+}
+#endif

@@ -53,6 +53,13 @@ namespace GraveRobbers.Interaction
                 : player.position.y + 1.46f;
             Vector3 rear = axis + forward * near;
 
+#if UNITY_EDITOR
+            if (loot.TryGetComponent(out MeleeAxe axe))
+            {
+                axe.Pose(player, rightHand, axis, shoulders);
+                return;
+            }
+#endif
             if (loot.IsGrenade)
             {
                 GrenadePose.Carry(loot, rightHand, left, axis, shoulders, rotation);

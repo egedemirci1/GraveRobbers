@@ -46,6 +46,17 @@ namespace GraveRobbers.Player
 
         public float Normalized => maxStamina <= 0.01f ? 0f : _stamina / maxStamina;
         public bool CanSprint => !_exhausted && _stamina > 0.5f;
+#if UNITY_EDITOR
+        internal bool CanSpendMelee(float cost) => IsOwner && !_exhausted && _stamina>=cost;
+        internal bool TrySpendMelee(float cost)
+        {
+            if (!CanSpendMelee(cost)) return false;
+            _stamina -= cost;
+            _regenDelayLeft = regenDelay;
+            _exhausted = _stamina <= .5f;
+            return true;
+        }
+#endif
 
         void Awake()
         {

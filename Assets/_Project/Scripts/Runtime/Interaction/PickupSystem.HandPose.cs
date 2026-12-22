@@ -93,6 +93,10 @@ namespace GraveRobbers.Interaction
         static float Curl(LootItem item, float phase, float drop)
         {
             if (!item) return 0;
+#if UNITY_EDITOR
+            if (item.TryGetComponent<MeleeAxe>(out _))
+                return 100f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.30f,.44f,phase));
+#endif
             float curl = item.leftPalm != item.rightPalm ? 90f : 0f;
             if (item.TryGetComponent<Heirloom>(out _)) curl = HeirloomGrip.Curl(item, phase);
             if (drop >= 0)

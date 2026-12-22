@@ -8,11 +8,11 @@ Silah adları ve sayısal denge değerleri oyun testlerinde revize edilebilir. G
 
 ## 1. Oyuncu ne yaşayacak?
 
-1. Oyuncu baltayı aldığında yakın dövüşte hemen kullanabilir. Sağ tuş ipucunda küçük bir kilit ve “Fırlatma · Mühürlü sandıktan açılır” görünür.
+1. Oyuncu baltayı aldığında yakın dövüşte hemen kullanabilir. Balta ipucunda küçük bir kilit ve “Fırlatma · Mühürlü sandıktan açılır” görünür.
 2. Ekip mezarı kazar, tabutun kapağını açar ve içerideki sandığı görür. Sandığın biçimi ve kilidi nadirliğini belli eder. İçindeki ödül henüz görünmez.
 3. Oyuncu yaklaşır ve E ile sandığı açar. Normal sandıktan tek bir rastgele ganimet çıkar. Mühürlü sandığın mührü kırılır ve ekip için rastgele bir silah yeteneği açılır.
-4. Örneğin “Balta · Fırlatma açıldı” bildirimi kısa süre görünür. Baltanın sapındaki işaret belirir. Oyuncu artık sağ tuşla nişan alıp sol tuşla baltayı fırlatabilir.
-5. Balta ağaca saplanır. Oyuncu yanına gidip E ile aynı baltayı geri alır. Silahı başka biri alsa da ekibin açtığı yetenek çalışır.
+4. Örneğin “Balta · Fırlatma açıldı” bildirimi kısa süre görünür. Baltanın sapındaki işaret belirir. Oyuncu artık sol tuşu basılı tutup bırakarak baltayı fırlatabilir.
+5. Balta ağaca saplanır. Fırlatan oyuncu E ile elini kaldırır. Aynı balta dönerek avucuna uçar. Silahı başka biri alsa da ekibin açtığı yetenek çalışır.
 
 **Kesin karar** Güçlendirmeler tüm ekibe aittir ve oyun bitene kadar kalıcıdır. Silah değiştirmek, ölmek veya bağlantının kesilmesi açılan yeteneği silmez. Aynı oyuna devam edildiğinde kayıt geri yüklenir. Yeni oyunda beş kilit kapanır. Sandığı kimin açtığı sahipliği değiştirmez.
 
@@ -33,7 +33,7 @@ G ile normal bırakma ve E ile yerden alma hiçbir zaman kilitlenmez. Kilitli ba
 | Silah | Normal hasar | Normal stamina | Hazırlık / temas / toparlanma | Özel kullanım | Bekleme |
 |---|---:|---:|---|---|---|
 | Kılıç | 65 | 22 | 0,32 / 0,18 / 0,48 sn | 15 sn alev, vuruş başına 95 hasar | 35 sn |
-| Balta | 40 | 12 | 0,20 / 0,12 / 0,32 sn | 20 stamina, gövde 85, kafa 150 | Fiziksel geri alma |
+| Balta | 40 | 12 | 0,20 / 0,12 / 0,32 sn | 20 stamina, gövde 85, kafa 150 | E ile geri çağırma |
 | Balyoz | 85 | 30 | 0,48 / 0,14 / 0,68 sn | 45 stamina, merkezde 120 hasar | 18 sn |
 | Orak | 25 | 7 | 0,12 / 0,10 / 0,20 sn | 8 sn boyunca %25 can çalma | 30 sn |
 | Kazık | 35 | 10 | 0,17 / 0,10 / 0,28 sn | 25 stamina, 12 sn alan | 40 sn |
@@ -66,13 +66,13 @@ Süreler tam hızdaki ilk animasyon hedefleridir. Kılıç ve orak etkinleştirm
 
 **Model** Yaklaşık 65 cm ahşap sap, asimetrik demir başlık, belirgin kesici ağız. Tutuş, ağırlık merkezi ve saplanma noktası ayrı olmalı. Dönen görsel model ile uçuşu hesaplayan fizik kökünü ayır.
 
-**Animasyon** Yakın kesiş, omuz gerisine çekme, nişanda bekleme, fırlatma, boş elin devam hareketi, iptal ve saplandığı yerden çekip çıkarma. Balta elden tam bırakma karesinde ayrılmalı. İkinci bir balta oluşmamalı.
+**Animasyon** Yakın kesiş, omuz gerisine çekme, nişanda bekleme, fırlatma, boş elin devam hareketi, iptal ve sağ eli açıp kaldırma, uçan baltayı yakalama ve hazır poza dönme. Balta elden tam bırakma karesinde ayrılmalı. İkinci bir balta oluşmamalı.
 
-**Mekanik** Sağ tuşu basılı tutarak hazırla, sol tuşla at, sağ tuşu bırakarak iptal et. Çıkış hızı 25 m/sn, aşağı ivme 4,5 m/sn² ile başla. Yatay atışta düşüş yaklaşık olarak 5 m'de 9 cm, 10 m'de 36 cm, 20 m'de 1,44 m olur. Böylece kısa mesafede hafif kavis korunur. Nişan yardımı düşüşü otomatik düzeltmez.
+**Mekanik** Kilitliyken sol tuşa basınca kes. Açıldıktan sonra 0,25 sn dolmadan bırakınca kes, 0,25 sn ve üzerinde bırakınca fırlat. Normal kesiş ve fırlatma aynı 0,20 sn omuza çekişle başlar. Erken bırakılırsa kesiş geçen süre korunarak devam eder. Basılı tutulursa balta omuzda bekler. Sağ tık hazırlığı iptal eder. Germe süresi atış hızını değiştirmez. Çıkış hızı 25 m/sn, aşağı ivme 4,5 m/sn² ile başla. Yatay atışta düşüş yaklaşık olarak 5 m'de 9 cm, 10 m'de 36 cm, 20 m'de 1,44 m olur. Böylece kısa mesafede hafif kavis korunur. Nişan yardımı düşüşü otomatik düzeltmez.
 
 - [ ] Sunucu elden çıkış noktasını ve nişan yönünü doğrulasın. Her fizik adımında önceki konumdan yeni konuma kadar hacim taraması yap. Elde engel varsa duvar arkasından atış çıkmasın.
 - [ ] Ahşap ve toprağa ağız yönünde sapla. Düşmanda temas noktasını izle. Hedef yok olursa baltayı zemine bırak. Metal ve sert taştan düşük enerjiyle sektir. İlk hasardan sonra yeniden hasar verme.
-- [ ] E ile aynı ağ nesnesi geri alınsın. İki oyuncu aynı anda alırsa yalnızca ilki başarılı olsun. Erişilemez alana düşerse son geçerli zemin noktasına taşı. Otomatik olarak ele dönmesin.
+- [ ] E ile aynı ağ nesnesi geri alınsın. İki oyuncu aynı anda alırsa yalnızca ilki başarılı olsun. Erişilemez alana düşerse son geçerli zemin noktasına taşı. Fırlatan kişi E ile uzaktan çağırabilir. Sağ el 0,18 sn içinde kalkar. Balta mesafeye göre 0,32–1,40 sn içinde dönerek avuca gelir ve 0,22 sn içinde hazır poza geçer. Dönüş hasar vermez. G ile bırakılan veya başka oyuncunun aldığı balta çağrılamaz.
 - [ ] Fırlatma kilitliyken G ile bırakmayı, uçuş sırasında oyuncunun ayrılmasını, hareketli hedefi ve düşük kare hızında ince duvarı test et.
 
 ### 3.3 Balyoz — Yere vurma
@@ -132,15 +132,43 @@ Süreler tam hızdaki ilk animasyon hedefleridir. Kılıç ve orak etkinleştirm
 - [ ] Mühürlü sandıkta ışık seçilen silah işaretine ilerler. Kısa ses ve simge tüm ekibe sonucu anlatır. Ekibin kazı veya çatışma kontrollerini kilitleyen tam ekran pencere açma.
 - [ ] Nadirliği yalnızca renkle anlatma. Kilit biçimi, siluet, ses ve yazı aynı bilgiyi desteklesin.
 
+### 4.1 Kesin sandık çizimleri
+
+Tüm kademelerde dış ölçü 60 × 40 × 32 cm. Gövde yüksekliği 24 cm, kapak yüksekliği 8 cm. Ön yüz oyuncuya bakar. Kapak arka üst kenardan açılır. Tabutun kullanılabilir iç hacmi bu ölçüye göre doğrulanacak. Dört pafta ön, sağ yan ve üst görünüşleri içerir.
+
+| Kademe | Üretim paftası | Ayırt edici biçim |
+|---|---|---|
+| I | [Ahşap](Tasarim/Sandiklar/01_Ahsap.svg) | Çatlak tahta, iki ip sargısı, tek mandal |
+| II | [Demir](Tasarim/Sandiklar/02_Demir.svg) | İki perçinli kuşak, ağır sürgü |
+| III | [Yaldızlı](Tasarim/Sandiklar/03_Yaldizli.svg) | Pirinç köşeler, çift mandal |
+| IV | [Mühürlü](Tasarim/Sandiklar/04_Muhurlu.svg) | Koyu gövde, merkez mührü ve beş silah işareti |
+
+Ödül noktası gövde merkezindedir. Süsler dış sınırı aşmaz. Menteşe, kapak, mandallar, astar ve mühür ayrı nesnelerdir. Mühürlü modelin beş işareti kılıç, balta, balyoz, orak ve kazığı temsil eder. Yalnız seçilen işaret yanar.
+
+### 4.2 Açılış animasyonları ve sesleri
+
+Başlangıç kararları aşağıdadır. Açılar kapalı pozdan ölçülür. Kapak arkaya döner ve açık kaldığında sabitlenir. Süreler animasyon klibi hedefleridir.
+
+[Kapak hareketi çizimi](Tasarim/Sandiklar/05_Kapak_Hareketi.svg) ortak menteşe eksenini ve ara pozu gösterir. Yaldızlı ve mühürlü modellerin son açısı 110° olur.
+
+| Kademe | Kilit evresi | Kapak evresi | Son durum |
+|---|---|---|---|
+| I | 0–0,18 sn mandal kalkar, kısa tahta tıkı | 0,18–0,85 sn, 0→105°, hafif gıcırtı | 0,85 sn açık |
+| II | 0–0,42 sn sürgü kayar, metal sürtünmesi ve bitiş tıkı | 0,42–1,25 sn, 0→105°, düşük metal gıcırtısı | 1,25 sn açık |
+| III | 0–0,50 sn mandallar sırayla açılır, iki pirinç tık | 0,50–1,35 sn, 0→110°, yumuşak menteşe sesi | 1,35 sn açık |
+| IV | 0–0,30 sn mühür parlar, 0,30–0,55 sn çatlar ve söner | 0,55–1,50 sn, 0→110°, derin menteşe sesi | 1,50–1,85 sn seçili işaret parlar, bildirim çıkar |
+
+Kapak hareketinde ilk ve son %15 yumuşatılır. Mandal sesi kendi hareketinin sonunda, kapak sesi hareket başında çalar. Mühür kırılmasında kısa çatlak sesi ve en fazla 12 küçük ışık parçacığı kullanılır. Açılışta kamera sallanmaz. Fiziksel ödül kapak yolu temizlendikten sonra astarda görünür. Mühürlü ödül ekip kaydına işlenir, elde taşınan nesne oluşturmaz. Bildirim 2 sn sürer ve kontrolleri engellemez. Sonradan katılan oyuncuya açık durum aktarılır, açılış sesi tekrar çalınmaz.
+
 ## 5. Kontroller ve ortak savaş sistemi
 
 | Girdi | Davranış |
 |---|---|
 | E | Bağlama göre al, geri çıkar, tabutu veya sandığı aç |
 | G | Silahı bırak, hazırlanmış özel kullanımı iptal et |
-| Sol tık | Normal saldırı. Hazırlanmış özel kullanım varsa onu onayla |
-| Sağ tık | Kılıç ve orakta süreli etkiyi başlat. Diğer üç silahta basılı tutarak hazırla |
-| Sağ tuşu bırak | Henüz onaylanmamış atış, darbe veya yerleştirmeyi iptal et |
+| Sol tık | Normal saldırı. Fırlatma açıkken baltada kısa tıkla kes, basılı tutup bırakınca fırlat. Hazırlanmış özel kullanım varsa onu onayla |
+| Sağ tık | Kılıç ve orakta süreli etkiyi başlat. Balyoz ve kazıkta basılı tutarak hazırla. Baltada gerilmeyi iptal et |
+| Sağ tuşu bırak | Henüz onaylanmamış darbe veya yerleştirmeyi iptal et |
 
 İlk sürümde normal ve özel hareketleri ayır. Basılı sol tuşla yüklü normal saldırıyı, temel zamanlamalar oturduktan sonra değerlendir. Silah elde değilken mevcut kazı, araç ve ateşli silah kontrolleri korunur.
 
@@ -149,6 +177,42 @@ Süreler tam hızdaki ilk animasyon hedefleridir. Kılıç ve orak etkinleştirm
 - [ ] Taş, metal, toprak, ahşap ve canlı hedef için ayrı ses ve efekt seç. Engel arkasına hasar geçirme. İlk testte dost ateşini kapalı tut.
 - [ ] Ölüm, koltuğa geçiş, silah değiştirme, bırakma ve bağlantı kopmasında devam eden animasyon, el hedefleri ve efektler temizlensin. Elden çıkmış baltayı veya yere dikilmiş kazığı silme.
 - [ ] Sol el dolu ve iki el gerekli olduğunda mevcut el kurallarını kullan. Yer yoksa anlaşılır bir uyarı ver. Eşyayı otomatik düşürme veya bir elden diğerine aniden taşıma.
+
+### 5.1 Ses ve görsel efekt kararları
+
+Efektler oyun içi animasyon işaretlerinden tetiklenir. İsabet sesi ve yüzey efekti doğrulanmış temasla oynar. Iskalamada temas efekti çıkmaz. Aşağıdaki süreler ilk üretim hedefleridir.
+
+| Silah | Ses | Görsel efekt |
+|---|---|---|
+| Kılıç | Normalde 3 farklı yumuşak metal savrulma sesi. Alev açılışında 0,4 sn yükselen çıtırtı, aktifken düşük seviyeli ateş döngüsü. Yanma yenilenirken ses tekrar başlamaz. | Normalde kısa, saydam iz 0,10 sn. Alevde namlu boyunca turuncu çekirdek ve seyrek kıvılcım. Temasta 0,25 sn alev püskürmesi, yanmada 3 sn küçük yüzey alevi. Yakında tek sıcak ışık. |
+| Balta | Normalde kısa, kuru savrulma. Fırlatma hazırlığında hafif deri sesi, uçuşta mesafeyle azalan hava sesi. Temasta yüzeye göre tek ses. Geri almada kısa çekme sesi. | Normalde 0,08 sn ince iz. Uçuşta en fazla 0,12 sn soluk iz. Ahşapta küçük talaş, toprakta toz, metal ve taşta kısa kıvılcım. Geri almada iz yok. |
+| Balyoz | Normalde alçak frekanslı hava sesi ve tok temas. Alan etkisinde 0,6 sn bas ağırlıklı darbe, ardından kısa taş kırıntısı sesi. | Normal temasta küçük toz. Alan etkisinde zemine oturan 3,5 m yarıçaplı toz halkası 0,55 sn boyunca yayılır. En fazla 40 parçacık. Duvarın ötesinde efekt gösterilmez. |
+| Orak | Normalde hafif, kısa savrulma. Kan Hasadı açılışında 0,3 sn düşük tonlu çınlama. İyileşmede kısa, yumuşak ses, saniyede en fazla 3 kez. | Normalde 0,06 sn iz. Etkinken ağızda koyu kırmızı parıltı. Doğrulanan iyileşmede kabzaya doğru 0,2 sn ışık akışı. Ekranda kan kaplaması yok. |
+| Mezar kazığı | Normalde kısa hava sesi. Mühürlemede kuru zemin tıkı ve 0,5 sn düşük çınlama. Alan bitişinde kısa sönme sesi. | Normalde kalıcı iz yok. Geçerli yerleştirmede zemine oturan 4 m yarıçaplı soluk mühür halkası 0,6 sn içinde belirir. 12 sn boyunca düşük parlaklıkta kalır, son 0,5 sn söner. |
+
+#### Ortak temas efektleri
+
+| Yüzey | Ses | Görsel |
+|---|---|---|
+| Taş | Kısa sert çat | 6–10 gri kırıntı, 0,3 sn toz |
+| Metal | Kısa çınlama | 4–8 sıcak kıvılcım, 0,2 sn |
+| Toprak | Boğuk vuruntu | 8–12 toz parçacığı, 0,45 sn |
+| Ahşap | Kuru çatırdama | 5–8 küçük talaş, 0,35 sn |
+| Canlı hedef | Kısa yumuşak temas | 3–5 koyu kırmızı damla, 0,25 sn |
+
+Her ses için 3 varyasyon hazırlanır. Perde ±%4, ses seviyesi ±2 dB değişir. Dünya sesleri konumsaldır. Yerel oyuncunun savrulması daha yakından duyulur. Aynı temasta tek ses ve tek yüzey efekti üretilir. Yoğun sahnelerde en yakın 8 temas efekti önceliklidir. Uzak oyuncularda 20 m sonrası parçacık sayısı yarıya iner, 35 m sonrası izler kapanır. Işık ve renk değişimleri düşük efekt ayarında kapatılabilir. Alan sınırları çizgi biçimiyle de okunur.
+
+### 5.2 Sandık efektlerinin ayrıntıları
+
+| Olay | Ses | Görsel |
+|---|---|---|
+| Ahşap açılış | Tek mandal tıkı, 0,5 sn tahta gıcırtısı | Menteşe yakınında 3–5 toz zerresi |
+| Demir açılış | 0,4 sn sürgü sürtünmesi, metal tık, 0,7 sn gıcırtı | Sürgüde en fazla 3 kıvılcım |
+| Yaldızlı açılış | Sağ ve sol mandaldan iki farklı pirinç tık, kısa çınlama | Mandallarda 0,15 sn yansıma |
+| Mühürlü açılış | 0,3 sn yükselen ton, 0,2 sn çatlak, 0,8 sn derin menteşe sesi | Mühürden 12 ışık parçacığı, ardından seçili işarette 0,35 sn ışık |
+| Ödül | Kısa iki notalı onay sesi | Fiziksel eşya astarda belirir veya ekip bildirimi çıkar |
+
+Ses ve efektler açılış kimliğiyle bir kez oynatılır. Geç katılan oyuncu yalnızca mevcut durumu görür. Açılış iptal edilirse görsel, sunucunun kayıtlı durumuna döner.
 
 ## 6. Unity ve multiplayer uygulaması
 
@@ -174,17 +238,43 @@ Süreler tam hızdaki ilk animasyon hedefleridir. Kılıç ve orak etkinleştirm
 
 ## 7. Uygulama sırası ve kabul testleri
 
+### Üretim iş paketleri
+
+Her paket kendi doğrulamasından sonra tamamlanır. İlk geçişte aşağıdaki sırayla ilerle. Mevcut oynanış fazları sonraki entegrasyon için kabul listesi olarak kalır.
+
+| Paket | Çıktı | Tamamlanma ölçütü |
+|---|---|---|
+| A · Sandık blokları | Dört gövde, hareketli kapak, mandal, menteşe, astar ve ödül noktası | Pafta ölçüleri sağlanır, tabut ve kapaklar kesişmez |
+| B · Açılış klipleri | Dört açılış, kapalı ve açık pozlar, ses işaretleri | 4.2 süreleri sağlanır, açık durum korunur |
+| C · Sandık efektleri | Dört ses seti, mühür kırılması, beş işaret ve ödül bildirimi | Her kademe renksiz görüntüde de ayırt edilir, efekt bir kez oynar |
+| D · Ortak efekt seti | Beş yüzey sesi ve parçacıkları, temas yönlendirmesi, mesafe sınırları | Iskalama temas üretmez, tek temasta tek efekt çıkar |
+| E · Silah efektleri | Önce balta, ardından kılıç, balyoz, orak ve kazık için 5.1 setleri | Kilitli ve etkin durumlar ayrılır, efektler süre sonunda temizlenir |
+| F · Ağ ve kayıt | Sunucu açılış durumu, tek ödül, ekip bildirimi, geç katılım | İki eşzamanlı istek tek ödül üretir, yeniden bağlanma efekti tekrarlamaz |
+| G · Son doğrulama | MeleeTest, düşük efekt ayarı, 30/60/120 FPS ve iki oyunculu test | Derleme başarılı, görsel kesişme ve çift ses yok, test sonuçları kaydedilir |
+
+A–C için önce yerel görsel doğrulama yapılır. D–E ortak efekt tetikleyicileri doğrulandıktan sonra F uygulanır. Her kod değişikliği paketinde Unity derlemesi ve kaynak dosya satır sayıları kontrol edilir. Model ve ses kaynakları ayrı tutulur, Unity referansları korunur.
+
 ### Faz 1 — MeleeTest ve ilk silah
 
-- [ ] Sahne varsayılan açıldığında karakter ve zeminle kalsın. Editörde isteğe bağlı test düzeniyle bir balta, ahşap hedef, metal levha, canlı hedef ve 5/10/20 m işaretlerini oluştur.
+**Yerel prototip** MeleeTest sahnesinde Play'e bas. Balta 1,2 m önündeki sehpada belirir. Hafifçe aşağı bak. E ile al, sol tıkla kes, G ile bırak. Fırlatma mühürlü sandık açılana kadar kilitli. Düzen ve balta yalnız editörde çalışır.
+
+**Otomatik kontrol** MeleeTest açıkken Play dışında `Tools → Grave Robbers → MeleeTest → Check Phase 1` seç. Test sahneyi çalıştırıp durdurur. Son başarılı koşuda otomatik kurulum, baltanın kamera kadrajında olması, alma, iki eşzamanlı saldırı isteğinde tek isabet (100 → 60 can) ve bırakma doğrulandı. Alma testi kamerayı baltaya yöneltir, sanal klavyede E tuşuna basar ve hedef seçimiyle girdi işleme yöntemlerini çalıştırır. Saldırı ve bırakma doğrudan çağrılır. Fırlatma kilidi ve el pozu ayrıca oynayarak kontrol edilecek.
+
+- [x] Editörde Play başlayınca otomatik olarak sehpa üzerinde bir balta, ahşap hedef, metal levha, canlı hedef ve 5/10/20 m işaretlerini oluştur.
 - [ ] Baltanın modelini, tutuşunu, temel saldırısını ve kilitli durumunu tamamla. Deneme hedefinde can, alınan hasar ve isabet sayısı görülebilsin.
 - [ ] Normal saldırı çalışıyor, kilitli fırlatma çalışmıyor, bırakılan balta hasar vermiyor. Test araçları Gameplay dağıtımına girmiyor.
 
 ### Faz 2 — İlk uçtan uca ödül
 
-- [ ] Test düzeninde bir mezar ve sandık oluştur. Yalnızca test için sandık kademesi ve ödülünü zorlayabil. Gerçek açma ve kilit doğrulama akışını kullan.
-- [ ] Sıradan sandıktan eşya al. Mühürlü sandıktan Fırlatma aç. Baltayı 5, 10 ve 20 metrede ölç, saplandığı yerden geri al ve yeniden fırlat.
-- [ ] İki oyuncu aynı sandığı açtığında tek ödül üretilsin. Birinin açtığı yeteneği diğeri kullanabilsin. Yeni sefere geçince tekrar kilitlensin.
+- [x] MeleeTest içinde solda kazılmış mezar ve ahşap sandık, sağda kazılacak mezar ve mühürlü sandık oluştur. Test ödüllerini saat ve Fırlatma olarak sabitle.
+- [x] Ahşap sandıktan saati al. Mühürlü sandıktan Fırlatma aç. 5, 10 ve 20 m yatay atışlarda sırasıyla 9, 36 ve 144 cm düşüş ölçüldü. Üçünde de oyuncu yerinden ayrılmadan E ile aynı ağ nesnesini geri çağırır.
+- [x] İki oyuncu aynı sandığı açtığında tek saat oluştu. Sunucudaki oyuncunun açtığı Fırlatma ile ikinci oyuncu baltayı attı. Yeni Play oturumunda kilit kapalı başladı.
+
+**Deneme** Sağdaki küreği boş ellerle E ile al. Mühürlü mezara yaklaşık 1,2 m mesafeden aşağı bakıp sol tıkla sekiz geçerli darbe vur. Tabutu E ile aç. Kapak kalkınca içteki sandığa bakıp tekrar E'ye bas. Küreği açık bir alanda G ile bırak. Baltayı al, sol tuşu en az 0,25 sn basılı tut ve fırlatmak için bırak. Baltayı uzaktan çağırmak için boş bir yere bakıp E'ye bas. Metal levha baltayı sektirir.
+
+**Kontroller** Tek oyuncuda Play dışında `Tools → Grave Robbers → MeleeTest → Check Phase 2` seç. İki oyuncuda Multiplayer Play Mode ile Player 2'yi aç, Play'e bas ve iki oyuncu bağlanınca aynı menüde `Check connected pair` seç. Testler oyuncuları otomatik taşır. Kazı ilerlemesini doğrudan uygular. Tek oyuncu testi sanal fareyle kısa tıklamayı, iptali ve basılı tutup bırakmayı dener. Kürek animasyonu ve fareyle nişan alma ayrıca oynanarak kontrol edilecek.
+
+**Kapsam** Kilit MeleeTest oturumuna aittir. Sefer kaydı, rastgele havuzlar, nihai açılış efektleri ve Gameplay bağlantısı ileride uygulanacak.
 
 ### Faz 3 — Kılıç ve ortak vuruş hissi
 

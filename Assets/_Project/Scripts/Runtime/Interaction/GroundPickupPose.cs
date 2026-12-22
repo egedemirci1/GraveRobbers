@@ -97,6 +97,23 @@ namespace GraveRobbers.Interaction
             Vector3 position = Vector3.Lerp(start, carryPosition, lift)
                 + Vector3.up * (.06f * Mathf.Sin(lift * Mathf.PI));
             Quaternion rotation = Quaternion.Slerp(startRotation, carryRotation, lift);
+#if UNITY_EDITOR
+            bool axe = loot.TryGetComponent<MeleeAxe>(out _);
+            if (axe)
+            {
+                // Make room underneath the grip, lifting the heel before the head.
+                float scoop = Ease(.26f,.4f,phase)*(1-Ease(.42f,.72f,phase));
+                rotation = Quaternion.Slerp(startRotation,carryRotation,Ease(.04f,.92f,lift));
+                Vector3 shaft = startRotation*Vector3.up;
+                Vector3 tilt = Vector3.Cross(shaft,Vector3.down);
+                if (tilt.sqrMagnitude>.5f)
+                {
+                    var tip = Quaternion.AngleAxis(6f*scoop,tilt);
+                    position += (shaft-tip*shaft)*.46f;
+                    rotation = tip*rotation;
+                }
+            }
+#endif
             if (contacts == null && CargoBed.Contains(start))
             {
                 // Lift vertically above the sides before drawing the load toward the chest.
@@ -143,7 +160,11 @@ namespace GraveRobbers.Interaction
                             position, rotation, lift, phase) :
                         Contact(left, -1, loot, animator.transform, startRotation, position,
                         rotation, carryPosition, delta, lift);
-                    var r = released ? contacts.Right : leftOnly ? default(Pose) : loot.OneHanded ? PalmPickup(right, loot, animator.transform, position,
+                    var r = released ? contacts.Right : leftOnly ? default(Pose) :
+#if UNITY_EDITOR
+                        axe ? AxeGrip.Scoop(right,animator.transform,position,startRotation,lift,phase) :
+#endif
+                        loot.OneHanded ? PalmPickup(right, loot, animator.transform, position,
                         rotation, carryPosition, delta, lift) : can ? CanContact(right, true, loot, position, rotation, phase) :
                         heirloom ? HeirloomGrip.Pickup(right, 1, loot, animator.transform,
                             position, rotation, lift, phase) :
@@ -176,9 +197,21 @@ namespace GraveRobbers.Interaction
                             settle);
                     Vector3 pole = single ? animator.transform.rotation * new Vector3(.16f, -.42f, -.14f)
                         : -Vector3.up + side;
+#if UNITY_EDITOR
+                    if (axe)
+                    {
+                        pole = animator.transform.rotation * Vector3.Lerp(
+                            new Vector3(.12f,-.35f,-.45f),new Vector3(.31f,-.48f,-.14f),lift);
+                        settle = Ease(.5f,1f,lift);
+                    }
+#endif
                     if (!leftOnly)
                         MoveHand(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
                             HumanBodyBones.RightHand, arms.Right, r, reach, pole, settle);
+#if UNITY_EDITOR
+                    if (axe) AxeGrip.Settle(right,r,pole,reach,lift);
+                    else
+#endif
                     if (loot.OneHanded)
                     {
                         Transform palm = leftOnly ? left : right;

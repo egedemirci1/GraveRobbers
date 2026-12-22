@@ -13,6 +13,16 @@ namespace GraveRobbers.Interaction
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
+#if UNITY_EDITOR
+            if (RightHeldItem && RightHeldItem.TryGetComponent(out MeleeAxe axe))
+            {
+                if (SeatedIndex >= 0 || mouse == null || kb?.eKey.wasPressedThisFrame == true ||
+                    kb?.gKey.wasPressedThisFrame == true)
+                    axe.CancelPress();
+                else
+                    axe.ReadPress(this,mouse,rayOrigin ? rayOrigin.forward : transform.forward);
+            }
+#endif
             // E remains contextual. G always requests a ground drop, even over another pickup.
             if (SeatedIndex < 0 && IsHolding && kb != null && kb.gKey.wasPressedThisFrame)
             {
@@ -40,6 +50,10 @@ namespace GraveRobbers.Interaction
             }
             if (SeatedIndex < 0 && kb != null && kb.eKey.wasPressedThisFrame)
             {
+#if UNITY_EDITOR
+                if (!_lookTarget && TryUseMeleeGrave()) return;
+                if (!_lookBed && !_lookDoor && !_lookSeat && TryRecallAxe()) return;
+#endif
                 if (_lookBed)
                 {
                     if (_bedSpace && DropItem is LootItem cargoItem)

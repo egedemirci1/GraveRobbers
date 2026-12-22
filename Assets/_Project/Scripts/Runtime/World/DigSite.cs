@@ -9,7 +9,12 @@ namespace GraveRobbers.World
         internal const int RequiredHits = 8;
         const float LidHeight = .12f;
         const float SoilHeight = .31f;
+#if UNITY_EDITOR
+        internal GraveRobbers.Interaction.MeleeGrave TestGrave;
+        internal int Hits => TestGrave ? TestGrave.Hits : _route.GraveHits;
+#else
         internal int Hits => _route.GraveHits;
+#endif
         internal bool Ready => Hits >= RequiredHits;
 
         SeededRoute _route;
@@ -35,6 +40,9 @@ namespace GraveRobbers.World
 
         internal void Strike()
         {
+#if UNITY_EDITOR
+            if (TestGrave) { TestGrave.Dig(); return; }
+#endif
             if (!isActiveAndEnabled || !_route || Ready) return;
             _route.DigFirstGrave(_seed, _section, Slot);
             Refresh();
@@ -102,6 +110,9 @@ namespace GraveRobbers.World
 
         void OnDestroy()
         {
+#if UNITY_EDITOR
+            if (TestGrave is not null) return;
+#endif
             foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
                 if (filter.sharedMesh) Destroy(filter.sharedMesh);
         }
