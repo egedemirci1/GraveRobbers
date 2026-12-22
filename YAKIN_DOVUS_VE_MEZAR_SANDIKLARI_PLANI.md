@@ -4,7 +4,7 @@
 
 **Ana kural** Beş silahın da normal saldırısı ilk kullanımdan itibaren çalışır. Beş özel yetenek de başlangıçta kilitlidir. Mezarlardan çıkan sandıklar rastgele ödül verir. Yalnızca en yüksek kademedeki sandık yakın dövüş güçlendirmesi verir. Açılabilecek yetenek kaldığı sürece bu ödül garantidir.
 
-Silah adları, sayılar, sandık oranları, ödülün kime ait olduğu ve ne kadar süre korunduğu ilk oyun testi için öneridir. Denge ayarlarını kod değiştirmeden düzenleyebilmeliyiz.
+Silah adları ve sayısal denge değerleri oyun testlerinde revize edilebilir. Güçlendirmelerin ekip sahipliği, oyun sonuna kadar kalıcılığı ve tekrarlanmaması kesin tasarım kararlarıdır.
 
 ## 1. Oyuncu ne yaşayacak?
 
@@ -14,7 +14,7 @@ Silah adları, sayılar, sandık oranları, ödülün kime ait olduğu ve ne kad
 4. Örneğin “Balta · Fırlatma açıldı” bildirimi kısa süre görünür. Baltanın sapındaki işaret belirir. Oyuncu artık sağ tuşla nişan alıp sol tuşla baltayı fırlatabilir.
 5. Balta ağaca saplanır. Oyuncu yanına gidip E ile aynı baltayı geri alır. Silahı başka biri alsa da ekibin açtığı yetenek çalışır.
 
-**İlk sürüm önerisi** Ödül, mevcut sefer boyunca bütün ekibin ilgili silah türüne uygulanır. Böylece sandığı açan ve silahı taşıyan kişi farklı olabilir. Başka bir silaha geçmek veya ölmek açılan yeteneği silmez. Aynı sefere devam edilirse kayıt geri yüklenir. Yeni seferde beş kilit de kapanır. Profil genelinde kalıcı güçlendirme ayrı bir tasarım kararıdır.
+**Kesin karar** Güçlendirmeler tüm ekibe aittir ve oyun bitene kadar kalıcıdır. Silah değiştirmek, ölmek veya bağlantının kesilmesi açılan yeteneği silmez. Aynı oyuna devam edildiğinde kayıt geri yüklenir. Yeni oyunda beş kilit kapanır. Sandığı kimin açtığı sahipliği değiştirmez.
 
 ## 2. Silahların rolleri
 
@@ -113,16 +113,16 @@ Süreler tam hızdaki ilk animasyon hedefleridir. Kılıç ve orak etkinleştirm
 
 | Kademe | İlk olasılık | Görünüş ve açılış | Tek ödül |
 |---|---:|---|---|
-| I · Ahşap | %55 | Çatlak tahta, ip, kısa gıcırtı | Sıradan buluntu havuzundan saat, çakmak veya matara |
+| I · Ahşap | %50 | Çatlak tahta, ip, kısa gıcırtı | Sıradan buluntu havuzundan saat, çakmak veya matara |
 | II · Demir | %30 | Perçinli kuşak, ağır sürgü | Orta değerli buluntu havuzundan gümüş saat, işli matara veya kitap |
 | III · Yaldızlı | %10 | Pirinç köşeler, çift mandal | Değerli buluntu havuzundan altın saat, yüzük veya nadir kitap |
-| IV · Mühürlü | %5 | Kabartmalı kapak, beş silah işareti, kırılan mühür | Kilitli yeteneklerden rastgele biri, garanti |
+| IV · Mühürlü | %10 | Kabartmalı kapak, beş silah işareti, kırılan mühür | Kilitli yeteneklerden rastgele biri, garanti |
 
 - **İki ayrı çekiliş** Sunucu önce sandık kademesini, açılışta da o kademenin havuzundan tek ödülü seçer. İlk üç havuzda eşit ağırlıkla başla. Aynı kademenin farklı eşya ağırlıkları daha sonra ayarlanabilir.
 - **Tekrarsız güçlendirme** Mühürlü sandıkta beş yetenek kilitliyse her biri %20 şansa sahiptir. İkisi açıldıysa kalan üçünün her biri 1/3 olasılıkla seçilir. Oyuncunun elindeki silah seçimi değiştirmez.
 - **Silah henüz bulunmadıysa** Yetenek ekip kaydına işlenir. Silah ilk kez alındığında açık gelir. İlk testte beş temel silahı da erişilebilir tut. Ana oyunda temel silahların bulunma sıklığını sandıklarla birlikte ölç.
 - **Beş yetenek de açıksa** Rastgele yüksek değerli bir koleksiyon eşyası ver. Yeni bir yetenek açılmış gibi bildirim gösterme. Tekrar ödülleriyle sonsuz hasar artışı verme.
-- **Denge riski** %5 olasılıkla 10 mezarda en az bir mühürlü sandık görme şansı yaklaşık %40, ortalama ilk güçlendirme 20 mezar, beşini tamamlama 100 mezardır. Önce seferde kaç mezar açıldığını ölç. Seferler kısa sürüyorsa oranı artır veya belirli sayıda başarısız açılıştan sonra garanti dene. Bunlar ilk sürüm için zorunlu değildir.
+- **Oran kararı** Mühürlü sandık için başlangıç oranı %10. Bağımsız çekilişlerde 10 mezarda en az bir mühürlü sandık görme şansı yaklaşık %65, ilk güçlendirme ortalama 10 mezar, beşini tamamlama 50 mezardır. Oyun testinde açılan mezar sayısını ölçerek oranı yeniden değerlendirebiliriz.
 
 ### Sandık modeli ve etkileşimi
 
