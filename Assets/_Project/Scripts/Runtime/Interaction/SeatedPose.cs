@@ -9,9 +9,11 @@ namespace GraveRobbers.Interaction
         PickupSystem _pickup;
         Animator _animator;
         GraveRobbers.Player.PlayerController _player;
-        public const float EnterTime = .8f, ExitTime = .68f;
+        public const float EnterTime = 1.05f, ExitTime = .68f;
         internal const float ExitDoorTime = .86f, ExitOverlap = .26f, CloseTime = .88f;
-        internal const float EntryDoorTime = .84f, EntryOverlap = .24f, InsideCloseTime = .78f;
+        internal const float EntryDoorTime = .84f, InsideCloseTime = .78f;
+        BoardingApproach _approach;
+        float _openingTime;
         [System.Serializable]
         sealed class Tracks
         {
@@ -24,27 +26,49 @@ namespace GraveRobbers.Interaction
         Vector3 _outside;
         Quaternion _facing;
         VehicleDoor _door;
-        bool _inside, _left;
+        bool _inside, _left, _chooseDoorHand;
+        float _handleAlong;
         bool ClosingOutside => _transition && _exiting && _door && !_inside && !_door.IsOpen && _door.Moving;
+        bool _pullingDriverDoor;
 
         public void ReachForDoor(VehicleDoor door, bool inside)
         {
             _door = door;
             _inside = inside;
-            _left = ClosingOutside ? !door.Left :
-                inside ? door.Left : Vector3.Dot(door.Contact(false) - transform.position, transform.right) < 0;
+            _chooseDoorHand = true;
+        }
+
+        bool SelectLeftHand()
+        {
+            if (_pickup.RightHeldItem) return true;
+            if (_pickup.LeftHeldItem) return false;
+            if (_inside) return _door.Left;
+            if (ClosingOutside) return !_door.Left;
+
+            // Use the posed shoulders before the step in. The player root has
+            // already moved to the seat and no longer represents the approach.
+            var left = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var right = _animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            if (!left || !right) return !_door.Left;
+            Vector3 handle = _door.Contact(false);
+            float advantage = Vector3.Distance(right.position, handle) - Vector3.Distance(left.position, handle);
+            return Mathf.Abs(advantage) < .08f ? !_door.Left : advantage > 0f;
         }
 
         public void BeginTransition(VehicleSeat seat, bool exiting, double start, Vector3 outside, Quaternion facing,
-            bool openingForExit = false)
+            bool openingForExit = false, VehicleDoor entryDoor = null)
         {
             if (_tracks == null)
                 _tracks = JsonUtility.FromJson<Tracks>(Resources.Load<TextAsset>("PickupBoarding").text);
             _transition = seat;
             _exiting = exiting;
             _openingForExit = openingForExit;
+            if (exiting && _player && _player.IsOwner)
+                _player.BeginExitLook(start - (openingForExit ? ExitDoorTime - ExitOverlap : 0), start + ExitTime);
             _start = start;
             _outside = seat.Truck.InverseTransformPoint(outside);
+            _openingTime = entryDoor && entryDoor.Moving ? EntryDoorTime : 0f;
+            _approach = entryDoor ? new BoardingApproach(seat, entryDoor, outside, _openingTime == 0f) : default;
             _facing = Quaternion.Inverse(seat.Truck.rotation) * facing;
         }
 
@@ -78,6 +102,7 @@ namespace GraveRobbers.Interaction
                 _door = null;
                 return;
             }
+            if (_door.SwingPhase <= 0f) return;
             if (_animator == null)
             {
                 var character = transform.Find("Character");
@@ -85,17 +110,32 @@ namespace GraveRobbers.Interaction
             }
             if (_animator == null || !_animator.isHuman || !_animator.isActiveAndEnabled) return;
             if (!_pickup.HasFreeHand) return;
-            if (_pickup.IsHolding) _left = _pickup.RightHeldItem != null;
+            if (_chooseDoorHand) _left = SelectLeftHand();
+            // Never swap arms mid-swing or override a newly occupied hand.
+            if (_pickup.IsHolding && _left != (_pickup.RightHeldItem != null)) return;
             Transform hand = _animator.GetBoneTransform(_left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
             if (hand == null) return;
             Transform elbow = hand.parent;
             Transform shoulder = elbow.parent;
+            if (_chooseDoorHand)
+            {
+                _chooseDoorHand = false;
+                Vector3 across = Vector3.Cross(_door.Normal, _door.transform.up);
+                _handleAlong = Vector3.Dot(_door.Contact(false) - shoulder.position, across);
+            }
             Quaternion a = shoulder.localRotation, b = elbow.localRotation, c = hand.localRotation;
             Vector3 normal = _inside ? -_door.Normal : _door.Normal;
-            Vector3 side = (_inside ? _door.transform.up : transform.up);
-            Vector3 fingers = Vector3.Cross(normal, side) * (_left ? -1f : 1f);
-            Vector3 guide = (_inside ? _door.transform.root.right : transform.right) * (_left ? -1f : 1f);
+            Vector3 side = _inside ? _door.transform.up : transform.up;
+            Vector3 armRight = _inside ? _door.transform.root.right :
+                _transition ? _transition.Truck.rotation * _facing * Vector3.right : transform.right;
+            Vector3 guide = armRight * (_left ? -1f : 1f);
             float weight = _door.Reach;
+            if (_inside)
+            {
+                if (_pullingDriverDoor) PullDriverDoor(hand, side, weight);
+                else ReachInside(hand, guide, side, normal, weight);
+                return;
+            }
             if (ClosingOutside)
             {
                 // Catch the trailing edge, pull it inward and let go before the latch.
@@ -107,17 +147,71 @@ namespace GraveRobbers.Interaction
                 Vector3 curl = turn * truck.forward;
                 Vector3 palm = turn * -outward;
                 Vector3 wrist = _door.FreeEdge + WeaponGrip.WristOffset(hand, curl, palm);
-                WeaponGrip.FixedWrist(hand, wrist, curl, palm, -outward);
+                WeaponGrip.FixedWrist(hand, wrist, curl, palm, guide);
                 weight = Ease(0f, .23f, phase) * (1f - Ease(.55f, .85f, phase));
             }
-            else WeaponGrip.Plant(hand, _door.Contact(_inside), normal, fingers, guide, -side);
+            else
+            {
+                // Preserve the approach direction in the swinging panel's frame.
+                Vector3 up = _door.transform.up;
+                Vector3 fingers = (Vector3.Cross(normal, up) * _handleAlong + up * .15f).normalized;
+                WeaponGrip.Plant(hand, _door.Contact(false), normal, fingers, guide, -side);
+            }
             shoulder.localRotation = Quaternion.Slerp(a, shoulder.localRotation, weight);
             elbow.localRotation = Quaternion.Slerp(b, elbow.localRotation, weight);
             hand.localRotation = Quaternion.Slerp(c, hand.localRotation, weight);
         }
 
+        void PullDriverDoor(Transform hand, Vector3 up, float weight)
+        {
+            Transform elbow = hand.parent, shoulder = elbow.parent;
+            Vector3 contact = _door.Contact(true);
+            // The open handle is beyond the wheel. Reach out along the arm,
+            // then curl the fingers toward the hinge as the panel comes in.
+            Vector3 hinge = Vector3.Cross(-_door.Normal, up).normalized;
+            Vector3 fingers = Vector3.RotateTowards((contact - shoulder.position).normalized, hinge, .38f, 0f);
+            Vector3 palm = Vector3.ProjectOnPlane(-up + _door.Normal * .45f, fingers).normalized;
+            Vector3 target = contact + WeaponGrip.WristOffset(hand, fingers, palm);
+            Vector3 wrist = Vector3.Lerp(hand.position, target, weight)
+                + (up * .065f - transform.forward * .075f) * Mathf.Sin(weight * Mathf.PI);
+            Vector3 pole = shoulder.position - transform.right * .09f - up * .42f;
+            Quaternion wheel = hand.rotation;
+            WeaponGrip.SolveTwoBone(shoulder, elbow, hand, wrist, Vector3.Lerp(elbow.position, pole, weight));
+            WeaponGrip.PoseHand(hand, fingers, palm);
+            hand.rotation = Quaternion.Slerp(wheel, hand.rotation, weight);
+        }
+
+        void ReachInside(Transform hand, Vector3 guide, Vector3 up, Vector3 inward, float weight)
+        {
+            if (weight <= 0f) return;
+            // Move the wrist off the rim in one arc. Keep the fingers pointing
+            // toward the hinge and roll through palm-down on the way to the panel.
+            Vector3 forward = Vector3.Cross(inward, up).normalized * (_door.Left ? 1f : -1f);
+            Vector3 palm = Vector3.Slerp(-up, -inward, _door.IsOpen ? .72f : .38f);
+            Vector3 target = _door.Contact(true) + WeaponGrip.WristOffset(hand, forward, palm);
+            Vector3 wrist = Vector3.Lerp(hand.position, target, weight)
+                + up * (.045f * Mathf.Sin(weight * Mathf.PI));
+            Transform elbow = hand.parent;
+            Transform shoulder = elbow.parent;
+            Vector3 pole = Vector3.Lerp(elbow.position, shoulder.position + guide * .24f - up * .42f, weight);
+            Quaternion rest = hand.rotation;
+            WeaponGrip.SolveTwoBone(shoulder, elbow, hand, wrist, pole);
+            Vector3 arm = (hand.position - elbow.position).normalized;
+            Vector3 fingers = Vector3.RotateTowards(arm, forward, .48f, 0f);
+            Quaternion bend = Quaternion.FromToRotation(forward, fingers);
+            if (_door.IsOpen ? _door.SwingPhase < .5f : _door.SwingPhase > .5f)
+            {
+                WeaponGrip.PoseHand(hand, fingers, bend * -up);
+                rest = Quaternion.Slerp(rest, hand.rotation, Ease(0f, .6f, weight));
+                weight = Ease(.4f, 1f, weight);
+            }
+            WeaponGrip.PoseHand(hand, fingers, bend * palm);
+            hand.rotation = Quaternion.Slerp(rest, hand.rotation, weight);
+        }
+
         void ApplySeat()
         {
+            _pullingDriverDoor = false;
             int index = _pickup.SeatedIndex;
             if (_transition != null && !_exiting) index = _transition.Index;
             if (index < 0)
@@ -151,6 +245,7 @@ namespace GraveRobbers.Interaction
 
             float body = 1, hands = 1, inner = 1, outer = 1, liftIn = 0, liftOut = 0;
             Vector3 outside = seat.SitFeet;
+            float remaining = 0f;
             Quaternion facing = rotation;
             float sign = Mathf.Sign(Vector3.Dot(seat.InteractionPoint - seat.Truck.position, right));
             Quaternion torso = rotation;
@@ -166,7 +261,8 @@ namespace GraveRobbers.Interaction
                 outer = Sample(_tracks.outside, frame);
                 liftIn = Sample(_tracks.stepIn, frame);
                 liftOut = Sample(_tracks.stepOut, frame);
-                outside = seat.Truck.TransformPoint(_outside);
+                remaining = -elapsed - _openingTime;
+                outside = seat.Truck.TransformPoint(_approach.Position(remaining, _outside));
                 facing = seat.Truck.rotation * _facing;
                 if (_exiting)
                 {
@@ -176,9 +272,13 @@ namespace GraveRobbers.Interaction
                     tuck = Ease(_openingForExit ? ExitOverlap - ExitDoorTime : 0f,
                         _openingForExit ? -.04f : .055f, elapsed) * (1f - Ease(.08f, .21f, elapsed));
                 }
-                // Slide through the doorway, duck under the roof and turn towards the opening.
-                torso = Quaternion.Slerp(facing, rotation, Mathf.Clamp01(body * 3f)) *
-                    Quaternion.Euler(Sample(_tracks.duck, frame), sign * Sample(_tracks.turn, frame), 0);
+                // Entry starts facing into the cab. Adding the outward exit turn
+                // here used to twist the torso against the camera at the sill.
+                float duck = Sample(_tracks.duck, frame);
+                torso = _exiting
+                    ? Quaternion.Slerp(facing, rotation, Mathf.Clamp01(body * 3f)) *
+                        Quaternion.Euler(duck, sign * Sample(_tracks.turn, frame), 0)
+                    : Quaternion.Slerp(facing, rotation, body) * Quaternion.Euler(duck * .56f, 0, 0);
                 if (_exiting && _openingForExit)
                 {
                     // Negative time is the reach and push, before the first step.
@@ -202,6 +302,9 @@ namespace GraveRobbers.Interaction
                 torso *= Quaternion.Euler(16f * close - 8f * pull,
                     -sign * (12f * close + 24f * pull), 0);
             }
+            _pullingDriverDoor = seat.IsDriverSeat && _inside && _door && _door.Moving && !_door.IsOpen;
+            float lean = _pullingDriverDoor ? _door.Reach * Mathf.Clamp01(Vector3.Dot(_door.Normal, forward)) : 0f;
+            torso *= Quaternion.Euler(12f * lean, 0f, 15f * lean);
             hips.rotation = torso * Quaternion.Inverse(transform.rotation) * hips.rotation;
             // Front cushion ends 0.62 m ahead of the seat origin. Keep the
             // ankles in the footwell independently of the pelvic offset.
@@ -210,12 +313,29 @@ namespace GraveRobbers.Interaction
             Vector3 standing = outside + up * .99f;
             Vector3 doorway = seat.SitFeet + right * (sign * .59f) + up * .72f
                 + forward * (front ? -.12f : -.22f);
-            hip = Vector3.Lerp(Vector3.Lerp(standing, doorway, body), Vector3.Lerp(doorway, hip, body), body);
+            if (_transition && !_exiting)
+            {
+                // Step alongside the opening before crossing the rear pillar.
+                // Lower the pelvis rather than pitching the head into the hinge.
+                float cross = Ease(.12f, 1f, body);
+                Vector3 travel = hip - standing;
+                float along = Vector3.Dot(travel, forward);
+                // Rear hinges sit closer to the shoulder. Finish the forward
+                // step only once the hips have crossed the narrower sill.
+                float advance = front ? .6f * Ease(0f, .36f, body) + .4f * body
+                    : .44f * Ease(0f, .36f, body) + .56f * Ease(.27f, .98f, body);
+                hip = standing + (travel - forward * along) * cross
+                    + forward * (along * advance)
+                    - up * (.135f * Mathf.Sin(Mathf.PI * body));
+            }
+            else
+                hip = Vector3.Lerp(Vector3.Lerp(standing, doorway, body), Vector3.Lerp(doorway, hip, body), body);
             hip += right * (sign * (front ? .05f : .025f) * push);
             hip -= forward * ((front ? .05f : .14f) * tuck);
             hip -= forward * (clearDoor * (front ? .16f : .22f));
             hip += (forward * .075f - up * .035f) * close;
             hip += (right * (sign * .075f) - forward * .075f) * pull;
+            hip += (forward * .055f - right * .065f) * lean;
             hips.position = hip;
 
             Vector3 ankles = seat.SitFeet + (front ? forward * .696f + up * .262f : forward * .48f + up * .40f);
@@ -227,6 +347,11 @@ namespace GraveRobbers.Interaction
             float rightStep = sign < 0 ? inner : outer;
             Vector3 leftTarget = Vector3.Lerp(footBase - spread, ankles - stance, left) + up * (sign < 0 ? liftOut : liftIn);
             Vector3 rightTarget = Vector3.Lerp(footBase + spread, ankles + stance, rightStep) + up * (sign < 0 ? liftIn : liftOut);
+            if (remaining > 0f && _approach.Duration > 0f)
+            {
+                leftTarget += seat.Truck.TransformPoint(_approach.Position(remaining, _outside, -1)) - outside;
+                rightTarget += seat.Truck.TransformPoint(_approach.Position(remaining, _outside, 1)) - outside;
+            }
             // Route both feet behind the hinge throughout the doorway crossing.
             leftTarget -= forward * (.34f * Mathf.Sin(Mathf.PI * left));
             rightTarget -= forward * (.34f * Mathf.Sin(Mathf.PI * rightStep));
@@ -256,6 +381,8 @@ namespace GraveRobbers.Interaction
                 Transform wheel = vehicle.SteeringWheel;
                 GripWheel(wheel, HumanBodyBones.LeftHand, -right, -1f);
                 GripWheel(wheel, HumanBodyBones.RightHand, right, 1f);
+                if (vehicle.TryGetComponent<VehicleIgnition>(out var ignition))
+                    ignition.PoseDriver(r, _pickup.IgnitionTime, _pickup.StartingEngine, _pickup.EngineRunning);
             }
             else
             {
@@ -300,12 +427,14 @@ namespace GraveRobbers.Interaction
                     nearLeft ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm,
                     nearLeft ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand,
                     Vector3.Lerp(hand.position, follow, release), right * sign - up);
-                WeaponGrip.PoseHand(hand, forward, right * sign);
+                WeaponGrip.PoseHand(hand, forward, -up);
                 hand.rotation = Quaternion.Slerp(rest, hand.rotation, release);
             }
             if (_player != null && _player.IsOwner)
                 _player.FollowSeatedEyes(outside,
-                    _exiting ? seat.ExitRotation : facing, body, _exiting);
+                    _exiting ? seat.ExitRotation : facing, body, _exiting,
+                    _inside && _door && !_door.IsOpen ? _door.Reach : Mathf.Max(close, pull),
+                    outside - seat.Truck.TransformPoint(_outside));
         }
 
         void GripWheel(Transform wheel, HumanBodyBones bone, Vector3 side, float sign)

@@ -47,7 +47,7 @@ namespace GraveRobbers.Interaction
             _lastPosition = transform.position;
             _speed = Mathf.Lerp(_speed, Mathf.Min(speed, 34f), 1f - Mathf.Exp(-5f * dt));
             var tank = FuelFiller.Current;
-            bool running = _driver && _driver.IsSpawned && (!tank || !tank.Empty);
+            bool running = _driver && _driver.IsSpawned && _driver.EngineRunning && (!tank || !tank.Empty);
             if (_running && !running && tank && tank.Empty) _cutoff = .52f;
             _running = running;
             float revs = Mathf.Clamp01(_speed / 28f);

@@ -129,7 +129,11 @@ namespace GraveRobbers.Interaction
             _closeAfterEntry = _exitQueued = false;
             _busyUntil = 0;
             _reloadItem = null;
-            if (IsServer) _reloadStart.Value = -1;
+            if (IsServer)
+            {
+                _reloadStart.Value = -1;
+                _engineOn.Value = false;
+            }
             _doorUntil = 0;
             _pickupStart = -1;
             _handoffItem = null;
@@ -207,6 +211,8 @@ namespace GraveRobbers.Interaction
 
         void OnSeatChanged(int previous, int current)
         {
+            _ignitionPending = false;
+            _ignitionStart = -1;
             _trackingFuel = false;
             if (current >= 0)
             {
@@ -342,6 +348,7 @@ namespace GraveRobbers.Interaction
             {
                 TickDigStroke();
                 TickReload();
+                TickIgnition();
             }
             if (IsSpawned && IsServer) CompleteBoarding();
             if (IsSpawned && IsServer && _leaving >= 0 && !InTransit)
@@ -371,6 +378,7 @@ namespace GraveRobbers.Interaction
             NetworkVariableWritePermission.Server);
 
         readonly NetworkVariable<double> _reloadStart = new(-1d);
+        readonly NetworkVariable<bool> _engineOn = new(false);
 
     }
 }

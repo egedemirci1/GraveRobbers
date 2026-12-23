@@ -83,8 +83,11 @@ namespace GraveRobbers.Interaction
             _current.Build(truck, tires, steering);
         }
 
+        internal bool Ignition { get; set; }
+
         public void SetLocalDriver(bool driving)
         {
+            Ignition = false;
             if (!driving && !_authority) return;
             if (driving && _remote) SnapToRemote();
             _authority = true;
@@ -203,6 +206,7 @@ namespace GraveRobbers.Interaction
             _body.centerOfMass = center;
 
             _steering = steering;
+            truck.gameObject.AddComponent<VehicleIgnition>();
             if (_steering != null)
             {
                 _steeringRest = _steering.localRotation;
@@ -258,10 +262,10 @@ namespace GraveRobbers.Interaction
 
             // Cut propulsion only. Opposite input must still brake a rolling truck.
             var tank = FuelFiller.Current;
-            if (tank && tank.Empty)
+            if (!Ignition || (tank && tank.Empty))
             {
                 motor = 0f;
-                brake = Mathf.Max(brake, CoastBrake);
+                brake = Mathf.Max(brake, speed < .4f ? 4000f : CoastBrake);
             }
 
             float rpm = 0f;

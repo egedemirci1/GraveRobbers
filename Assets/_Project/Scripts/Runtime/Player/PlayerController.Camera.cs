@@ -27,26 +27,57 @@ namespace GraveRobbers.Player
         Quaternion _entryHeading;
         float _entryPitchOffset;
 
-        internal void FollowSeatedEyes(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting)
+        internal void FollowSeatedEyes(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting,
+            float closing, Vector3 approach)
         {
             if (!IsOwner || !_localReady || !IsSeated || !cameraTransform) return;
             FollowEyes();
-            BlendSeatCamera(outside, facing, seatedWeight, exiting);
+            BlendSeatCamera(outside, facing, seatedWeight, exiting, closing, approach);
         }
 
-        void BlendSeatCamera(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting)
+        void BlendSeatCamera(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting,
+            float closing, Vector3 approach)
         {
             Quaternion yaw = Quaternion.Euler(0f, _seatYaw, 0f);
             Quaternion seat = transform.rotation * Quaternion.Inverse(yaw);
             Quaternion heading = exiting ? facing : _seatTruck ? _seatTruck.rotation * _entryHeading : _entryHeading;
-            float pitch = _pitch + (exiting ? 0f : _entryPitchOffset * (1f - seatedWeight));
-            Quaternion look = Quaternion.Slerp(heading, seat, seatedWeight) * yaw * Quaternion.Euler(pitch, 0f, 0f);
+            // Let the gaze lead the torso slightly, with no offset at either endpoint.
+            float turn = exiting ? seatedWeight : seatedWeight + .24f * seatedWeight * (1f - seatedWeight);
+            float pitch = _pitch + (exiting ? 0f : _entryPitchOffset * (1f - turn));
+            Quaternion viewHeading = Quaternion.Slerp(heading, seat, turn) * yaw;
+            Quaternion look = viewHeading * Quaternion.Euler(pitch, 0f, 0f);
             Vector3 eye = exiting ? outside + heading * yaw * StandingEyeOffset()
-                : _seatTruck ? _seatTruck.TransformPoint(_entryEye) : _entryEye;
-            // Follow the animated head through the doorway. At the outside endpoint
-            // use exactly the same eye pose as the adjacent walking frame.
-            float follow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .42f, seatedWeight));
+                : _seatTruck ? _seatTruck.TransformPoint(_entryEye) + approach : _entryEye;
+            // Keep the walking view stable during the approach, including the
+            // interval before the first step when seatedWeight is still zero.
+            float follow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, exiting ? .42f : .2f, seatedWeight));
+            Vector3 forward = viewHeading * Vector3.forward;
+            float entry = exiting ? 0f : 1f - follow;
+            if (!exiting && _headBone)
+            {
+                cameraTransform.position += (forward - FlatForward()) * .16f;
+                // BeginSeat has already stood the avatar up, even from crouch.
+                // The captured eye may now be inside the animated torso.
+                Vector3 up = viewHeading * Vector3.up;
+                Vector3 delta = cameraTransform.position - eye;
+                eye += forward * Mathf.Max(0f, Vector3.Dot(delta, forward));
+                eye += up * Mathf.Max(0f, Vector3.Dot(delta, up) - .035f);
+            }
+            follow = Mathf.Max(follow, closing);
             cameraTransform.SetPositionAndRotation(Vector3.Lerp(eye, cameraTransform.position, follow), look);
+            float clearance = Mathf.Max(entry, closing);
+            if (clearance > 0f && _camera && _digNeck)
+            {
+                // The torso leans past the standing eye while pulling the door shut.
+                // Keep the open collar below the bottom of the first-person view.
+                Transform view = _camera.transform;
+                Vector3 bottom = _camera.ViewportPointToRay(new Vector3(.5f, 0f)).direction;
+                Vector3 inward = Vector3.Cross(bottom, view.right).normalized;
+                float gain = Vector3.Dot(inward, forward);
+                float overlap = Vector3.Dot(inward, _digNeck.position - view.position) + .13f;
+                if (gain > .5f && overlap > 0f)
+                    cameraTransform.position += forward * Mathf.Min(overlap / gain, clearance * .24f);
+            }
         }
 
         void FollowEyes()

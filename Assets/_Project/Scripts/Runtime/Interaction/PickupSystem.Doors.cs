@@ -60,13 +60,13 @@ namespace GraveRobbers.Interaction
             if (seat) TrySit(seat.Index, senderId);
         }
 
-        void UseDoor(VehicleDoor door, bool open, bool inside, bool exiting = false)
+        void UseDoor(VehicleDoor door, bool open, bool inside, bool exiting = false, float delay = 0f)
         {
-            double start = NetworkManager.ServerTime.Time;
+            double start = NetworkManager.ServerTime.Time + delay;
             float duration = exiting ? (open ? SeatedPose.ExitDoorTime : SeatedPose.CloseTime) :
                 open ? SeatedPose.EntryDoorTime : SeatedPose.InsideCloseTime;
             _doorUntil = start + duration;
-            VehicleDoorRig.SetOpen(door.Index, open, duration);
+            VehicleDoorRig.SetOpen(door.Index, open, duration, -delay);
             AnimateDoorClientRpc(door.Index, open, inside, start, duration);
         }
 
@@ -74,9 +74,10 @@ namespace GraveRobbers.Interaction
         void AnimateDoorClientRpc(int index, bool open, bool inside, double start, float duration)
         {
             _doorUntil = start + duration;
+            if (inside && !open) _entryLookUntil = _doorUntil;
             if (!inside && !open && _leaving >= 0) _busyUntil = _doorUntil;
             if (!IsServer)
-                VehicleDoorRig.SetOpen(index, open, duration, Mathf.Max(0, (float)(NetworkManager.ServerTime.Time - start)));
+                VehicleDoorRig.SetOpen(index, open, duration, (float)(NetworkManager.ServerTime.Time - start));
             var doors = VehicleDoorRig.Doors;
             if (doors != null && index < doors.Length && HasFreeHand)
                 _pose.ReachForDoor(doors[index], inside);

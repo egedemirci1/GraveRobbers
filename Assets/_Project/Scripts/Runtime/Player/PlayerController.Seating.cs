@@ -10,6 +10,26 @@ namespace GraveRobbers.Player
         public bool IsSeated { get; private set; }
         public Vector2 MoveAxes { get; private set; }
 
+        double _exitLookStart, _exitLookEnd;
+        float _exitLookYaw;
+        bool _exitLookLocked;
+
+        internal void BeginExitLook(double start, double end)
+        {
+            _exitLookStart = start;
+            _exitLookEnd = end;
+            _exitLookYaw = _seatYaw;
+            _exitLookLocked = true;
+        }
+
+        void UpdateExitLook()
+        {
+            if (!_exitLookLocked) return;
+            float t = (float)((NetworkManager.ServerTime.Time - _exitLookStart) / (_exitLookEnd - _exitLookStart));
+            // Hold centre through the exterior door close, even after the turn ends.
+            _seatYaw = Mathf.SmoothStep(_exitLookYaw, 0f, t);
+        }
+
         // Remote players use the replicated seat index to disable their
         // physical blocker while inside the vehicle. Their controller stays off.
         public void SetRemoteSeatCollision(bool seated)
@@ -27,7 +47,8 @@ namespace GraveRobbers.Player
             Vector3 eye = cameraTransform ? cameraTransform.position : transform.TransformPoint(StandingEyeOffset());
             _entryEye = truck ? truck.InverseTransformPoint(eye) : eye;
             _entryHeading = truck ? Quaternion.Inverse(truck.rotation) * transform.rotation : transform.rotation;
-            float seatPitch = Mathf.Clamp(_pitch, -seatLookUp, seatLookDown);
+            // Blend the approach pitch to the horizon on entry. Seat swaps keep their pitch.
+            float seatPitch = IsSeated ? Mathf.Clamp(_pitch, -seatLookUp, seatLookDown) : 0f;
             _entryPitchOffset = _pitch - seatPitch;
             IsSeated = true;
             if (IsOwner) _crouching.Value = false;
@@ -46,6 +67,7 @@ namespace GraveRobbers.Player
                 _blocker.enabled = false;
 
             _seatTruck = truck;
+            _exitLookLocked = false;
             _seatYaw = 0f;
             if (truck != null)
             {
@@ -69,6 +91,8 @@ namespace GraveRobbers.Player
 
         public void EndSeat(Vector3 feetPosition, Quaternion rotation)
         {
+            if (_exitLookLocked) _seatYaw = 0f;
+            _exitLookLocked = false;
             IsSeated = false;
             _seatTruck = null;
             _velocity = Vector3.zero;

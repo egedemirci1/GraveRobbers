@@ -10,6 +10,8 @@ namespace GraveRobbers.Interaction
     public partial class PickupSystem
     {
         bool _nearGround;
+        bool _lookingAtExit;
+        bool _lookingAtIgnition;
 
         void UpdateLookTarget()
         {
@@ -25,13 +27,16 @@ namespace GraveRobbers.Interaction
             if (rayOrigin != null)
             {
                 float range = Mathf.Max(PickupRayRange, Mathf.Max(doorRange, seatRange));
+                // The occupied seat's box can cover the inside door handle from the driver's eye.
+                var seats = VehicleSeatRig.Seats;
+                var ownSeat = seats != null && (uint)SeatedIndex < seats.Length ? seats[SeatedIndex] : null;
                 RaycastHit[] hits = Physics.RaycastAll(rayOrigin.position, rayOrigin.forward, range, ~0, QueryTriggerInteraction.Ignore);
                 float nearest = float.MaxValue;
                 for (int i = 0; i < hits.Length; i++)
                 {
                     if (hits[i].collider.transform.IsChildOf(transform))
                         continue;
-                    if (hits[i].collider.name == "Chassis")
+                    if (hits[i].collider.name == "Chassis" || (ownSeat && hits[i].collider == ownSeat.SeatCollider))
                         continue;
                     if (hits[i].distance >= nearest)
                         continue;
@@ -97,6 +102,11 @@ namespace GraveRobbers.Interaction
                     HighlightTarget(_lookTarget, true);
             }
 
+            _lookingAtExit = SeatedIndex >= 0 && nextDoor && nextDoor == SeatedDoor();
+            _lookingAtIgnition = _driving && !_lookingAtExit && !BoardingCameraActive && !InTransit && !IsPouring &&
+                _leaving < 0 && rayOrigin && PickupVehicle.Current &&
+                PickupVehicle.Current.TryGetComponent<VehicleIgnition>(out var ignition) &&
+                ignition.Targeted(rayOrigin, didHit ? hit.distance : float.MaxValue);
             if (SeatedIndex >= 0) nextDoor = null;
             var entrySeat = nextDoor ? SeatForDoor(nextDoor) : null;
             bool reachable = CanBoard(entrySeat, nextDoor, transform.position);

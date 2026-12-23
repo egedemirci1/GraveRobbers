@@ -1,7 +1,6 @@
 using GraveRobbers.Player;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 
@@ -16,6 +15,44 @@ namespace GraveRobbers.Interaction
         float _driveSpeed;
         double _driveSampleTime;
         bool _sendingDrive;
+        internal bool EngineRunning => _engineOn.Value;
+        double _ignitionStart = -1;
+        bool _ignitionPending, _startingEngine;
+        internal float IgnitionTime => _ignitionStart < 0 ? -1 : (float)(NetworkManager.ServerTime.Time - _ignitionStart);
+        internal bool StartingEngine => _startingEngine;
+
+        [ServerRpc]
+        void ToggleEngineServerRpc()
+        {
+            var seats = VehicleSeatRig.Seats;
+            if (InTransit || BoardingCameraActive || _leaving >= 0 || IsPouring || seats == null ||
+                SeatedIndex < 0 || SeatedIndex >= seats.Length || !seats[SeatedIndex].IsDriverSeat ||
+                VehicleSeatRig.IndexOf(OwnerClientId) != SeatedIndex) return;
+            var tank = FuelFiller.Current;
+            if (!EngineRunning && tank && tank.Empty) return;
+            _ignitionStart = NetworkManager.ServerTime.Time;
+            _startingEngine = !EngineRunning;
+            _ignitionPending = true;
+            _busyUntil = _ignitionStart + VehicleIgnition.Duration;
+            TurnKeyClientRpc(_ignitionStart, _startingEngine);
+        }
+
+        [ClientRpc]
+        void TurnKeyClientRpc(double start, bool starting)
+        {
+            _ignitionStart = start;
+            _startingEngine = starting;
+            _busyUntil = start + VehicleIgnition.Duration;
+        }
+
+        void TickIgnition()
+        {
+            if (!_ignitionPending || IgnitionTime < VehicleIgnition.SwitchTime) return;
+            _ignitionPending = false;
+            if (_leaving >= 0 || SeatedIndex < 0 || VehicleSeatRig.IndexOf(OwnerClientId) != SeatedIndex) return;
+            var tank = FuelFiller.Current;
+            _engineOn.Value = _startingEngine && (!tank || !tank.Empty);
+        }
 
         void SampleDriveDistance(Vector3 position)
         {
@@ -45,8 +82,9 @@ namespace GraveRobbers.Interaction
             if (metres >= .015f)
             {
                 _lastFuelPosition = position;
-                if (metres < 10f) tank.Consume(metres);
+                if (EngineRunning && metres < 10f) tank.Consume(metres);
             }
+            if (tank.Empty && EngineRunning) _engineOn.Value = false;
             if (_publishedFuel == tank.Millilitres) return;
             if (!tank.Empty && metres >= .015f && now < _nextFuelSync) return;
             _publishedFuel = tank.Millilitres;
@@ -62,7 +100,10 @@ namespace GraveRobbers.Interaction
                 return;
 
             if (_driving)
+            {
+                vehicle.Ignition = EngineRunning;
                 vehicle.SetInput(InTransit ? Vector2.zero : playerController.MoveAxes);
+            }
 
             if (!_driving && !vehicle.HasAuthority)
             {

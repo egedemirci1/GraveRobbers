@@ -106,6 +106,7 @@ namespace GraveRobbers.Player
                 return;
 
             UpdateWeaponView();
+            if (_exitLookLocked || (IsSeated && _pickup && _pickup.BoardingCameraActive)) return;
             if (_pickup != null && (_pickup.IsPlacing || _pickup.IsGroundPickingUp))
             {
                 if (_pitch > DownLimit)

@@ -11,6 +11,8 @@ namespace GraveRobbers.Interaction
     {
         bool _exitQueued;
         bool _closeAfterEntry;
+        double _entryLookUntil;
+        internal bool BoardingCameraActive => IsSpawned && NetworkManager.ServerTime.Time < _entryLookUntil;
 
         void CompleteBoarding()
         {
@@ -30,7 +32,14 @@ namespace GraveRobbers.Interaction
                 return false;
             }
             if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-                _exitQueued = true;
+            {
+                _exitQueued = _lookingAtExit;
+                if (_lookingAtIgnition)
+                {
+                    ToggleEngineServerRpc();
+                    return true;
+                }
+            }
             if (!_exitQueued) return false;
 
             // A tap during a door swing should survive until the animation finishes.
@@ -89,6 +98,7 @@ namespace GraveRobbers.Interaction
                 return;
 
             PickupVehicle.Ensure();
+            _engineOn.Value = false;
             if (seats[seatIndex].IsDriverSeat)
                 PickupVehicle.Current?.AssignDriver(this);
             else if (!entering && seats[SeatedIndex].IsDriverSeat)
@@ -97,10 +107,15 @@ namespace GraveRobbers.Interaction
             double start = NetworkManager.ServerTime.Time;
             if (entering)
             {
-                if (door && !door.IsOpen)
+                if (door)
                 {
-                    UseDoor(door, true, false);
-                    start = _doorUntil - SeatedPose.EntryOverlap;
+                    var approach = new BoardingApproach(seats[seatIndex], door, feet, door.IsOpen);
+                    if (door.IsOpen) start += approach.Duration;
+                    else
+                    {
+                        UseDoor(door, true, false, delay: approach.Duration);
+                        start = _doorUntil;
+                    }
                 }
                 _busyUntil = start + SeatedPose.EnterTime;
                 _closeAfterEntry = true;
@@ -127,9 +142,13 @@ namespace GraveRobbers.Interaction
             if (entering)
             {
                 _busyUntil = start + SeatedPose.EnterTime;
+                var entryDoor = DoorFor(seat);
+                // Cover the gap before the server announces the actual closing stroke.
+                _entryLookUntil = _busyUntil + (entryDoor ? SeatedPose.InsideCloseTime : 0f);
                 _pose.BeginTransition(seat, false, start, IsOwner ? transform.position : outside,
-                    IsOwner ? transform.rotation : facing);
+                    IsOwner ? transform.rotation : facing, entryDoor: entryDoor);
             }
+            else _entryLookUntil = 0;
             if (!IsOwner) return;
             bool wasDriving = _driving;
             _exitQueued = false;
@@ -160,6 +179,7 @@ namespace GraveRobbers.Interaction
                 // Start turning as the door clears the outer knee, before the hand releases.
                 start = _doorUntil - SeatedPose.ExitOverlap;
             }
+            _engineOn.Value = false;
             if (seat.IsDriverSeat) PickupVehicle.Current?.BeginBraking(this);
             _leaving = seatIndex;
             _busyUntil = start + SeatedPose.ExitTime;

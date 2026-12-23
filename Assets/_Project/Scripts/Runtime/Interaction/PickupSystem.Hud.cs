@@ -33,8 +33,17 @@ namespace GraveRobbers.Interaction
         {
             EnsureHud();
             _reticle.Set(AimCue.Hidden);
-            _prompt.SetExitHint(SeatedIndex >= 0 && !InTransit && _leaving < 0 && !IsPouring);
+            _prompt.SetExitHint(_lookingAtExit && !InTransit && _leaving < 0 && !IsPouring);
             if (DigPhase is >= 0 and < 1 && ShowGravePrompt()) return;
+            if (_lookingAtIgnition)
+            {
+                var tank = FuelFiller.Current;
+                bool empty = !EngineRunning && tank && tank.Empty;
+                _reticle.Set(empty ? AimCue.Blocked : AimCue.Use);
+                if (empty) _prompt.Show("DEPO BOŞ", null, "Yakıt ekle");
+                else _prompt.Show("KONTAK", "E", EngineRunning ? "Motoru durdur" : "Motoru çalıştır");
+                return;
+            }
             if (InTransit || NetworkManager.ServerTime.Time < _doorUntil || DigPhase is >= 0 and < 1)
             {
                 _prompt.Hide();

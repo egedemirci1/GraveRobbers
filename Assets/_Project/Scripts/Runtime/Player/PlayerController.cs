@@ -219,6 +219,7 @@ namespace GraveRobbers.Player
 
             if (IsOwner && IsSeated && _seatTruck != null)
             {
+                UpdateExitLook();
                 Quaternion look = _seatTruck.rotation * _seatLocalRot * Quaternion.Euler(0f, _seatYaw, 0f);
                 transform.SetPositionAndRotation(_seatTruck.TransformPoint(_seatLocalPos), look);
             }
