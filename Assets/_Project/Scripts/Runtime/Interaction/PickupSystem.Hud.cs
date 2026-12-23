@@ -34,6 +34,11 @@ namespace GraveRobbers.Interaction
             EnsureHud();
             _reticle.Set(AimCue.Hidden);
             _prompt.SetExitHint(_lookingAtExit && !InTransit && _leaving < 0 && !IsPouring);
+            if (Time.unscaledTime < _equipmentUntil)
+            {
+                _prompt.Show("EKİPMAN",null,_equipmentMessage);
+                return;
+            }
             if (DigPhase is >= 0 and < 1 && ShowGravePrompt()) return;
             if (_lookingAtIgnition)
             {
@@ -63,6 +68,12 @@ namespace GraveRobbers.Interaction
             }
             UpdateReticle();
             if (ShowGravePrompt()) return;
+            if (_cargoBlocked)
+            {
+                _reticle.Set(AimCue.Blocked);
+                _prompt.Show("ULAŞILAMIYOR", null, "Kasanın diğer tarafından dene");
+                return;
+            }
             if (_lookBed)
             {
                 if (_bedSpace) _prompt.Show("KAMYONET KASASI", "E", "Kasaya bırak");
@@ -106,6 +117,25 @@ namespace GraveRobbers.Interaction
                 return;
             }
             LootItem weapon = RightHeldItem;
+            if (Time.unscaledTime < _heldHintUntil && weapon && LeftHeldItem && weapon != LeftHeldItem)
+            {
+                string hint = LightGrip(weapon) && LightGrip(LeftHeldItem)
+                    ? "Basılı tut · El seç     X · El değiştir" : "Basılı tut · El seç";
+                _prompt.Show(ItemName(weapon),"G",hint);
+                return;
+            }
+            if (!weapon && LeftHeldItem)
+            {
+                _prompt.Show(ItemName(LeftHeldItem),"X","Sağ ele geçir");
+                return;
+            }
+            if (weapon && weapon.TryGetComponent<BandageRoll>(out _))
+            {
+                if (LeftHeldItem) _prompt.Show("BANDAJ", "G", "Basılı tut · Sol elini boşalt");
+                else if (Health == MaxHealth) _prompt.Show("BANDAJ", "G", "Yaran yok · Bırak");
+                else _prompt.Show("BANDAJ", "G", "Bırak", "Kolunu sar");
+                return;
+            }
             if (weapon && weapon.IsGrenade)
             {
                 _prompt.Show(ItemName(weapon), "G", "Bırak", "Fırlat");
@@ -115,7 +145,7 @@ namespace GraveRobbers.Interaction
             bool occupied = armed && IsSingleHandWeapon(weapon);
             if (occupied && !weapon.CanShootWithLeftOccupied)
             {
-                _prompt.Show(ItemName(weapon), "G", "İki el gerekli · Sol elindekini bırak");
+                _prompt.Show(ItemName(weapon), "G", "Basılı tut · Sol elini boşalt");
                 return;
             }
             if (armed && weapon.MagazineAmmo.Value == 0)
@@ -123,7 +153,7 @@ namespace GraveRobbers.Interaction
                 if (weapon.ReserveAmmo.Value == 0)
                     _prompt.Show(ItemName(weapon), "G", "Mermi bitti · Silahı bırak");
                 else if (occupied)
-                    _prompt.Show("ŞARJÖR BOŞ", "G", "Doldurmak için sol elindekini bırak");
+                    _prompt.Show("ŞARJÖR BOŞ", "G", "Basılı tut · Sol elini boşalt");
                 else
                     _prompt.Show("ŞARJÖR BOŞ", "R", $"Doldur · Yedek {weapon.ReserveAmmo.Value}");
                 return;
@@ -131,7 +161,13 @@ namespace GraveRobbers.Interaction
             if (Time.unscaledTime < _heldHintUntil && DropItem is LootItem item)
             {
                 string use = item.IsShovel ? "Kaz" : armed ? "Ateş et" : null;
-                _prompt.Show(ItemName(item), "G", "Bırak", use);
+                string action = Stowable(item) ? HolsteredWeapon ? "Bırak    H · Silah değiştir" : "Bırak    H · Kılıfa tak" : "Bırak";
+                _prompt.Show(ItemName(item), "G", action, use);
+                return;
+            }
+            if (!weapon && HolsteredWeapon && Time.unscaledTime < _heldHintUntil)
+            {
+                _prompt.Show(ItemName(HolsteredWeapon),"H","Silahı çek");
                 return;
             }
             if (armed)
@@ -149,7 +185,7 @@ namespace GraveRobbers.Interaction
         {
             if (_driving || _leaving >= 0 || IsPouring) return;
 
-            var item = HeldItem;
+            var item = RightHeldItem;
             if (_lookBed)
                 _reticle.Set(_bedSpace ? AimCue.Use : AimCue.Blocked);
             else if (_lookFiller)
@@ -196,6 +232,7 @@ namespace GraveRobbers.Interaction
             _itemName = item.fuelCan ? "YAKIT BİDONU" : item.IsShovel ? "MEZAR KÜREĞİ" : id switch
             {
                 "Loot_Small" => "KÜÇÜK GANİMET",
+                "Bandage" => "BANDAJ",
                 "Loot_Medium" => "ORTA BOY GANİMET",
                 "Loot_Large" => "BÜYÜK GANİMET",
                 "Weapon_Smoke" => "SİS BOMBASI",
@@ -203,6 +240,9 @@ namespace GraveRobbers.Interaction
                 "Weapon_M4_8" => "M4",
                 "Weapon_Bennelli_M4" => "BENELLI M4",
                 "Weapon_M2_50cal" => "M2 .50 CAL",
+                "Kılıç" => "KILIÇ",
+                "Balta" => "BALTA",
+                "Çekiç" => "ÇEKİÇ",
                 _ => id.Replace("Weapon_", "").Replace('_', ' ').ToUpperInvariant()
             };
             return _itemName;

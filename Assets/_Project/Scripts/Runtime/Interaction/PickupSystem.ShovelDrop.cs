@@ -57,11 +57,11 @@ namespace GraveRobbers.Interaction
 
         void SetPlacement(LootItem item, double start, Pose target)
         {
-#if UNITY_EDITOR
+            _loadingBed = false;
+            _bedReach = default;
             _planting = null;
-#endif
             _placing = item;
-            _placingLeft = item.OneHanded && item == LeftHeldItem;
+            _placingLeft = item == LeftHeldItem && item != RightHeldItem;
             _placement = target;
             _placementStart = start;
             _placementSize = item.CarryBox.size.y * item.transform.lossyScale.y;
@@ -76,12 +76,14 @@ namespace GraveRobbers.Interaction
         {
             var item = _placing;
             // Check before bending: the truck or another player can move into the path.
-            if (IsServer && held && (!RoomToBend(item) || !ClearForPlacement(item, _placement)))
+            if (held && (_loadingBed ? !UpdateBedPlacement(item) :
+                IsServer && (!RoomToBend(item) || !ClearForPlacement(item, _placement))))
             {
-                AbortPlacement();
+                if (IsServer) AbortPlacement();
+                else if (phase <= 0f) _placing = null;
                 return;
             }
-            var animator = GroundPickupPose.Prepare(transform, phase, _placement.position.y - transform.position.y);
+            var animator = GroundPickupPose.Prepare(transform, phase, _placement.position.y - transform.position.y, _bedReach);
             var arms = GroundPickupPose.CaptureArms(animator);
             if (held)
                 CarryGrip.Apply(transform, item, -1f, 0f, _placingLeft);
@@ -89,34 +91,41 @@ namespace GraveRobbers.Interaction
                 _contacts.Released = true;
 
             if (held || _contacts.Valid)
-                GroundPickupPose.Apply(animator, item, _placement.position, _placement.rotation, phase, arms, _contacts, _placingLeft);
+                GroundPickupPose.Apply(animator, item, _placement.position, _placement.rotation, phase, arms,
+                _contacts, _placingLeft, rightOnly: item == RightHeldItem && LeftHeldItem && LeftHeldItem != item, cargo: _bedReach);
+            if (_bedReach.Active && animator && item.OneHanded && !_placingLeft && !LeftHeldItem)
+                _bedReach.Brace(animator.GetBoneTransform(HumanBodyBones.LeftHand), transform, phase);
 
             if (IsServer && held && IsServerHolding(item))
             {
                 // The animated grip also rotates long tools outside their final footprint.
-                if (!ItemFits(item, new Pose(item.transform.position, item.transform.rotation), false))
+                if (!_loadingBed && !ItemFits(item, new Pose(item.transform.position, item.transform.rotation), false))
                 {
                     CarryGrip.Apply(transform, item, -1f, 0f, _placingLeft);
                     AbortPlacement();
                     return;
                 }
                 if (phase > ReleasePhase) return;
-#if UNITY_EDITOR
                 if (_planting && !CanPlantAt(item,_placement))
                 {
                     AbortPlacement();
                     return;
                 }
-#endif
                 item.PlaceAt(_placement.position, _placement.rotation);
                 ServerReleaseHeld(item);
-#if UNITY_EDITOR
+                // Reapply the validated bed pose after the generic carrier clearance for long tools.
+                if (_loadingBed)
+                {
+                    item.PlaceAt(_placement.position, _placement.rotation);
+                    var body = item.GetComponent<Rigidbody>();
+                    if (body && !body.isKinematic && PickupVehicle.Current)
+                        body.linearVelocity = PickupVehicle.Current.BedVelocity(body.worldCenterOfMass);
+                }
                 if (_planting)
                 {
                     _planting.Activate(OwnerClientId,_placement);
                     _planting = null;
                 }
-#endif
                 if (item.TryGetComponent(out NetworkTransform sync) && sync.CanCommitToTransform)
                     sync.Teleport(item.transform.position, item.transform.rotation, item.transform.localScale);
             }
@@ -137,9 +146,7 @@ namespace GraveRobbers.Interaction
 
         void CancelPlacement()
         {
-#if UNITY_EDITOR
             _planting = null;
-#endif
             _placing = null;
             _busyUntil = 0;
             _noRoomUntil = Time.unscaledTime + 1.25f;
@@ -156,9 +163,7 @@ namespace GraveRobbers.Interaction
             Quaternion local = item.IsShovel ? Quaternion.Euler(0, -90, 0)
                 : item.IsWeapon ? Quaternion.Euler(0, 90, 90)
                 : item.OneHanded ? Quaternion.Euler(0, 180, 0) : Quaternion.identity;
-#if UNITY_EDITOR
             if (item.IsMeleeTool) local = Quaternion.Euler(0,0,-90);
-#endif
             Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             float bias = item.OneHanded ? (item == LeftHeldItem ? -.12f : .12f) : 0f;

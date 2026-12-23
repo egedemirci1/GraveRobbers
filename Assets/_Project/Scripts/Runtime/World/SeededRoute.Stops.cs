@@ -9,16 +9,21 @@ namespace GraveRobbers.World
         int Last => _loop.Value * RouteSection.PerLoop - 1;
         readonly NetworkVariable<bool> _finished = new(false);
         readonly NetworkVariable<ulong> _planStamp = new(0);
-        // Phase A has one playable plot, slot zero of the first cemetery on this trip.
         readonly NetworkVariable<byte> _firstGraveHits = new(0);
+        // Four bits per additional plot. Keep the original network field for plot zero.
+        readonly NetworkVariable<uint> _otherGraveHits = new();
+        internal readonly NetworkVariable<ZombieState> Sentry = new();
+        internal NetworkList<ZombieState> RoadZombies;
         internal int FirstGraveSection => _origin.Value + 1;
-        internal int GraveHits => _firstGraveHits.Value;
+        internal int GraveHits(int slot) => slot==0 ? _firstGraveHits.Value :
+            (int)(_otherGraveHits.Value >> ((slot-1)*4) & 15);
 
         internal void DigFirstGrave(int seed, int section, int slot)
         {
             if (!IsServer || !IsSpawned || seed != Seed || section != FirstGraveSection ||
-                slot != 0 || GraveHits >= DigSite.RequiredHits) return;
-            _firstGraveHits.Value++;
+                (uint)slot >= GravePit.Count || GraveHits(slot) >= DigSite.RequiredHits) return;
+            if (slot==0) _firstGraveHits.Value++;
+            else _otherGraveHits.Value += 1u << ((slot-1)*4);
         }
         public bool Finished => _finished.Value;
         public int Loop => _loop.Value;
@@ -29,6 +34,9 @@ namespace GraveRobbers.World
         void BeginTrip()
         {
             _firstGraveHits.Value = 0;
+            _otherGraveHits.Value = 0;
+            Sentry.Value = default;
+            RoadZombies.Clear();
             int saved = PlayerPrefs.GetInt(SavedSeed, 0);
             bool resume = resumeFromLastStation && saved > 0 && (fixedSeed == 0 || saved == fixedSeed);
             int region = resume ? Mathf.Clamp(PlayerPrefs.GetInt(SavedRegion, 0), 0, 100000) : 0;

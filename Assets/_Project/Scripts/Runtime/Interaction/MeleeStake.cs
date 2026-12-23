@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using GraveRobbers.Player;
 using Unity.Netcode;
@@ -146,7 +145,12 @@ namespace GraveRobbers.Interaction
                 nearest = hit.distance;
                 contact = hit.collider;
             }
-            if (contact && contact.TryGetComponent(out MeleeDummy target))
+            if (contact && contact.TryGetComponent<World.CemeteryZombie>(out var zombie))
+            {
+                zombie.TakeHit(attacker.transform.position,35);
+                attacker = null;
+            }
+            else if (contact && contact.TryGetComponent(out MeleeDummy target))
             {
                 HitClientRpc(System.Array.IndexOf(Range.Targets,target));
                 attacker = null;
@@ -197,7 +201,7 @@ namespace GraveRobbers.Interaction
                     $"Mühür  ·  {planted.Value+Duration-Now:0.0} sn");
                 return;
             }
-            if (!item.IsHeld.Value || item.HeldByClientId.Value!=NetworkManager.LocalClientId) return;
+            if (!item.InActiveHand) return;
             string special = !Range.Session.SealUnlocked ? "Kilitli  ·  Ahşap sandığı aç" :
                 !Ready ? $"Mühürleme  ·  {planted.Value+Cooldown-Now:0.0} sn" :
                 pressed<0 ? "Sağ tuşu basılı tut  ·  Mühürleme" :
@@ -214,4 +218,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

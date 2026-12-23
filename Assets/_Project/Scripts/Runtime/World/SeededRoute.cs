@@ -128,9 +128,12 @@ namespace GraveRobbers.World
                 yard[(int)Surface.Light] = _yardLamp;
                 new DepartureYard().Build(root.transform, yard);
             }
-            new RouteBuilder(layout).Build(root.transform, Palette(biome),
+            var builder = new RouteBuilder(layout);
+            builder.Build(root.transform, Palette(biome),
                 biome.cemetery ? biome.cemetery : cemeteryPrefab, biome.station ? biome.station : stationPrefab,
                 Application.isPlaying && index == FirstGraveSection ? this : null);
+            if (Application.isPlaying)
+                PopulateRoad(builder,root.transform,index);
         }
 
         void Update()

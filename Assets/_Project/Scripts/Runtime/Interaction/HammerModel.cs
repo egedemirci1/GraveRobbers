@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using Unity.Netcode;
 using UnityEngine;
 
@@ -6,7 +5,6 @@ namespace GraveRobbers.Interaction
 {
     public sealed partial class MeleeRange
     {
-        const uint HammerHash = 0x4752484D;
         internal LootItem Hammer { get; private set; }
 
         sealed class HammerHandler : INetworkPrefabInstanceHandler
@@ -20,17 +18,14 @@ namespace GraveRobbers.Interaction
 
         NetworkObject CreateHammer(Vector3 position,Quaternion rotation)
         {
-            var obj = new GameObject("Savaş Çekici");
+            var obj = WeaponRoot("Hammer", "Savaş Çekici");
             obj.SetActive(false);
             obj.layer = LayerMask.NameToLayer("Loot");
             obj.transform.SetPositionAndRotation(position,rotation);
             var box = obj.AddComponent<BoxCollider>();
             box.center = new(0,.233f,0);
             box.size = new(.168f,.746f,.364f);
-            var network = obj.AddComponent<NetworkObject>();
-            var serialized = new UnityEditor.SerializedObject(network);
-            serialized.FindProperty("GlobalObjectIdHash").longValue = HammerHash;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var network = obj.GetComponent<NetworkObject>();
             obj.AddComponent<Unity.Netcode.Components.NetworkTransform>();
             obj.AddComponent<Unity.Netcode.Components.NetworkRigidbody>();
             Hammer = obj.AddComponent<LootItem>();
@@ -89,4 +84,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

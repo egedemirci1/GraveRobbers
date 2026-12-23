@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using GraveRobbers.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -18,6 +17,8 @@ namespace GraveRobbers.Interaction
         readonly AxeSounds sounds = new();
         double press = -1, start = double.NegativeInfinity, ready;
         int frame, hits;
+        readonly System.Collections.Generic.HashSet<World.CemeteryZombie> cutZombies = new();
+        bool testedContact;
         bool lunge, active;
         float moved, hintUntil;
         Vector3 forward;
@@ -80,14 +81,16 @@ namespace GraveRobbers.Interaction
             if (!IsServer || Swinging || Range.Session.Reading(user) || (dash && (!Unlocked || Now<ready))) return;
             Vector3 heading = Vector3.ProjectOnPlane(user.transform.forward,Vector3.up).normalized;
             if (dash && !Floor(user.transform.position)) return;
-            BeginClientRpc(user.NetworkObject,Now,heading,dash);
+            double stamp = Now;
+            StartCut(user,stamp,heading,dash);
+            BeginClientRpc(user.NetworkObject,stamp,heading,dash);
         }
 
-        [ClientRpc]
-        void BeginClientRpc(NetworkObjectReference source,double stamp,Vector3 direction,bool dash)
+        void StartCut(PickupSystem user,double stamp,Vector3 direction,bool dash)
         {
-            if (!source.TryGet(out var obj,NetworkManager)) return;
-            actor = obj.GetComponent<PickupSystem>();
+            actor = user;
+            cutZombies.Clear();
+            testedContact = false;
             forward = direction;
             start = stamp;
             lunge = dash;
@@ -95,6 +98,13 @@ namespace GraveRobbers.Interaction
             active = true;
             hits = 0;
             moved = 0;
+        }
+
+        [ClientRpc]
+        void BeginClientRpc(NetworkObjectReference source,double stamp,Vector3 direction,bool dash)
+        {
+            if (!source.TryGet(out var obj,NetworkManager)) return;
+            if (!IsServer) StartCut(obj.GetComponent<PickupSystem>(),stamp,direction,dash);
             if (actor.IsOwner) actor.GetComponent<PlayerStamina>().TrySpendMelee(Cost(dash));
             streak.Clear();
             streak.startColor = dash ? new(.28f,1,.94f,.83f) : new(.83f,.96f,1,.4f);
@@ -114,12 +124,19 @@ namespace GraveRobbers.Interaction
         {
             if (!active) return;
             if (!IsSpawned || !actor || !actor.IsSpawned || !item.IsHeld.Value ||
-                item.HeldByClientId.Value!=actor.OwnerClientId || actor.SeatedIndex>=0 || !Swinging)
+                item.HeldByClientId.Value!=actor.OwnerClientId || actor.SeatedIndex>=0 || actor.IsDead)
             {
                 streak.emitting = active = false;
                 return;
             }
             float t = (float)(Now-start);
+            if (t >= Duration)
+            {
+                // A slow frame may cross both contact and recovery.
+                if (IsServer && !testedContact) Strike();
+                streak.emitting = active = false;
+                return;
+            }
             streak.emitting = t>=Contact-.104f && t<Contact+.14f;
             // ClientNetworkTransform belongs to the player. Only that peer moves the capsule.
             if (lunge && actor.IsOwner && moved<Distance)
@@ -138,12 +155,32 @@ namespace GraveRobbers.Interaction
                     }
                 }
             }
-            if (IsServer && t>=Contact-.045f && t<=Contact+.145f) Strike();
+            if (IsServer && t>=Contact-.045f && (!testedContact || t<=Contact+.145f))
+            {
+                Strike();
+                testedContact = true;
+            }
         }
 
         void Strike()
         {
             Vector3 from = actor.transform.position+Vector3.up*1.17f;
+            var route = World.SeededRoute.Current;
+            if (route)
+            {
+                foreach (var zombie in route.ActiveZombies)
+                {
+                    if (!zombie || !zombie.isActiveAndEnabled || zombie.Dead || cutZombies.Contains(zombie)) continue;
+                    Vector3 to = zombie.transform.position + Vector3.up*1.12f;
+                    Vector3 delta = to-from;
+                    if (delta.sqrMagnitude > 1.75f*1.75f || Vector3.Dot(forward,delta.normalized)<.52f) continue;
+                    if (Physics.Linecast(from,to,out var block,Physics.DefaultRaycastLayers & ~(1<<gameObject.layer),
+                        QueryTriggerInteraction.Ignore) && block.transform != zombie.transform) continue;
+                    cutZombies.Add(zombie);
+                    zombie.TakeHit(actor.transform.position,lunge ? 80 : 38);
+                    BladeImpactClientRpc(to);
+                }
+            }
             for (int i=0;i<Range.Targets.Length;i++)
             {
                 if ((hits & (1<<i))!=0) continue;
@@ -157,6 +194,9 @@ namespace GraveRobbers.Interaction
                 HitClientRpc(i,lunge ? 80 : 38,hit.point);
             }
         }
+
+        [ClientRpc]
+        void BladeImpactClientRpc(Vector3 point) => sounds.Play(AxeCue.Target,point);
 
         [ClientRpc]
         void HitClientRpc(int index,int damage,Vector3 point)
@@ -183,7 +223,7 @@ namespace GraveRobbers.Interaction
 
         void OnGUI()
         {
-            if (!IsSpawned || !item.IsHeld.Value || item.HeldByClientId.Value!=NetworkManager.LocalClientId) return;
+            if (!IsSpawned || !item.InActiveHand) return;
             string skill = !Unlocked ? "Kilitli  ·  Demir sandık" : Now<ready ?
                 $"Atılma Kesisi  ·  {ready-Now:0.0} sn" : "Sol tuşu basılı tut  ·  Atılma Kesisi";
             if (press>=0 && Unlocked && Now>=ready)
@@ -216,4 +256,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

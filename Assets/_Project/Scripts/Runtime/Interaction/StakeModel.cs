@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using Unity.Netcode;
 using UnityEngine;
 
@@ -6,7 +5,6 @@ namespace GraveRobbers.Interaction
 {
     public sealed partial class MeleeRange
     {
-        const uint StakeHash = 0x47525354;
         sealed class StakeHandler : INetworkPrefabInstanceHandler
         {
             readonly MeleeRange range;
@@ -18,7 +16,7 @@ namespace GraveRobbers.Interaction
 
         NetworkObject CreateStake(Vector3 position,Quaternion rotation)
         {
-            var obj = new GameObject("Mezar kazığı");
+            var obj = WeaponRoot("Stake", "Mezar kazığı");
             obj.SetActive(false);
             obj.layer = LayerMask.NameToLayer("Loot");
             obj.transform.SetPositionAndRotation(position,rotation);
@@ -26,10 +24,7 @@ namespace GraveRobbers.Interaction
             var box = obj.AddComponent<BoxCollider>();
             box.center = new(0,.057f,0);
             box.size = new(.082f,.458f,.105f);
-            var net = obj.AddComponent<NetworkObject>();
-            var serialized = new UnityEditor.SerializedObject(net);
-            serialized.FindProperty("GlobalObjectIdHash").longValue = StakeHash;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var net = obj.GetComponent<NetworkObject>();
             obj.AddComponent<Unity.Netcode.Components.NetworkTransform>();
             obj.AddComponent<Unity.Netcode.Components.NetworkRigidbody>();
             obj.AddComponent<LootItem>().ConfigureAxe();
@@ -109,4 +104,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

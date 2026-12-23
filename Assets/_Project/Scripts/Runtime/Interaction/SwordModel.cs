@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -7,7 +6,6 @@ namespace GraveRobbers.Interaction
 {
     public sealed partial class MeleeRange
     {
-        const uint SwordHash = 0x47525357;
         sealed class SwordHandler : INetworkPrefabInstanceHandler
         {
             readonly MeleeRange range;
@@ -19,17 +17,14 @@ namespace GraveRobbers.Interaction
 
         NetworkObject CreateSword(Vector3 position,Quaternion rotation)
         {
-            var obj = new GameObject("Kılıç");
+            var obj = WeaponRoot("Sword", "Kılıç");
             obj.SetActive(false);
             obj.layer = LayerMask.NameToLayer("Loot");
             obj.transform.SetPositionAndRotation(position,rotation);
             var box = obj.AddComponent<BoxCollider>();
             box.center = new(0,.379f,0);
             box.size = new(.082f,1.06f,.29f);
-            var network = obj.AddComponent<NetworkObject>();
-            var serialized = new UnityEditor.SerializedObject(network);
-            serialized.FindProperty("GlobalObjectIdHash").longValue = SwordHash;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var network = obj.GetComponent<NetworkObject>();
             obj.AddComponent<Unity.Netcode.Components.NetworkTransform>();
             obj.AddComponent<Unity.Netcode.Components.NetworkRigidbody>();
             obj.AddComponent<LootItem>().ConfigureAxe();
@@ -109,4 +104,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

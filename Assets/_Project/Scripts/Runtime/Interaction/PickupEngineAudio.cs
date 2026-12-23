@@ -6,6 +6,10 @@ namespace GraveRobbers.Interaction
     public sealed class PickupEngineAudio : MonoBehaviour
     {
         AudioSource _source;
+        AudioSource _switch;
+        AudioClip _start, _stop;
+        float _phase, _vibration, _kick;
+        internal Vector3 SeatOffset { get; private set; }
         PickupSystem _driver;
         Vector3 _lastPosition;
         float _speed;
@@ -22,7 +26,11 @@ namespace GraveRobbers.Interaction
                 engine = truck.gameObject.AddComponent<PickupEngineAudio>();
             }
             if (driving) engine._driver = player;
-            else if (engine._driver == player) engine._driver = null;
+            else if (engine._driver == player)
+            {
+                engine._driver = null;
+                engine._switch.Stop();
+            }
         }
 
         void Awake()
@@ -37,6 +45,26 @@ namespace GraveRobbers.Interaction
             _source.maxDistance = 32;
             _source.volume = 0;
             _source.clip = CreateLoop();
+            _switch = gameObject.AddComponent<AudioSource>();
+            _switch.playOnAwake = false;
+            _switch.spatialBlend = 1;
+            _switch.dopplerLevel = 0;
+            _switch.minDistance = 1.5f;
+            _switch.maxDistance = 14f;
+            _switch.volume = .48f;
+            _start = CreateSwitch(true);
+            _stop = CreateSwitch(false);
+        }
+
+        internal void TurnKey(bool starting, float elapsed)
+        {
+            var clip = starting ? _start : _stop;
+            if (elapsed >= clip.length) return;
+            _switch.Stop();
+            _switch.clip = clip;
+            // Seek past network transit time so the click follows the visible turn.
+            _switch.timeSamples = Mathf.Clamp((int)(elapsed * clip.frequency), 0, clip.samples - 1);
+            _switch.Play();
         }
 
         void Update()
@@ -49,8 +77,10 @@ namespace GraveRobbers.Interaction
             var tank = FuelFiller.Current;
             bool running = _driver && _driver.IsSpawned && _driver.EngineRunning && (!tank || !tank.Empty);
             if (_running && !running && tank && tank.Empty) _cutoff = .52f;
-            _running = running;
             float revs = Mathf.Clamp01(_speed / 28f);
+            if (running && !_running) _kick = 1;
+            _running = running;
+            UpdateVibration(dt, revs);
             float volume = running ? .24f + .16f * revs : 0;
             float pitch = .85f + 1.6f * revs;
             if (running) _cutoff = 0;
@@ -66,6 +96,57 @@ namespace GraveRobbers.Interaction
             _source.volume = Mathf.MoveTowards(_source.volume, volume, dt * 4);
             if (_source.volume > 0 && !_source.isPlaying) _source.Play();
             if (_source.volume == 0 && _cutoff <= 0 && _source.isPlaying) _source.Stop();
+        }
+
+        void UpdateVibration(float dt, float revs)
+        {
+            _phase = Mathf.Repeat(_phase + (8.5f + 6f * revs) * dt, 1f);
+            _vibration = Mathf.MoveTowards(_vibration, _running ? 1f : 0f, dt * 7f);
+            _kick = Mathf.MoveTowards(_kick, 0f, dt * 3.5f);
+            float angle = _phase * 2f * Mathf.PI;
+            float amplitude = .00085f * _vibration + .002f * _kick;
+            SeatOffset = new Vector3(.42f * Mathf.Cos(angle), Mathf.Sin(angle), 0) * amplitude;
+        }
+
+        static AudioClip CreateSwitch(bool starting)
+        {
+            const int rate = 24000;
+            const float turn = VehicleIgnition.SwitchTime;
+            const float tau = 2f * Mathf.PI;
+            var samples = new float[(int)(rate * (turn + (starting ? .34f : .15f)))];
+            var random = new System.Random(327);
+            float rotor = 0, noise = 0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float t = (float)i / rate - turn;
+                float white = (float)random.NextDouble() * 2f - 1f;
+                noise += .23f * (white - noise);
+                float sample = Click(t + .115f, white) * .65f + Click(t, white);
+                if (starting)
+                {
+                    // Starter winds up against compression, then spins down as the key springs back.
+                    float u = t + .095f;
+                    float load = .5f + .5f * Mathf.Sin(tau * (8f + 6f * u) * u);
+                    float rpmHz = 38f + 43f * Mathf.Clamp01(u * 5f) - 11f * load;
+                    rotor += tau * rpmHz / rate;
+                    float envelope = Mathf.Clamp01(u * 65f) * Mathf.Clamp01((.25f - t) * 7f);
+                    sample += envelope * (.16f * Mathf.Sin(rotor) + .09f * Mathf.Sin(2 * rotor)
+                        + .065f * Mathf.Sin(9 * rotor) + .3f * noise) * (.65f + .35f * load);
+                    sample += .45f * Click(t - .18f, white);
+                }
+                samples[i] = Mathf.Clamp(sample, -1f, 1f);
+            }
+            var clip = AudioClip.Create(starting ? "Pickup starter" : "Pickup key off", samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        static float Click(float t, float noise)
+        {
+            if (t < 0 || t > .09f) return 0;
+            return .48f * noise * Mathf.Exp(-310f * t)
+                + .29f * Mathf.Sin(2f * Mathf.PI * 1260f * t) * Mathf.Exp(-120f * t)
+                + .2f * Mathf.Sin(2f * Mathf.PI * 365f * t) * Mathf.Exp(-85f * t);
         }
 
         static AudioClip CreateLoop()
@@ -92,6 +173,8 @@ namespace GraveRobbers.Interaction
         void OnDestroy()
         {
             if (_source && _source.clip) Destroy(_source.clip);
+            if (_start) Destroy(_start);
+            if (_stop) Destroy(_stop);
         }
     }
 }

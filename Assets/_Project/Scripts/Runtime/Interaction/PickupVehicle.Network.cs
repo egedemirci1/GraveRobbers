@@ -10,6 +10,30 @@ namespace GraveRobbers.Interaction
         bool _hasSnapshot;
         Pose _acceptedPose;
         float _acceptedSteer, _acceptedSpin;
+        PhysicsMaterial _bedSurface;
+        Vector3 _filteredPosition;
+        Quaternion _filteredRotation;
+        bool _following;
+
+        // The driver sends poses at 20 Hz. Give PhysX a continuous moving floor
+        // between samples so the server's loose loads receive contact friction.
+        void FollowRemoteBody()
+        {
+            if (!_following)
+            {
+                _filteredPosition = _body.position;
+                _filteredRotation = _body.rotation;
+                _following = true;
+            }
+            float blend = 1f - Mathf.Exp(-22f * Time.fixedDeltaTime);
+            _filteredPosition = Vector3.Lerp(_filteredPosition, _remotePos, blend);
+            _filteredRotation = Quaternion.Slerp(_filteredRotation, _remoteRot, blend);
+            _body.MovePosition(Vector3.Lerp(_body.position, _filteredPosition, blend));
+            _body.MoveRotation(Quaternion.Slerp(_body.rotation, _filteredRotation, blend));
+        }
+
+        internal Vector3 BedVelocity(Vector3 point) =>
+            _body && (_authority || _remote) ? _body.GetPointVelocity(point) : Vector3.zero;
 
         internal void AssignDriver(PickupSystem driver)
         {
@@ -65,6 +89,7 @@ namespace GraveRobbers.Interaction
         internal void SnapToRemote()
         {
             if (!_remote || _authority) return;
+            _following = false;
             _body.position = _remotePos;
             _body.rotation = _remoteRot;
             transform.SetPositionAndRotation(_remotePos, _remoteRot);

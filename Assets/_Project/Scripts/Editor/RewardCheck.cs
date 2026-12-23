@@ -52,10 +52,14 @@ internal static class RewardCheck
         var axe = loot.GetComponent<MeleeAxe>();
         var normal = range.Graves[0].transform.position;
         var rare = range.Graves[1].transform.position;
+        normal.y = rare.y = 0;
         delay = .25f;
         switch(step)
         {
             case 2:
+                var wood = range.Graves[0].GetComponent<GraveRobbers.World.DigSite>();
+                for (int i=0;i<8;i++) wood.GetType().GetMethod("Strike",BindingFlags.NonPublic|BindingFlags.Instance)
+                    .Invoke(wood,null);
                 Require(loot.IsHeld.Value && !axe.Unlocked,"Expected locked axe");
                 identity = loot.NetworkObjectId;
                 Throw(player,axe);
@@ -66,10 +70,10 @@ internal static class RewardCheck
             case 4:
             case 7:
             case 8:
-                Vector3 point = (step<5 ? normal : rare)+Vector3.up*.37f;
+                Vector3 point = (step<5 ? normal : rare)-Vector3.up*.10f;
                 MeleePhaseOneCheck.Interact(point);
                 MeleePhaseOneCheck.Interact(point);
-                delay = step==8 ? 2.1f : 1.1f;
+                delay = step==8 ? 6.2f : 1.1f;
                 break;
             case 5:
                 int watches = 0;

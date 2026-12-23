@@ -23,12 +23,15 @@ namespace GraveRobbers.Networking
             // Apply pending script changes once this test session has ended.
             UnityEditor.EditorApplication.LockReloadAssemblies();
             reloadLocked = true;
-            gameObject.AddComponent<GraveRobbers.Interaction.MeleeRange>().Prepare(manager);
+            AddSecondSpawn();
             if (!Unity.Multiplayer.Playmode.CurrentPlayer.IsMainEditor)
             {
                 StartCoroutine(JoinHost(manager));
                 return;
             }
+            // Normal Play starts an empty sandbox. Only explicit regression checks need the old range.
+            bool runChecks = UnityEditor.SessionState.GetBool("Melee.PhaseOneCheck",false);
+            if (runChecks) gameObject.AddComponent<Interaction.MeleeRange>().Prepare(manager);
             port = FindPort();
             if (port == 0)
             {
@@ -47,12 +50,22 @@ namespace GraveRobbers.Networking
                 4096, FileOptions.DeleteOnClose);
             announcement.WriteByte((byte)port);
             announcement.WriteByte((byte)(port >> 8));
+            announcement.WriteByte((byte)(runChecks ? 1 : 0));
             announcement.Flush();
             if (port != DefaultPort) Debug.Log($"MeleeTest listening on {Loopback}:{port}", this);
 #endif
         }
 
 #if UNITY_EDITOR
+        static void AddSecondSpawn()
+        {
+            var spawn = new GameObject("Second player");
+            spawn.SetActive(false);
+            spawn.transform.position = new(-1.25f,.15f,0);
+            spawn.AddComponent<SpawnPoint>().EditorSetIndex(1);
+            spawn.SetActive(true);
+        }
+
         // MPPM clones live under Library/VP/<id> and cache their own EditorPrefs.
         static string PortFile
         {
@@ -69,13 +82,17 @@ namespace GraveRobbers.Networking
         const int PortCount = 32;
         bool reloadLocked;
 
-        static int ReadPort()
+        static int ReadPort(out bool runChecks)
         {
+            runChecks = false;
             try
             {
                 using var stream = new FileStream(PortFile, FileMode.Open, FileAccess.Read,
                     FileShare.ReadWrite | FileShare.Delete);
-                return stream.ReadByte() | (stream.ReadByte() << 8);
+                int port = stream.ReadByte() | (stream.ReadByte() << 8);
+                int mode = stream.ReadByte();
+                runChecks = mode==1;
+                return mode<0 ? 0 : port;
             }
             catch (IOException) { return 0; } // Host hasn't published yet.
         }
@@ -97,9 +114,10 @@ namespace GraveRobbers.Networking
             float deadline = Time.realtimeSinceStartup + 20f;
             while (Time.realtimeSinceStartup < deadline)
             {
-                int port = ReadPort();
+                int port = ReadPort(out bool runChecks);
                 if (port >= DefaultPort && port < DefaultPort + PortCount)
                 {
+                    if (runChecks) gameObject.AddComponent<Interaction.MeleeRange>().Prepare(manager);
                     GetComponent<UnityTransport>().SetConnectionData(Loopback, (ushort)port, Loopback);
                     if (!manager.StartClient()) Debug.LogError("MeleeTest client failed to start.", this);
                     yield break;

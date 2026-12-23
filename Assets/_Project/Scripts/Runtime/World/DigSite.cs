@@ -9,17 +9,20 @@ namespace GraveRobbers.World
         internal const int RequiredHits = 8;
         const float LidHeight = .12f;
         const float SoilHeight = .31f;
-#if UNITY_EDITOR
         internal GraveRobbers.Interaction.MeleeGrave TestGrave;
-        internal int Hits => TestGrave ? TestGrave.Hits : _route.GraveHits;
-#else
-        internal int Hits => _route.GraveHits;
-#endif
+        internal int Hits => _route ? _route.GraveHits(_slot) : TestGrave.Hits;
         internal bool Ready => Hits >= RequiredHits;
 
         SeededRoute _route;
         int _seed, _section, _shown = -1;
-        const int Slot = 0;
+        int _slot;
+        internal void Bind(SeededRoute route,int section,int slot)
+        {
+            _route = route;
+            _seed = route.Seed;
+            _section = section;
+            _slot = slot;
+        }
         Transform _soil;
         BoxCollider _surface;
 
@@ -40,17 +43,17 @@ namespace GraveRobbers.World
 
         internal void Strike()
         {
-#if UNITY_EDITOR
-            if (TestGrave) { TestGrave.Dig(); return; }
-#endif
+            if (!_route && TestGrave) { TestGrave.Dig(); return; }
             if (!isActiveAndEnabled || !_route || Ready) return;
-            _route.DigFirstGrave(_seed, _section, Slot);
-            Refresh();
+            _route.DigFirstGrave(_seed, _section, _slot);
+            if (_route.IsServer) _route.AlertZombies(transform.position, 18f);
+            if (TestGrave) TestGrave.Refresh();
+            else Refresh();
         }
 
         void Update()
         {
-            if (_route && _shown != Hits) Refresh();
+            if (_route && !TestGrave && _shown != Hits) Refresh();
         }
 
         void Refresh()
@@ -110,9 +113,7 @@ namespace GraveRobbers.World
 
         void OnDestroy()
         {
-#if UNITY_EDITOR
             if (TestGrave is not null) return;
-#endif
             foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
                 if (filter.sharedMesh) Destroy(filter.sharedMesh);
         }

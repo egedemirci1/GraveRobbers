@@ -22,6 +22,9 @@ namespace GraveRobbers.Player
                 _audioListener.enabled = active;
         }
 
+        // The three unanimated character prefabs share the same rest skeleton.
+        internal GameObject UndeadModel(int variant) => characterPrefabs[1 + variant % (characterPrefabs.Length-1)];
+
         void AttachCharacterVisual()
         {
             Transform capsule = transform.Find("Body");

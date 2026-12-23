@@ -69,6 +69,7 @@ namespace GraveRobbers.Interaction
         }
 
         LootItem _handoffItem;
+        CargoReach _cargoReach;
 
         [ClientRpc]
         void SetHandoffClientRpc(NetworkObjectReference gun, NetworkObjectReference smallItem)
@@ -94,7 +95,8 @@ namespace GraveRobbers.Interaction
             _busyUntil = start + GroundPickupTime;
             Vector3 offset = Vector3.ProjectOnPlane(contact - transform.position, Vector3.up);
             _stepDirection = offset.sqrMagnitude > .001f ? offset.normalized : Vector3.zero;
-            _stepDistance = PickupStep(offset.magnitude, contact, transform.position);
+            _cargoReach = CargoReach.Plan(transform.position, contact);
+            _stepDistance = _cargoReach.Active ? _cargoReach.Step : PickupStep(offset.magnitude, contact, transform.position);
             _stepApplied = 0f;
         }
 
@@ -112,9 +114,8 @@ namespace GraveRobbers.Interaction
         [ServerRpc]
         void RequestDropServerRpc()
         {
-            LootItem drop = _serverLeftHeld && _serverLeftHeld != _serverHeld ? _serverLeftHeld : _serverHeld;
-            if (InTransit || !drop || SeatedIndex >= 0 || IsPouring ||
-                DigPhase is >= 0f and < 1f || NetworkManager.ServerTime.Time < _doorUntil) return;
+            LootItem drop = _serverHeld ? _serverHeld : _serverLeftHeld;
+            if (HandsBusy || !drop || !OwnsSlot(drop)) return;
             StartGroundDrop(drop);
         }
 
@@ -158,39 +159,6 @@ namespace GraveRobbers.Interaction
                 _serverLeftHeld = _serverHeld && _serverHeld.IsWeapon ? _serverHeld : null;
                 _leftHeldLootRef.Value = _serverLeftHeld ? new NetworkObjectReference(_serverLeftHeld.NetworkObject) : default;
             }
-            if (_serverHeld == null && _serverLeftHeld != null)
-            {
-                _serverHeld = _serverLeftHeld;
-                _heldLootRef.Value = _serverHeld.NetworkObject;
-                _serverLeftHeld = null;
-                _leftHeldLootRef.Value = default;
-            }
-            if (_serverHeld == null && _serverLeftHeld == null)
-                RestoreHolsteredWeapon();
-        }
-
-        void ServerHolsterWeapon(LootItem weapon)
-        {
-            if (!IsServer || !weapon || weapon != _serverHeld || weapon != _serverLeftHeld ||
-                _serverHolsteredWeapon != null) return;
-            _serverHeld = null;
-            _serverLeftHeld = null;
-            _heldLootRef.Value = default;
-            _leftHeldLootRef.Value = default;
-            _serverHolsteredWeapon = weapon;
-            _holsteredWeaponRef.Value = weapon.NetworkObject;
-        }
-
-        void RestoreHolsteredWeapon()
-        {
-            if (!IsServer || _serverHeld != null || _serverLeftHeld != null || !_serverHolsteredWeapon)
-                return;
-            _serverHeld = _serverHolsteredWeapon;
-            _serverLeftHeld = _serverHolsteredWeapon;
-            _heldLootRef.Value = _serverHeld.NetworkObject;
-            _leftHeldLootRef.Value = _serverLeftHeld.NetworkObject;
-            _serverHolsteredWeapon = null;
-            _holsteredWeaponRef.Value = default;
         }
 
         void ReleaseOnDespawn()
@@ -219,18 +187,20 @@ namespace GraveRobbers.Interaction
         // UI and server use the same slot rules. A support hand is not a second item.
         static HandPlan PlanPickup(LootItem item, LootItem right, LootItem left, LootItem back)
         {
-            if (!item || item.IsHeld.Value || item.Armed || (back && (!item.OneHanded || item.IsWeapon)))
+            if (!item || item.IsHeld.Value || item.Armed)
                 return HandPlan.Blocked;
-#if UNITY_EDITOR
             if (item.TryGetComponent(out MeleeSession session) && session.Returning) return HandPlan.Blocked;
             if (item.TryGetComponent(out MeleeStake stake) && stake.Sealed) return HandPlan.Blocked;
-#endif
             if (!right && !left)
                 return item.OneHanded ? HandPlan.Right : HandPlan.Both;
             if (right && left && right != left) return HandPlan.Blocked;
 
             var held = right ? right : left;
-#if UNITY_EDITOR
+            if (!right && left)
+            {
+                if (Stowable(left) && Stowable(item)) return HandPlan.Blocked;
+                return item.OneHanded || item.IsWeapon ? HandPlan.Right : HandPlan.Blocked;
+            }
             if (item.IsMeleeTool)
             {
                 if (!held.OneHanded || held.IsWeapon || held.IsMeleeTool)
@@ -239,7 +209,6 @@ namespace GraveRobbers.Interaction
             }
             if (held.IsMeleeTool && item.IsWeapon)
                 return HandPlan.Blocked;
-#endif
             if (held.IsWeapon)
                 return right && item.OneHanded && !item.IsWeapon ? HandPlan.Left : HandPlan.Blocked;
             if (!held.OneHanded) return HandPlan.Blocked;
@@ -253,7 +222,7 @@ namespace GraveRobbers.Interaction
 
         static float PickupStep(float distance, Vector3 contact, Vector3 feet)
         {
-            float reach = CargoBed.Contains(contact) ? 1.25f : contact.y - feet.y >= .75f ? .95f : .62f;
+            float reach = contact.y - feet.y >= .75f ? .95f : .62f;
             return Mathf.Clamp(distance - reach, 0f, .95f);
         }
 
@@ -267,21 +236,30 @@ namespace GraveRobbers.Interaction
             float drop = playerController ? playerController.StanceDrop : 0f;
             Vector3 eye = feet + Vector3.up * (1.6f - drop);
             contact = loot.CarryBox.ClosestPoint(eye);
+            if (CargoBed.Contains(contact) && loot.OneHanded && !loot.IsMeleeTool)
+            {
+                // Match the top-centre grip used by PalmPickup, not the nearest corner.
+                var bounds = loot.CarryBox.bounds;
+                var grip = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+                if (CargoBed.Contains(grip)) contact = grip;
+            }
             float height = contact.y - feet.y;
             Vector3 offset = Vector3.ProjectOnPlane(contact - feet, Vector3.up);
             float distance = offset.magnitude;
             if (height < -.35f || height > 2.1f - drop || distance > PickupReach) return false;
 
             // Only a load inside the open bed can be reached over the rail.
-            if (CargoBed.Contains(contact))
+            var cargo = CargoReach.Plan(feet, contact);
+            if (cargo.Active)
             {
+                if (!cargo.Reachable) return false;
                 Vector3 above = contact;
                 above.y = Mathf.Max(eye.y, contact.y);
                 if (!ClearReach(loot, eye, above) || !ClearReach(loot, above, contact)) return false;
             }
             else if (!ClearReach(loot, eye, contact)) return false;
 
-            float step = PickupStep(distance, contact, feet);
+            float step = cargo.Active ? cargo.Step : PickupStep(distance, contact, feet);
             Vector3 direction = distance > .01f ? offset.normalized : transform.forward;
             Quaternion facing = Quaternion.LookRotation(direction);
             if (step > 0f && !SpaceFree(loot, feet + direction * (step * .5f) + Vector3.up * (1.02f - drop * .5f),

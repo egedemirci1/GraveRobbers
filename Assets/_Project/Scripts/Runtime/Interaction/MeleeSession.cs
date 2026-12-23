@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using Unity.Netcode;
 using UnityEngine;
 
@@ -25,6 +24,10 @@ namespace GraveRobbers.Interaction
         readonly NetworkVariable<double> sickleCover = new(), sickleChest = new();
         readonly NetworkVariable<NetworkObjectReference> sickleReader = new();
         readonly NetworkVariable<bool> harvest = new();
+        readonly NetworkVariable<double> extraCover = new(), extraChest = new();
+        readonly NetworkVariable<bool> extraPaid = new();
+        readonly NetworkVariable<uint> testPlots = new();
+        internal bool ExtraPaid => extraPaid.Value;
         internal bool HarvestUnlocked => harvest.Value;
         AxeSkillCard sickleCard;
         float harvestNoticeUntil;
@@ -38,30 +41,34 @@ namespace GraveRobbers.Interaction
         AxeSkillCard hammerCard;
         double quakeNoticeUntil;
         AxeSkillCard card;
-        readonly bool[] paid = new bool[5];
+        readonly bool[] paid = new bool[World.GravePit.Count];
         double noticeUntil;
         public bool Unlocked => unlocked.Value;
         NetworkVariable<double> Cover(int i) => i switch
         {
-            0 => woodCover, 1 => sealCover, 2 => ironCover, 4 => sickleCover, _ => goldCover
+            0 => woodCover, 1 => sealCover, 2 => ironCover, 4 => sickleCover, 5 => extraCover, _ => goldCover
         };
         NetworkVariable<double> Chest(int i) => i switch
         {
-            0 => woodChest, 1 => sealChest, 2 => ironChest, 4 => sickleChest, _ => goldChest
+            0 => woodChest, 1 => sealChest, 2 => ironChest, 4 => sickleChest, 5 => extraChest, _ => goldChest
         };
         internal double Opened(int index) => Cover(index).Value;
         internal double Started(int index) => Chest(index).Value;
 
-        internal void Dig()
+        internal int TestHits(int index) => index==1 ? Digs.Value : (int)(testPlots.Value >> (index*4) & 15);
+
+        internal void Dig(int index=1)
         {
-            if (IsServer && Digs.Value<8) Digs.Value++;
+            if (!IsServer || TestHits(index)>=World.DigSite.RequiredHits) return;
+            if (index==1) Digs.Value++;
+            else testPlots.Value += 1u << (index*4);
         }
 
         internal void Use(PickupSystem player, int index, bool chest)
         {
             if (!IsServer || (uint)index>=Range.Graves.Length || !player || player.SeatedIndex>=0) return;
             var grave = Range.Graves[index];
-            if (grave.Hits<8 || grave.Started>0 || !player.GraveVisible(grave)) return;
+            if (!grave || !grave.isActiveAndEnabled || !grave.Site.Ready || grave.Started>0 || !player.GraveVisible(grave)) return;
             double now = NetworkManager.ServerTime.Time;
             if (!chest)
             {
@@ -69,7 +76,7 @@ namespace GraveRobbers.Interaction
                 return;
             }
             if (grave.Opened==0 || now<grave.Opened+.70) return;
-            if (index!=0)
+            if (index is >=1 and <=4)
             {
                 if (Reading(player)) return;
                 if (index==1) cardReader.Value = player.NetworkObject;
@@ -92,25 +99,25 @@ namespace GraveRobbers.Interaction
         {
             if (!IsSpawned || !NetworkManager || !NetworkManager.IsListening || !Range) return;
             double now = NetworkManager.ServerTime.Time;
-            if (!Unlocked && sealChest.Value>0 && !card &&
+            if (Range.Graves[1] && !Unlocked && sealChest.Value>0 && !card &&
                 cardReader.Value.TryGet(out var reader,NetworkManager))
             {
                 card = Range.Graves[1].gameObject.AddComponent<AxeSkillCard>();
                 card.Init(this,reader.GetComponent<PickupSystem>(),sealChest.Value);
             }
-            if (!QuakeUnlocked && goldChest.Value>0 && !hammerCard &&
+            if (Range.Graves[3] && !QuakeUnlocked && goldChest.Value>0 && !hammerCard &&
                 hammerReader.Value.TryGet(out var smith,NetworkManager))
             {
                 hammerCard = Range.Graves[3].gameObject.AddComponent<AxeSkillCard>();
                 hammerCard.Init(this,smith.GetComponent<PickupSystem>(),goldChest.Value);
             }
-            if (!LungeUnlocked && ironChest.Value>0 && !swordCard &&
+            if (Range.Graves[2] && !LungeUnlocked && ironChest.Value>0 && !swordCard &&
                 swordReader.Value.TryGet(out var duelist,NetworkManager))
             {
                 swordCard = Range.Graves[2].gameObject.AddComponent<AxeSkillCard>();
                 swordCard.Init(this,duelist.GetComponent<PickupSystem>(),ironChest.Value);
             }
-            if (!HarvestUnlocked && sickleChest.Value>0 && !sickleCard &&
+            if (Range.Graves[4] && !HarvestUnlocked && sickleChest.Value>0 && !sickleCard &&
                 sickleReader.Value.TryGet(out var reaper,NetworkManager))
             {
                 sickleCard = Range.Graves[4].gameObject.AddComponent<AxeSkillCard>();
@@ -120,7 +127,7 @@ namespace GraveRobbers.Interaction
             if (!IsServer) return;
             for (int i=0;i<Range.Graves.Length;i++)
             {
-                if (paid[i] || Started(i)<=0 || now<Started(i)+Range.Graves[i].Duration) continue;
+                if (!Range.Graves[i] || paid[i] || Started(i)<=0 || now<Started(i)+Range.Graves[i].Duration) continue;
                 if (i==1 || i==4)
                 {
                     var reading = i==1 ? cardReader : sickleReader;
@@ -174,6 +181,7 @@ namespace GraveRobbers.Interaction
                             QuakeNoticeClientRpc();
                         }
                     }
+                    if (i==5) extraPaid.Value = true;
                     Range.Graves[i].SpawnWatch();
                 }
                 paid[i]=true;
@@ -182,6 +190,7 @@ namespace GraveRobbers.Interaction
 
         void Patrol()
         {
+            if (Range.Targets.Length<4) return;
             var ghost = Range.Targets[3];
             if (!ghost) return;
             var position = ghost.transform.position;
@@ -231,7 +240,7 @@ namespace GraveRobbers.Interaction
     {
         bool TryUseMeleeGrave()
         {
-            if (!_lookGrave || !_lookGrave.TestGrave) return false;
+            if (!_lookGrave || !_lookGrave.TestGrave || !_lookGrave.Ready) return false;
             var grave = _lookGrave.TestGrave;
             if (grave.Started==0) OpenTestGraveServerRpc(grave.Index,grave.Opened>0);
             return true;
@@ -257,4 +266,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

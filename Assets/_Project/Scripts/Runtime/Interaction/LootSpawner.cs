@@ -14,6 +14,16 @@ namespace GraveRobbers.Interaction
         [SerializeField] Vector3[] spawnPositions;
 
         NetworkManager _nm;
+        MeleeRange _melee;
+
+        void Awake()
+        {
+            if (gameObject.scene.name!=GameScenes.Gameplay) return;
+            var manager = FindAnyObjectByType<NetworkManager>();
+            if (!manager) return;
+            _melee = manager.gameObject.AddComponent<MeleeRange>();
+            _melee.Register(manager);
+        }
 
         void Start()
         {
@@ -46,7 +56,22 @@ namespace GraveRobbers.Interaction
             var samples = new GameObject[spawnPositions.Length];
             var route = SeededRoute.Current;
             bool useRacks = gameObject.scene.name == GameScenes.Gameplay && route && route.gameObject.scene == gameObject.scene;
-            if (useRacks) DepartureYard.StockEquipment(route.transform);
+            if (useRacks)
+            {
+                DepartureYard.StockEquipment(route.transform);
+                foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
+                {
+                    if (!entry.Prefab || !entry.Prefab.TryGetComponent<BandageRoll>(out _)) continue;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var roll = Instantiate(entry.Prefab);
+                        DepartureYard.StockBandage(route.transform, roll.GetComponent<LootItem>(), i);
+                        roll.GetComponent<NetworkObject>().Spawn(true);
+                    }
+                    break;
+                }
+                _melee.Stock(route.transform);
+            }
             if (gameObject.scene.name == GameScenes.Gameplay)
             {
                 foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)

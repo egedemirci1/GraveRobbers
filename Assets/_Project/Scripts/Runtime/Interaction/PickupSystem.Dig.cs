@@ -82,7 +82,6 @@ namespace GraveRobbers.Interaction
             bool digging = DigPhase is >= 0 and < 1;
             var site = digging ? AimedGrave() : _lookGrave;
             if (!site || !site.isActiveAndEnabled) return false;
-#if UNITY_EDITOR
             if (site.TestGrave && site.Ready)
             {
                 var grave = site.TestGrave;
@@ -91,7 +90,6 @@ namespace GraveRobbers.Interaction
                 _prompt.Show(grave.name, "E", grave.Opened==0 ? "Tabutu aç" : "Sandığı aç");
                 return true;
             }
-#endif
             if (_displayedHits != site.Hits)
             {
                 _displayedHits = site.Hits;

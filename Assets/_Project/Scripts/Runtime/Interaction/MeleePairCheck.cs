@@ -29,6 +29,8 @@ namespace GraveRobbers.Interaction
             }
             var wood = Range.Graves[0].transform.position;
             var seal = Range.Graves[1].transform.position;
+            wood.y = seal.y = 0;
+            for (int i=0;i<8;i++) Dig(0);
             PairStepClientRpc(0,wood);
             yield return new WaitForSeconds(1);
             PairStepClientRpc(1,wood);

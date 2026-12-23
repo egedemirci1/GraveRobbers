@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -7,7 +6,6 @@ namespace GraveRobbers.Interaction
 {
     public sealed partial class MeleeRange
     {
-        const uint SickleHash = 0x47525343;
 
         sealed class SickleHandler : INetworkPrefabInstanceHandler
         {
@@ -20,17 +18,14 @@ namespace GraveRobbers.Interaction
 
         NetworkObject CreateSickle(Vector3 position,Quaternion rotation)
         {
-            var obj = new GameObject("Orak");
+            var obj = WeaponRoot("Sickle", "Orak");
             obj.SetActive(false);
             obj.layer = LayerMask.NameToLayer("Loot");
             obj.transform.SetPositionAndRotation(position,rotation);
             var box = obj.AddComponent<BoxCollider>();
             box.center = new(0,.086f,.111f);
             box.size = new(.074f,.426f,.298f);
-            var net = obj.AddComponent<NetworkObject>();
-            var serialized = new UnityEditor.SerializedObject(net);
-            serialized.FindProperty("GlobalObjectIdHash").longValue = SickleHash;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var net = obj.GetComponent<NetworkObject>();
             obj.AddComponent<Unity.Netcode.Components.NetworkTransform>();
             obj.AddComponent<Unity.Netcode.Components.NetworkRigidbody>();
             obj.AddComponent<LootItem>().ConfigureAxe();
@@ -102,4 +97,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

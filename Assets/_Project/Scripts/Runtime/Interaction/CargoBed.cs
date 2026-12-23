@@ -28,6 +28,24 @@ namespace GraveRobbers.Interaction
                 && obstacle.transform.IsChildOf(truck.transform);
         }
 
+        internal static PhysicsMaterial ConfigureSurface(Transform truck)
+        {
+            Transform root = truck.Find("VehicleCollision");
+            if (!root) return null;
+            var surface = new PhysicsMaterial("Pickup bed")
+            {
+                staticFriction = .44f,
+                dynamicFriction = .32f,
+                frictionCombine = PhysicsMaterialCombine.Minimum,
+                bounciness = 0f,
+                bounceCombine = PhysicsMaterialCombine.Minimum
+            };
+            foreach (var box in root.GetComponentsInChildren<BoxCollider>(true))
+                if (box.name is "BedFloor" or "WheelArch" or "BedRail" or "Tailgate")
+                    box.sharedMaterial = surface;
+            return surface;
+        }
+
         internal static void AlignFloor(Transform truck)
         {
             var floor = truck.Find("VehicleCollision/BedFloor");

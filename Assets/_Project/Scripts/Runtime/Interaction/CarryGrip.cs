@@ -19,6 +19,28 @@ namespace GraveRobbers.Interaction
             Quaternion rotation = Quaternion.LookRotation(-up + player.right * .48f, -forward);
             Vector3 center = (chest ? chest.position - up * .12f : player.position + up * 1.24f)
                 - forward * .23f;
+            Vector3 belt = hips ? hips.position : player.position+up*.96f;
+            if (loot.TryGetComponent<MeleeSword>(out _))
+            {
+                var blade = (-up*.80f-forward*.60f).normalized;
+                rotation = Quaternion.LookRotation(Vector3.Cross(player.right,blade),blade);
+                loot.PlaceAt(belt-player.right*.265f+forward*.13f+up*.09f,rotation);
+                return;
+            }
+            if (loot.IsMeleeTool)
+            {
+                rotation = Quaternion.LookRotation(Vector3.Cross(forward,up+player.right*.48f),up+player.right*.48f);
+                if (!loot.TryGetComponent<MeleeAxe>(out _))
+                {
+                    center = belt-forward*.19f+player.right*.135f;
+                    rotation = Quaternion.LookRotation(forward,player.right-up*.32f);
+                }
+            }
+            if (loot.IsWeapon && loot.name.StartsWith("Weapon_M1911"))
+            {
+                center = belt+player.right*.24f-up*.11f;
+                rotation = Quaternion.LookRotation(-up-forward*.12f,forward)*Quaternion.Euler(loot.carryEuler);
+            }
             Vector3 pivot = center - rotation * Vector3.Scale(box.center, loot.transform.lossyScale);
             loot.PlaceAt(pivot, rotation);
         }
@@ -53,7 +75,12 @@ namespace GraveRobbers.Interaction
                 : player.position.y + 1.46f;
             Vector3 rear = axis + forward * near;
 
-#if UNITY_EDITOR
+            if (leftHand && (loot.IsMeleeTool || loot.CanFireOneHanded))
+            {
+                EquipmentPose.OffHand(loot,left,axis,shoulders,rotation);
+                return;
+            }
+
             if (loot.TryGetComponent(out MeleeSickle sickle))
             {
                 sickle.Pose(player,rightHand,axis,shoulders);
@@ -79,7 +106,6 @@ namespace GraveRobbers.Interaction
                 axe.Pose(player, rightHand, axis, shoulders);
                 return;
             }
-#endif
             if (loot.IsGrenade)
             {
                 GrenadePose.Carry(loot, rightHand, left, axis, shoulders, rotation);

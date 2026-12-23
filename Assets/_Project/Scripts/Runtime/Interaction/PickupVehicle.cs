@@ -32,6 +32,7 @@ namespace GraveRobbers.Interaction
 
         void OnDestroy()
         {
+            if (_bedSurface) Destroy(_bedSurface);
             if (_current == this) _current = null;
         }
 
@@ -201,6 +202,7 @@ namespace GraveRobbers.Interaction
 
             BuildChassis(truck);
             CargoBed.AlignFloor(truck);
+            _bedSurface = CargoBed.ConfigureSurface(truck);
             Vector3 center = hubSum / Mathf.Max(1, _wheels.Length);
             center -= truck.InverseTransformDirection(truck.up) * 0.25f;
             _body.centerOfMass = center;
@@ -216,6 +218,7 @@ namespace GraveRobbers.Interaction
 
         void FixedUpdate()
         {
+            if (!_authority && _remote && _body) FollowRemoteBody();
             if (!_authority || _body == null)
                 return;
 
@@ -299,14 +302,6 @@ namespace GraveRobbers.Interaction
         {
             if (_body == null)
                 return;
-
-            if (!_authority && _remote)
-            {
-                float follow = 1f - Mathf.Exp(-14f * Time.deltaTime);
-                transform.SetPositionAndRotation(
-                    Vector3.Lerp(transform.position, _remotePos, follow),
-                    Quaternion.Slerp(transform.rotation, _remoteRot, follow));
-            }
 
             UpdateVisuals();
         }

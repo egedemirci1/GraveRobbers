@@ -33,6 +33,8 @@ namespace GraveRobbers.Player
             if (!IsOwner || !_localReady || !IsSeated || !cameraTransform) return;
             FollowEyes();
             BlendSeatCamera(outside, facing, seatedWeight, exiting, closing, approach);
+            if (_seatTruck && _seatTruck.TryGetComponent<GraveRobbers.Interaction.PickupEngineAudio>(out var engine))
+                cameraTransform.position += _seatTruck.TransformDirection(engine.SeatOffset) * seatedWeight;
         }
 
         void BlendSeatCamera(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting,
@@ -80,6 +82,8 @@ namespace GraveRobbers.Player
             }
         }
 
+        bool _watchingBandage;
+
         void FollowEyes()
         {
             if (cameraTransform == null)
@@ -97,6 +101,12 @@ namespace GraveRobbers.Player
             }
 
             cameraTransform.localPosition = StandingEyeOffset();
+            float focus = _pickup && _pickup.IsSpawned ? _pickup.BandageFocus : 0;
+            if (focus > 0 || _watchingBandage)
+            {
+                _watchingBandage = focus > 0;
+                cameraTransform.localRotation = Quaternion.Euler(Mathf.Lerp(_pitch, 43f, focus), 0, 0);
+            }
         }
 
         Vector3 StandingEyeOffset()
@@ -152,7 +162,7 @@ namespace GraveRobbers.Player
             // Follow only the displacement added by pickup IK, without locomotion bob.
             Vector3 offset = new Vector3(.035f * side, -.12f, .055f) * bend;
             float focusPitch = Mathf.Lerp(72f, 54f, Mathf.Sqrt(bulk));
-            if (active && _headBone && _pickupChest && _pickup && _pickup.TryGetCanGrip(out Vector3 grip))
+            if (active && _headBone && _pickupChest && _pickup && _pickup.TryGetPickupGrip(out Vector3 grip))
             {
                 // Measure only the bend added after locomotion. The chest moves less
                 // than the head, so it provides a stable base for the eye trajectory.

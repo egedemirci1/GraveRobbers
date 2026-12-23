@@ -27,6 +27,7 @@ namespace GraveRobbers.World
                 var next = _rows[z] = Row(z);
                 for (int i = 0; i < next.Length - 1; i++)
                 {
+                    if (digRoute && !cemetery && GravePit.CutRow(_land,previous[i],next[i+1])) continue;
                     Surface surface = i == 13 || i == 16 ? Surface.Road :
                         i == 12 || i == 17 ? Surface.Gravel : Surface.Turf;
                     _land.Quad(previous[i], next[i], next[i + 1], previous[i + 1], surface);
@@ -90,6 +91,8 @@ namespace GraveRobbers.World
                 Point(b + .07f, z, .018f), Point(a + .07f, z - 1, .018f), color);
         }
 
+        internal readonly System.Collections.Generic.List<Vector3> TreeBases = new();
+
         void Forest()
         {
             for (int i = 0; i < _section.Biome.trees; i++)
@@ -100,12 +103,14 @@ namespace GraveRobbers.World
                 if (distance < 11 || (_section.HasCemetery && x < 0 && Mathf.Abs(z - RouteLayout.Cemetery) < 24 && x > -48) ||
                     (_section.HasStation && z > 442 && x > 0 && x < 41)) continue;
                 if (_section.Biome.kind == BiomeKind.Farmland && Mathf.Abs(x) > 30) continue;
-                _props.Pine(SurfaceAt(x, z) - Vector3.up * .55f, _trees.Range(7, 17), _trees.Range(1.7f, 3.5f),
+                Vector3 foot = SurfaceAt(x,z);
+                TreeBases.Add(foot);
+                _props.Pine(foot - Vector3.up * .55f, _trees.Range(7, 17), _trees.Range(1.7f, 3.5f),
                     _trees.Range(0, 1) > .5f ? Surface.Pine : Surface.Fir);
             }
         }
 
-        Vector3 SurfaceAt(float x, float z)
+        internal Vector3 SurfaceAt(float x, float z)
         {
             var row = _rows[Mathf.RoundToInt(z)];
             int index = 1;
@@ -132,12 +137,12 @@ namespace GraveRobbers.World
             if (_section.HasStation) Site(parent, "Station", station, pump, -90);
             if (_section.HasCemetery && !cemetery)
             {
-                for (int i = 0; i < 6; i++)
+                if (digRoute)
+                    digRoute.NetworkManager.GetComponent<Interaction.MeleeRange>().BuildCemetery(parent,digRoute,_section.Index);
+                for (int i = 0; i < GravePit.Count; i++)
                 {
-                    Vector3 p = grave + new Vector3(-5 * (i % 2), 0, (i / 2 - 1) * 6);
-                    if (i == 0 && digRoute)
-                        DigSite.Create(parent, p, digRoute, _section.Index, palette);
-                    else
+                    Vector3 p = GravePit.Center(i);
+                    if (!digRoute)
                         _props.Box(p, new Vector3(2.6f, .3f, 1.3f), Surface.Gravel);
                     _props.Box(p - Vector3.right * 1.2f + Vector3.up * .6f,
                         new Vector3(.3f, 1.5f, 1), Surface.Stone);

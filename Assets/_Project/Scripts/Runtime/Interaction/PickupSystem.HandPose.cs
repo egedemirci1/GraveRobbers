@@ -6,9 +6,7 @@ namespace GraveRobbers.Interaction
     {
         SkinnedMeshRenderer _hands;
         int _curlL, _curlR, _triggerIndex, _shovelGrip;
-#if UNITY_EDITOR
         int _hiltGrip = -1;
-#endif
         Transform _leftFoot, _rightFoot;
         float _stride, _gait, _lowered, _stepVelocity;
 
@@ -57,9 +55,7 @@ namespace GraveRobbers.Interaction
                     if (_curlL < 0 || _curlR < 0) continue;
                     _triggerIndex = mesh.GetBlendShapeIndex("TriggerIndexR");
                     _shovelGrip = mesh.GetBlendShapeIndex("ShovelGripL");
-#if UNITY_EDITOR
                     _hiltGrip = mesh.GetBlendShapeIndex("HiltGripR");
-#endif
                     _hands = skin;
                     break;
                 }
@@ -87,14 +83,12 @@ namespace GraveRobbers.Interaction
             if (_shovelGrip >= 0)
                 _hands.SetBlendShapeWeight(_shovelGrip, l * tight);
             _hands.SetBlendShapeWeight(_curlL, driving ? 100f : l * (1f - tight));
-#if UNITY_EDITOR
             if (_hiltGrip>=0)
             {
                 bool hilt = !driving && right && right.HasHilt;
                 _hands.SetBlendShapeWeight(_hiltGrip,hilt ? r : 0);
                 if (hilt) r = 0;
             }
-#endif
             _hands.SetBlendShapeWeight(_curlR, driving ? 100f : r);
             if (_triggerIndex >= 0)
             {
@@ -107,10 +101,13 @@ namespace GraveRobbers.Interaction
         static float Curl(LootItem item, float phase, float drop)
         {
             if (!item) return 0;
-#if UNITY_EDITOR
+            if (item.TryGetComponent<BandageRoll>(out _))
+            {
+                float grip = drop >= 0 ? Mathf.InverseLerp(ReleasePhase,.52f,drop) : Mathf.InverseLerp(.3f,.48f,phase);
+                return Mathf.SmoothStep(0,58,grip);
+            }
             if (item.IsMeleeTool)
                 return 100f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.30f,.44f,phase));
-#endif
             float curl = item.leftPalm != item.rightPalm ? 90f : 0f;
             if (item.TryGetComponent<Heirloom>(out _)) curl = HeirloomGrip.Curl(item, phase);
             if (drop >= 0)
@@ -127,9 +124,10 @@ namespace GraveRobbers.Interaction
             Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1f, .74f, ReloadPhase));
 
         LootItem _lastGun;
-        bool _onBack, _supported;
-        Pose _previousGun, _fromGun;
-        float _gunTime, _supportTime;
+        bool _supported;
+        float _supportTime;
+        readonly HandTransfer _transfer = new();
+        readonly SwordSheath _sheath = new();
         Transform _supportHand;
         Quaternion _lastUpper, _lastLower, _lastPalm;
         Quaternion _fromUpper, _fromLower, _fromPalm;
@@ -167,45 +165,30 @@ namespace GraveRobbers.Interaction
         // Sample the solved pose in player space so the transition follows a moving player.
         void FinishWeaponPose(LootItem right, LootItem left, LootItem back)
         {
-            var gun = back ? back : right && right.IsWeapon ? right : null;
+            if (back && back.IsHeld.Value && back.HeldByClientId.Value == OwnerClientId)
+                CarryGrip.ApplyHolstered(transform, back);
+            else back = null;
+            _sheath.Update(transform, back);
+            FinishSupport(right, left);
+            _transfer.Apply(transform, right, left, back, NetworkManager.ServerTime.Time);
+        }
+
+        void FinishSupport(LootItem right, LootItem left)
+        {
+            var gun = right && right.IsWeapon ? right : null;
             if (!gun || !gun.IsHeld.Value || gun.HeldByClientId.Value != OwnerClientId)
             {
                 _lastGun = null;
                 return;
             }
-            bool stowed = back != null;
-            if (!stowed && IsGroundPickingUp && (CarryGrip.IsM107(gun) || gun.IsLauncher))
+            if (IsGroundPickingUp && (CarryGrip.IsM107(gun) || gun.IsLauncher))
                 SettleTriggerArm();
-            bool support = !stowed && !IsPlacing && (!left || left == gun);
-            if (stowed) CarryGrip.ApplyHolstered(transform, gun);
+            bool support = !IsPlacing && (!left || left == gun);
             bool same = gun == _lastGun;
             if (!same)
             {
-                _gunTime = _supportTime = float.NegativeInfinity;
+                _supportTime = float.NegativeInfinity;
                 _supportHand = CarryGrip.Find(transform.Find("Character"), "hand.L");
-            }
-            else if (stowed != _onBack)
-            {
-                _fromGun = _previousGun;
-                _gunTime = Time.time;
-            }
-
-            float t = Mathf.SmoothStep(0, 1, (Time.time - _gunTime) / .36f);
-            if (t < 1f)
-            {
-                var start = transform.TransformPoint(_fromGun.position);
-                var rotation = Quaternion.Slerp(transform.rotation * _fromGun.rotation, gun.transform.rotation, t);
-                var arc = (transform.right * .38f + transform.up * .24f) * Mathf.Sin(t * Mathf.PI);
-                gun.PlaceAt(Vector3.Lerp(start, gun.transform.position, t) + arc, rotation);
-                var hand = CarryGrip.Find(transform.Find("Character"), "hand.R");
-                if (hand && (!right || right == gun))
-                {
-                    float follow = stowed ? 1f - t : t;
-                    var contact = gun.transform.TransformPoint(gun.rightPalm);
-                    var wrist = contact + WeaponGrip.WristOffset(hand, -gun.transform.forward, -transform.right);
-                    WeaponGrip.FixedWrist(hand, Vector3.Lerp(hand.position, wrist, follow),
-                        Vector3.Slerp(hand.up, -gun.transform.forward, follow), -transform.right, transform.right);
-                }
             }
             if (_supportHand && !_supportHand.IsChildOf(transform)) _supportHand = null;
             if (_supportHand && same && support != _supported)
@@ -220,7 +203,6 @@ namespace GraveRobbers.Interaction
                 var lower = _supportHand.parent;
                 var upper = lower.parent;
                 float blend = Mathf.SmoothStep(0, 1, (Time.time - _supportTime) / .16f);
-                if (support && t < 1f) blend = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.45f, 1f, t));
                 if (blend < 1f && (!left || left == gun || IsGroundPickingUp))
                 {
                     upper.localRotation = Quaternion.Slerp(_fromUpper, upper.localRotation, blend);
@@ -231,10 +213,7 @@ namespace GraveRobbers.Interaction
                 _lastLower = lower.localRotation;
                 _lastPalm = _supportHand.localRotation;
             }
-            _previousGun = new Pose(transform.InverseTransformPoint(gun.transform.position),
-                Quaternion.Inverse(transform.rotation) * gun.transform.rotation);
             _lastGun = gun;
-            _onBack = stowed;
             _supported = support;
         }
     }

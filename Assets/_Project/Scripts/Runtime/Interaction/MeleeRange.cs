@@ -1,37 +1,62 @@
-#if UNITY_EDITOR
 using Unity.Netcode;
 using UnityEngine;
 
 namespace GraveRobbers.Interaction
 {
-    // Local host fixture. Nothing is serialized into MeleeTest or a player build.
+    // Gameplay weapon factory. Only explicit regression checks add the practice targets.
     public sealed partial class MeleeRange : MonoBehaviour, INetworkPrefabInstanceHandler
     {
         public LootItem Axe { get; private set; }
-        internal readonly MeleeDummy[] Targets = new MeleeDummy[4];
+        internal MeleeDummy[] Targets = System.Array.Empty<MeleeDummy>();
         readonly System.Collections.Generic.List<Material> materials = new();
 
-        const uint AxeHash = 0x47524158;
         Transform rack;
         public MeleeSession Session { get; private set; }
 
+        static GameObject Prefab(string id) => Resources.Load<GameObject>("Melee/"+id);
+
+        static GameObject WeaponRoot(string id,string label)
+        {
+            var obj = Instantiate(Prefab(id));
+            obj.name = label;
+            return obj;
+        }
+
+        internal void Register(NetworkManager manager)
+        {
+            manager.PrefabHandler.AddHandler(Prefab("Axe"),this);
+            manager.PrefabHandler.AddHandler(Prefab("Hammer"),new HammerHandler(this));
+            manager.PrefabHandler.AddHandler(Prefab("Sword"),new SwordHandler(this));
+            manager.PrefabHandler.AddHandler(Prefab("Stake"),new StakeHandler(this));
+            manager.PrefabHandler.AddHandler(Prefab("Sickle"),new SickleHandler(this));
+        }
+
+        internal void Stock(Transform route)
+        {
+            if (Axe) return;
+            void Place(NetworkObject net,float offset)
+            {
+                World.DepartureYard.StockMelee(route,net.GetComponent<LootItem>(),offset);
+                net.Spawn(true);
+            }
+            Place(CreateAxe(route.position,route.rotation),-1.70f);
+            Place(CreateHammer(route.position,route.rotation),-.94f);
+            Place(CreateSword(route.position,route.rotation),.03f);
+            Place(CreateSickle(route.position,route.rotation),.84f);
+            Place(CreateStake(route.position,route.rotation),1.35f);
+        }
+
+#if UNITY_EDITOR
         public void Prepare(NetworkManager manager)
         {
-            var spawn = new GameObject("Second player");
-            spawn.SetActive(false);
-            spawn.transform.position = new(-1.25f,.15f,0);
-            spawn.AddComponent<GraveRobbers.Networking.SpawnPoint>().EditorSetIndex(1);
-            spawn.SetActive(true);
-            manager.PrefabHandler.AddHandler(AxeHash, this);
-            manager.PrefabHandler.AddHandler(HammerHash, new HammerHandler(this));
-            manager.PrefabHandler.AddHandler(SwordHash, new SwordHandler(this));
-            manager.PrefabHandler.AddHandler(StakeHash, new StakeHandler(this));
-            manager.PrefabHandler.AddHandler(SickleHash, new SickleHandler(this));
+            Register(manager);
+            Targets = new MeleeDummy[4];
             Build();
         }
 
         System.Collections.IEnumerator Start()
         {
+            if (Targets.Length==0) yield break;
             var manager = GetComponent<NetworkManager>();
             while (manager.IsHost && manager.LocalClient.PlayerObject == null)
                 yield return null;
@@ -47,6 +72,7 @@ namespace GraveRobbers.Interaction
                 .GetComponent<NetworkObject>().Spawn(true);
         }
 
+#endif
         NetworkObject INetworkPrefabInstanceHandler.Instantiate(ulong owner, Vector3 position, Quaternion rotation)
             => CreateAxe(position, rotation);
 
@@ -60,7 +86,7 @@ namespace GraveRobbers.Interaction
             var edge = Finish(0x9caab0);
             steel.SetFloat("_Smoothness",.24f);
             edge.SetFloat("_Smoothness",.32f);
-            var axe = new GameObject("Balta");
+            var axe = WeaponRoot("Axe", "Balta");
             axe.layer = LayerMask.NameToLayer("Loot");
             axe.SetActive(false);
             var t = axe.transform;
@@ -71,10 +97,7 @@ namespace GraveRobbers.Interaction
             box.center = new(0,.205f,.041f);
             box.size = new(.068f,.65f,.282f);
             t.SetPositionAndRotation(position,rotation);
-            var net = axe.AddComponent<NetworkObject>();
-            var serialized = new UnityEditor.SerializedObject(net);
-            serialized.FindProperty("GlobalObjectIdHash").longValue = AxeHash;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var net = axe.GetComponent<NetworkObject>();
             axe.AddComponent<Unity.Netcode.Components.NetworkTransform>();
             axe.AddComponent<Unity.Netcode.Components.NetworkRigidbody>();
             Axe = axe.AddComponent<LootItem>();
@@ -176,6 +199,7 @@ namespace GraveRobbers.Interaction
         void OnDestroy()
         {
             if (grain) Destroy(grain);
+            if (testFloor) Destroy(testFloor);
             if (boards) Destroy(boards);
             foreach (var mat in materials) Destroy(mat);
         }
@@ -187,6 +211,8 @@ namespace GraveRobbers.Interaction
             || TryGetComponent<MeleeStake>(out _) || TryGetComponent<MeleeSickle>(out _);
         internal bool IsMeleeTool => TryGetComponent<MeleeAxe>(out _) || HasHilt;
         internal void ConfigureAxe() => carryType = CarryType.OneHanded;
+        internal bool InActiveHand => IsSpawned && IsHeld.Value && NetworkManager.LocalClient?.PlayerObject &&
+            NetworkManager.LocalClient.PlayerObject.TryGetComponent<PickupSystem>(out var pickup) &&
+            !pickup.ChoosingDrop && pickup.RightHeldItem == this;
     }
 }
-#endif

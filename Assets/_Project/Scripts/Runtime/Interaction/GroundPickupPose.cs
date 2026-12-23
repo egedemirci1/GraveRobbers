@@ -39,7 +39,10 @@ namespace GraveRobbers.Interaction
             return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
         }
 
-        public static Animator Prepare(Transform player, float phase, float pickupHeight)
+        public static Animator Prepare(Transform player, float phase, float pickupHeight) =>
+            Prepare(player, phase, pickupHeight, default);
+
+        internal static Animator Prepare(Transform player, float phase, float pickupHeight, CargoReach cargo)
         {
             Transform character = player.Find("Character");
             if (character == null) return null;
@@ -59,11 +62,15 @@ namespace GraveRobbers.Interaction
             Quaternion leftRot = leftFoot.rotation, rightRot = rightFoot.rotation;
             float crouch = player.TryGetComponent<GraveRobbers.Player.PlayerController>(out var mover)
                 ? mover.CrouchAmount : 0f;
-            hips.position += (-Vector3.up * .22f * (1f - crouch) + player.forward * .06f) * bend;
-            float low = Mathf.InverseLerp(.65f, .03f, pickupHeight);
-            float ground = Mathf.InverseLerp(.22f, .04f, pickupHeight);
-            hips.rotation = Quaternion.AngleAxis((42f * low + 21f * ground) * (1f - .7f * crouch) * bend, player.right) * hips.rotation;
-            spine.rotation = Quaternion.AngleAxis((38f - 5f * low) * bend, player.right) * spine.rotation;
+            if (cargo.Active) cargo.Lean(hips, spine, player.position, phase);
+            else
+            {
+                hips.position += (-Vector3.up * .22f * (1f - crouch) + player.forward * .06f) * bend;
+                float low = Mathf.InverseLerp(.65f, .03f, pickupHeight);
+                float ground = Mathf.InverseLerp(.22f, .04f, pickupHeight);
+                hips.rotation = Quaternion.AngleAxis((42f * low + 21f * ground) * (1f - .7f * crouch) * bend, player.right) * hips.rotation;
+                spine.rotation = Quaternion.AngleAxis((38f - 5f * low) * bend, player.right) * spine.rotation;
+            }
             Solve(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg,
                 HumanBodyBones.LeftFoot, left, player.forward);
             Solve(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
@@ -85,7 +92,7 @@ namespace GraveRobbers.Interaction
 
         internal static void Apply(Animator animator, LootItem loot, Vector3 start,
             Quaternion startRotation, float phase, Arms arms, PlacementContacts contacts,
-            bool leftOnly = false, bool rightOnly = false)
+            bool leftOnly = false, bool rightOnly = false, CargoReach cargo = default)
         {
             bool released = contacts != null && contacts.Released;
             Vector3 carryPosition = loot.transform.position;
@@ -97,7 +104,6 @@ namespace GraveRobbers.Interaction
             Vector3 position = Vector3.Lerp(start, carryPosition, lift)
                 + Vector3.up * (.06f * Mathf.Sin(lift * Mathf.PI));
             Quaternion rotation = Quaternion.Slerp(startRotation, carryRotation, lift);
-#if UNITY_EDITOR
             bool axe = loot.IsMeleeTool;
             bool plantedStake = axe && loot.TryGetComponent<MeleeStake>(out _) &&
                 (startRotation*Vector3.up).y<-.88f;
@@ -115,8 +121,11 @@ namespace GraveRobbers.Interaction
                     rotation = tip*rotation;
                 }
             }
-#endif
-            if (contacts == null && CargoBed.Contains(start))
+            if (cargo.Active)
+            {
+                cargo.OverRail(loot, start, startRotation, carryPosition, carryRotation, lift, out position, out rotation);
+            }
+            else if (contacts == null && CargoBed.Contains(start))
             {
                 // Lift vertically above the sides before drawing the load toward the chest.
                 float across = Ease(.25f, .8f, lift);
@@ -126,7 +135,7 @@ namespace GraveRobbers.Interaction
                     carryPosition.y, Ease(.8f, 1f, lift));
                 rotation = Quaternion.Slerp(startRotation, carryRotation, across);
             }
-            if (can)
+            if (can && !cargo.Active)
             {
                 // Raise the weight before drawing it in, then settle into the carry pose.
                 float arc = Mathf.Sin(lift * Mathf.PI);
@@ -135,10 +144,8 @@ namespace GraveRobbers.Interaction
             }
             // The local X axis points up for guns and down for tools laid on their side.
             Vector3 floorAxis = loot.IsWeapon ? Vector3.right : Vector3.zero;
-#if UNITY_EDITOR
             if (axe && !plantedStake) floorAxis = Vector3.left;
-#endif
-            if (contacts != null && !released && floorAxis != Vector3.zero)
+            if (contacts != null && !released && !cargo.Active && floorAxis != Vector3.zero)
             {
                 // Keep the lowest corner of the rotating box above its landing plane.
                 var box = loot.CarryBox;
@@ -167,10 +174,8 @@ namespace GraveRobbers.Interaction
                         Contact(left, -1, loot, animator.transform, startRotation, position,
                         rotation, carryPosition, delta, lift);
                     var r = released ? contacts.Right : leftOnly ? default(Pose) :
-#if UNITY_EDITOR
                         plantedStake ? MeleeStake.RingGrip(right,animator.transform,position,rotation,lift,phase) :
                         axe ? AxeGrip.Scoop(right,animator.transform,position,startRotation,lift,phase) :
-#endif
                         loot.OneHanded ? PalmPickup(right, loot, animator.transform, position,
                         rotation, carryPosition, delta, lift) : can ? CanContact(right, true, loot, position, rotation, phase) :
                         heirloom ? HeirloomGrip.Pickup(right, 1, loot, animator.transform,
@@ -201,24 +206,20 @@ namespace GraveRobbers.Interaction
                         MoveHand(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm,
                             HumanBodyBones.LeftHand, arms.Left, l, can ? Ease(.06f, .43f, phase) : reach,
                             leftOnly ? animator.transform.rotation * new Vector3(-.16f, -.42f, -.14f) : -Vector3.up - side,
-                            settle);
+                            settle, cargo);
                     Vector3 pole = single ? animator.transform.rotation * new Vector3(.16f, -.42f, -.14f)
                         : -Vector3.up + side;
-#if UNITY_EDITOR
                     if (axe)
                     {
                         pole = animator.transform.rotation * Vector3.Lerp(
                             new Vector3(.12f,-.35f,-.45f),new Vector3(.31f,-.48f,-.14f),lift);
                         settle = Ease(.5f,1f,lift);
                     }
-#endif
                     if (!leftOnly)
                         MoveHand(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
-                            HumanBodyBones.RightHand, arms.Right, r, reach, pole, settle);
-#if UNITY_EDITOR
+                            HumanBodyBones.RightHand, arms.Right, r, reach, pole, settle, cargo);
                     if (axe) AxeGrip.Settle(right,r,pole,reach,lift);
                     else
-#endif
                     if (loot.OneHanded)
                     {
                         Transform palm = leftOnly ? left : right;
@@ -340,7 +341,7 @@ namespace GraveRobbers.Interaction
         }
 
         static void MoveHand(Animator animator, HumanBodyBones upper, HumanBodyBones lower,
-            HumanBodyBones end, ArmFrame frame, Pose contact, float weight, Vector3 pole, float settle)
+            HumanBodyBones end, ArmFrame frame, Pose contact, float weight, Vector3 pole, float settle, CargoReach cargo)
         {
             Transform hand = animator.GetBoneTransform(end);
             Transform shoulder = animator.GetBoneTransform(upper);
@@ -360,6 +361,12 @@ namespace GraveRobbers.Interaction
             elbow.localRotation = frame.Lower;
             hand.localRotation = frame.Hand;
             Vector3 target = Vector3.Lerp(hand.position, contact.position, weight);
+            if (cargo.Reachable)
+            {
+                // Raise the wrist before extending beyond the side of the truck.
+                float arc = Ease(0f, .47f, weight) * (1f - Ease(.65f, 1f, weight));
+                target.y = Mathf.Lerp(target.y, Mathf.Max(target.y, cargo.RailHeight + .12f), arc);
+            }
             Quaternion handRot = Quaternion.Slerp(hand.rotation, contact.rotation, weight);
             Solve(animator, upper, lower, end, target, pole);
             if (settle > 0f)

@@ -13,7 +13,6 @@ namespace GraveRobbers.Interaction
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
-#if UNITY_EDITOR
             if (RightHeldItem && RightHeldItem.TryGetComponent(out MeleeSickle sickle) &&
                 !IsPlacing && !IsGroundPickingUp && SeatedIndex<0 && mouse!=null &&
                 kb?.eKey.wasPressedThisFrame!=true && kb?.gKey.wasPressedThisFrame!=true &&
@@ -50,13 +49,6 @@ namespace GraveRobbers.Interaction
                 else
                     axe.ReadPress(this,mouse,rayOrigin ? rayOrigin.forward : transform.forward);
             }
-#endif
-            // E remains contextual. G always requests a ground drop, even over another pickup.
-            if (SeatedIndex < 0 && IsHolding && kb != null && kb.gKey.wasPressedThisFrame)
-            {
-                RequestDropServerRpc();
-                return;
-            }
             if (_lookFiller != null)
             {
                 if (kb != null && kb.eKey.wasPressedThisFrame)
@@ -78,10 +70,9 @@ namespace GraveRobbers.Interaction
             }
             if (SeatedIndex < 0 && kb != null && kb.eKey.wasPressedThisFrame)
             {
-#if UNITY_EDITOR
+                if (_cargoBlocked) return;
                 if (!_lookTarget && TryUseMeleeGrave()) return;
                 if (!_lookBed && !_lookDoor && !_lookSeat && TryRecallAxe()) return;
-#endif
                 if (_lookBed)
                 {
                     if (_bedSpace && DropItem is LootItem cargoItem)
@@ -96,8 +87,6 @@ namespace GraveRobbers.Interaction
                     RequestSitServerRpc(_lookSeat.Index);
                 else if (_lookTarget != null && CanPickupItem(_lookTarget))
                     RequestPickupServerRpc(_lookTarget.NetworkObject);
-                else if (IsHolding)
-                    RequestDropServerRpc();
                 return;
             }
 
@@ -110,7 +99,9 @@ namespace GraveRobbers.Interaction
                 _heldLootRef.Value.TryGet(out NetworkObject held) && held.TryGetComponent(out LootItem item))
             {
                 Vector3 dir = rayOrigin != null ? rayOrigin.forward : transform.forward;
-                if (item.IsGrenade && SeatedIndex < 0)
+                if (item.TryGetComponent<BandageRoll>(out _) && SeatedIndex < 0)
+                    RequestBandageServerRpc(held);
+                else if (item.IsGrenade && SeatedIndex < 0)
                     RequestThrowServerRpc(held, dir);
                 else if (item.IsShovel && SeatedIndex < 0)
                     RequestDigServerRpc(held);
@@ -142,6 +133,10 @@ namespace GraveRobbers.Interaction
             }
             _serverHeld.ServerConsumeRound();
             var hit = TraceShot(shotDirection, item.transform, _serverLeftHeld);
+            var route = World.SeededRoute.Current;
+            if (route) route.AlertZombies(transform.position, 35f);
+            if (hit.collider && hit.collider.TryGetComponent<World.CemeteryZombie>(out var zombie))
+                zombie.Shoot(transform.position);
             if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
                 hit.rigidbody.AddForceAtPosition(shotDirection * 2f, hit.point, ForceMode.Impulse);
             _serverHeld.PlayShotClientRpc(OwnerClientId, hit.point, hit.normal);

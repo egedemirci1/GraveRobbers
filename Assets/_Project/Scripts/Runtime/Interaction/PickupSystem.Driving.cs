@@ -43,6 +43,9 @@ namespace GraveRobbers.Interaction
             _ignitionStart = start;
             _startingEngine = starting;
             _busyUntil = start + VehicleIgnition.Duration;
+            var truck = PickupVehicle.Current;
+            if (truck && truck.TryGetComponent<PickupEngineAudio>(out var audio))
+                audio.TurnKey(starting, IgnitionTime);
         }
 
         void TickIgnition()
@@ -102,7 +105,9 @@ namespace GraveRobbers.Interaction
             if (_driving)
             {
                 vehicle.Ignition = EngineRunning;
-                vehicle.SetInput(InTransit ? Vector2.zero : playerController.MoveAxes);
+                // Turning the key locks interactions, but the left hand and pedals remain free.
+                bool turningKey = IgnitionTime is >= 0f and < VehicleIgnition.Duration;
+                vehicle.SetInput(InTransit && !turningKey ? Vector2.zero : playerController.MoveAxes);
             }
 
             if (!_driving && !vehicle.HasAuthority)

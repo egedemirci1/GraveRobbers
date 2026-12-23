@@ -1,6 +1,6 @@
-#if UNITY_EDITOR
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Unity.Netcode;
 using GraveRobbers.Player;
 
 namespace GraveRobbers.Interaction
@@ -79,7 +79,7 @@ namespace GraveRobbers.Interaction
 
         internal bool Strike(PickupSystem player)
         {
-            if (!player.IsHost || !player.IsOwner || !item.IsHeld.Value ||
+            if (!player.IsOwner || !item.IsHeld.Value ||
                 player.RightHeldItem != item || player.SeatedIndex >= 0 ||
                 Time.time - start < Total) return false;
             if (!player.GetComponent<PlayerStamina>().TrySpendMelee(12))
@@ -87,11 +87,16 @@ namespace GraveRobbers.Interaction
                 tiredUntil = Time.time + .7f;
                 return false;
             }
+            player.SwingAxe(item.NetworkObject);
+            return true;
+        }
+
+        internal void BeginCut(PickupSystem player)
+        {
             owner = player;
             start = Time.time;
             blocked = false;
             previous = 0;
-            return true;
         }
 
         void Update()
@@ -130,7 +135,7 @@ namespace GraveRobbers.Interaction
             }
             item.PlaceAt(grip,rotation);
             AxeGrip.Carry(hand,player,grip,rotation);
-            if (castAt>=0 || pressedAt>=0 || blocked || elapsed < Windup || previous >= 1 || !owner || !owner.IsHost) return;
+            if (castAt>=0 || pressedAt>=0 || blocked || elapsed < Windup || previous >= 1 || !owner || !owner.IsServer) return;
             // Sample skipped portions of the arc too, even at low frame rates.
             while (previous < progress && !blocked)
             {
@@ -149,7 +154,7 @@ namespace GraveRobbers.Interaction
                         session.Returning ? "Balta geri dönüyor" : "E  ·  Baltayı çağır");
                 return;
             }
-            if (item.HeldByClientId.Value!=item.NetworkManager.LocalClientId) return;
+            if (!item.InActiveHand) return;
             GUI.Box(new Rect(Screen.width/2-190,Screen.height-95,380,46),
                 Time.time < tiredUntil ? "Yetersiz stamina" :
                 HeldSeconds >= HoldThreshold ? "Fırlatma hazır  ·  Sol tuşu bırak\nSağ tık  ·  İptal" :
@@ -160,15 +165,35 @@ namespace GraveRobbers.Interaction
 
     public partial class PickupSystem
     {
+        internal void SwingAxe(NetworkObjectReference expected) => AxeCutServerRpc(expected);
+
+        [ServerRpc]
+        void AxeCutServerRpc(NetworkObjectReference expected)
+        {
+            if (InTransit || IsPlacing || IsPouring || SeatedIndex>=0 || !_serverHeld ||
+                !expected.TryGet(out var net) || net!=_serverHeld.NetworkObject ||
+                !_serverHeld.IsHeld.Value || _serverHeld.HeldByClientId.Value!=OwnerClientId ||
+                !_serverHeld.TryGetComponent(out MeleeAxe axe) || axe.Swinging) return;
+            axe.BeginCut(this);
+            AxeCutClientRpc(expected);
+        }
+
+        [ClientRpc]
+        void AxeCutClientRpc(NetworkObjectReference expected)
+        {
+            if (!IsServer && expected.TryGet(out var net) && net.TryGetComponent(out MeleeAxe axe))
+                axe.BeginCut(this);
+        }
+
         internal void CheckAxeContact(float phase, out bool blocked)
         {
             blocked = false;
-            var aim = rayOrigin ? rayOrigin : transform;
-            var dir = aim.rotation * Quaternion.Euler(Mathf.Lerp(-13,13,phase),
+            var aim = playerController.DigSight();
+            var dir = Quaternion.LookRotation(aim.direction) * Quaternion.Euler(Mathf.Lerp(-13,13,phase),
                 Mathf.Lerp(26,-26,phase),0) * Vector3.forward;
             RaycastHit nearest = default;
             float distance = float.PositiveInfinity;
-            foreach (var hit in Physics.SphereCastAll(aim.position,.105f,dir,1.36f,
+            foreach (var hit in Physics.SphereCastAll(aim.origin,.105f,dir,1.36f,
                          Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
             {
                 if (hit.transform.IsChildOf(transform) || hit.distance >= distance) continue;
@@ -177,8 +202,9 @@ namespace GraveRobbers.Interaction
             }
             if (!nearest.collider) return;
             blocked = true;
+            if (nearest.collider.TryGetComponent<World.CemeteryZombie>(out var zombie))
+                zombie.TakeHit(transform.position,40);
             if (nearest.collider.TryGetComponent(out MeleeDummy dummy)) dummy.Hit();
         }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using GraveRobbers.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -117,6 +116,20 @@ namespace GraveRobbers.Interaction
                     solid,QueryTriggerInteraction.Ignore) || ground.normal.y<.75f) return;
                 center = ground.point;
                 ImpactClientRpc(center,true,wielder.OwnerClientId);
+                var route = World.SeededRoute.Current;
+                if (route)
+                {
+                    foreach (var zombie in route.ActiveZombies)
+                    {
+                        if (!zombie || !zombie.isActiveAndEnabled || zombie.Dead) continue;
+                        float range = Vector3.Distance(zombie.transform.position,center);
+                        if (range>Radius) continue;
+                        if (Physics.Linecast(center+Vector3.up*.25f,zombie.transform.position+Vector3.up*.7f,
+                            out var obstruction,solid,QueryTriggerInteraction.Ignore) &&
+                            obstruction.transform!=zombie.transform && !obstruction.transform.IsChildOf(actor)) continue;
+                        zombie.TakeHit(center,Mathf.RoundToInt(Mathf.Lerp(100,42,range/Radius)));
+                    }
+                }
                 for (int i=0;i<Range.Targets.Length;i++)
                 {
                     var dummy = Range.Targets[i];
@@ -141,6 +154,8 @@ namespace GraveRobbers.Interaction
                     contact = hit;
                 }
                 if (!contact.collider) return;
+                if (contact.collider.TryGetComponent<World.CemeteryZombie>(out var enemy))
+                    enemy.TakeHit(actor.position,65);
                 if (contact.collider.TryGetComponent(out MeleeDummy direct))
                     DamageClientRpc(System.Array.IndexOf(Range.Targets,direct),65);
                 ImpactClientRpc(contact.point,false,wielder.OwnerClientId);
@@ -193,7 +208,7 @@ namespace GraveRobbers.Interaction
 
         void OnGUI()
         {
-            if (!IsSpawned || !item.IsHeld.Value || item.HeldByClientId.Value!=NetworkManager.LocalClientId) return;
+            if (!IsSpawned || !item.InActiveHand) return;
             string special = !Unlocked ? "Kilitli  ·  Yaldızlı sandık" : Now<ready ?
                 $"Yer Sarsıntısı  ·  {ready-Now:0.0} sn" : "Sol tuşu basılı tut  ·  Yer Sarsıntısı";
             if (pressedAt>=0 && Unlocked && Now>=ready)
@@ -233,4 +248,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

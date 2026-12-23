@@ -210,6 +210,16 @@ namespace GraveRobbers.Player
 
         void LateUpdate()
         {
+            if (IsSpawned && _pickup && _pickup.IsDead)
+            {
+                if (_visual)
+                {
+                    float fall = _pickup.DeathFall;
+                    _visual.localRotation = Quaternion.Euler(-88f * fall, 0, 0);
+                    _visual.localPosition = Vector3.up * (.16f * fall);
+                }
+                return;
+            }
             if (IsSpawned && !IsOwner)
             {
                 AdvanceCrouch(_crouching.Value && (!_pickup || _pickup.SeatedIndex < 0));
@@ -247,6 +257,37 @@ namespace GraveRobbers.Player
             if (_walkAnimation == null)
                 _walkAnimation = GetComponent<PlayerWalkAnimation>();
             _walkAnimation?.SetLocomotion(_animSpeed.Value, _animSprint.Value, _animGrounded.Value);
+        }
+
+        internal void SetDead(bool dead)
+        {
+            if (_blocker) _blocker.enabled = !dead;
+            if (_controller) _controller.enabled = false;
+            _velocity = Vector3.zero;
+            _jumpQueued = _sprinting = false;
+            MoveAxes = Vector2.zero;
+            if (IsOwner)
+            {
+                _crouching.Value = false;
+                _animSpeed.Value = 0;
+                _animSprint.Value = false;
+                _animGrounded.Value = true;
+                _walkAnimation?.SetLocomotion(0, false, true);
+            }
+            SetCrouchAmount(0);
+            if (dead) return;
+
+            if (_visual) _visual.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            ApplySpawnByIndex(_spawnIndex.Value);
+            if (!IsOwner) return;
+            _controller.enabled = true;
+            if (_blocker) Physics.IgnoreCollision(_controller, _blocker, true);
+            if (TryGetComponent<Unity.Netcode.Components.NetworkTransform>(out var sync) && sync.CanCommitToTransform)
+                sync.Teleport(transform.position, transform.rotation, transform.localScale);
+            _pitch = 0;
+            PublishLookPitch();
+            if (cameraTransform) cameraTransform.localRotation = Quaternion.identity;
+            _stamina?.RestoreAfterDeath();
         }
 
         void ApplySpawnByIndex(int index)

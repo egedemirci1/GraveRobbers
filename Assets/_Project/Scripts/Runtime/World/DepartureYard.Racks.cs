@@ -70,9 +70,20 @@ namespace GraveRobbers.World
                     case "Weapon_RGD-5": Place(route,item,1,.58f,false,false); break;
                     case "Weapon_Smoke": Place(route,item,1,1.46f,false,false); break;
                     case "Tool_Shovel": Place(route,item,2,-.62f,false,false,90); break;
-                    case "FuelCan": Place(route,item,2,1.28f,false,false); break;
+                    case "FuelCan": Place(route,item,2,1.83f,false,false); break;
                 }
             }
+        }
+
+        internal static void StockBandage(Transform route, LootItem item, int slot) =>
+            Place(route,item,2,.32f+slot*.24f,false,false);
+
+        internal static void StockMelee(Transform route, LootItem item, float offset)
+        {
+            var box = item.CarryBox;
+            var rotation = route.rotation * Quaternion.Euler(0,0,-90);
+            var center = route.TransformPoint(Bay(2)+offset,ShelfHeight+box.size.x*.5f+.006f,ShelfZ-25);
+            item.PlaceAt(center-rotation*box.center,rotation);
         }
 
         internal static void StockSample(Transform route, LootItem item, int slot)

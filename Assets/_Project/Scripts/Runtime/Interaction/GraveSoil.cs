@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -36,7 +35,7 @@ namespace GraveRobbers.Interaction
             float coarse = Noise(x,z,3.6f);
             float grit = Noise(x,z,13)*.053f + Noise(x,z,30)*.026f;
             float edge = outside/(.48f+.22f*Noise(x,z,2)+.11f*coarse);
-            float mound = .556f+.093f*coarse+grit+.085f*Mathf.Max(0,1-x*x-z*z*4);
+            float mound = .16f+.068f*coarse+grit+.085f*Mathf.Max(0,1-x*x-z*z*4);
             mound *= 1-Mathf.SmoothStep(0,1,edge);
             float removal = Mathf.Clamp01((shown/8f-.5f-.36f*x-.18f*Noise(x,z,2.4f)) * 4 + .5f);
             if (shown==0) removal = 0;
@@ -142,4 +141,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

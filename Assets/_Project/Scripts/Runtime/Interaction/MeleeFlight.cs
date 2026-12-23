@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using UnityEngine;
 using Unity.Netcode;
 using GraveRobbers.Player;
@@ -125,7 +124,9 @@ namespace GraveRobbers.Interaction
         {
             flying = false;
             var dummy = hit.collider.GetComponent<MeleeDummy>();
-            var cue = hit.collider is CharacterController || (dummy && dummy.name=="Canlı") ? AxeCue.Target :
+            var zombie = hit.collider.GetComponent<World.CemeteryZombie>();
+            if (zombie) zombie.TakeHit(origin,hit.point.y-zombie.transform.position.y>1.48f ? 150 : 85);
+            var cue = zombie || hit.collider is CharacterController || (dummy && dummy.name=="Canlı") ? AxeCue.Target :
                 dummy && dummy.name=="Metal" ? AxeCue.Metal :
                 dummy && dummy.name=="Ahşap" ? AxeCue.Wood : AxeCue.Dirt;
             session.FeedbackClientRpc(cue,hit.point,hit.normal,session.Caller.Value);
@@ -235,4 +236,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

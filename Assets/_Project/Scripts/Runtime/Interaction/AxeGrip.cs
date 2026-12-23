@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using UnityEngine;
 
 namespace GraveRobbers.Interaction
@@ -123,4 +122,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

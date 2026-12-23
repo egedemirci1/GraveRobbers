@@ -46,8 +46,18 @@ namespace GraveRobbers.Interaction
         float _stepDistance, _stepApplied;
         public bool IsGroundPickingUp => IsSpawned && _pickupStart >= 0 &&
             NetworkManager.ServerTime.Time < _pickupStart + GroundPickupTime;
-        internal bool TryGetCanGrip(out Vector3 grip)
+        internal bool TryGetPickupGrip(out Vector3 grip)
         {
+            if (IsPlacing && _bedReach.Active)
+            {
+                grip = _bedReach.Contact;
+                return true;
+            }
+            if (IsGroundPickingUp && !IsPlacing && _cargoReach.Active)
+            {
+                grip = _cargoReach.Contact;
+                return true;
+            }
             var can = IsPlacing ? _placing : IsGroundPickingUp ? _pickupAnimationItem : null;
             grip = default;
             if (!can || !can.fuelCan) return false;
@@ -58,8 +68,7 @@ namespace GraveRobbers.Interaction
         }
         bool IsReloading => IsSpawned && _reloadStart.Value >= 0 &&
             NetworkManager.ServerTime.Time < _reloadStart.Value + ReloadDuration;
-        bool InTransit => NetworkManager.ServerTime.Time < _busyUntil || IsReloading;
-
+        bool InTransit => IsDead || Treating || NetworkManager.ServerTime.Time < _busyUntil || IsReloading;
 
         LootItem _lookTarget;
         LootItem _pickupAnimationItem;
@@ -104,7 +113,7 @@ namespace GraveRobbers.Interaction
         internal LootItem LeftHeldItem => TryResolveItem(_leftHeldLootRef.Value, out NetworkObject obj)
             && obj.TryGetComponent(out LootItem item) ? item : null;
 
-        internal LootItem DropItem => LeftHeldItem && LeftHeldItem != HeldItem ? LeftHeldItem : HeldItem;
+        internal LootItem DropItem => HeldItem;
 
         internal bool IsSingleHandWeapon(LootItem item) => item && item.IsWeapon &&
             HeldItem == item && LeftHeldItem && LeftHeldItem != item;
@@ -161,6 +170,7 @@ namespace GraveRobbers.Interaction
 
             if (IsOwner)
                 EnsureHud();
+            BeginLife();
             if (IsOwner && !IsServer)
                 RequestVehicleSnapshotServerRpc();
 
@@ -177,6 +187,7 @@ namespace GraveRobbers.Interaction
         public override void OnNetworkDespawn()
         {
             PickupEngineAudio.SetDriver(this, false);
+            EndLife();
             ClearDigStroke();
             EndPour();
             _heldLootRef.OnValueChanged -= OnHeldChanged;
@@ -249,7 +260,7 @@ namespace GraveRobbers.Interaction
 
         void LateUpdate()
         {
-            if (!CanResolveItems) return;
+            if (!CanResolveItems || IsDead) return;
             LootItem rightItem = RightHeldItem;
             LootItem leftItem = LeftHeldItem;
             LootItem holstered = HolsteredWeapon;
@@ -283,7 +294,7 @@ namespace GraveRobbers.Interaction
             {
                 float phase = loot.IsShovel ? DigPhase : -1f;
                 var pose = pickupPhase < 1f ? GroundPickupPose.Prepare(transform, pickupPhase,
-                    _pickupPosition.y - transform.position.y) : null;
+                    _pickupPosition.y - transform.position.y, _cargoReach) : null;
                 var arms = GroundPickupPose.CaptureArms(pose);
                 bool singleHandWeapon = IsSingleHandWeapon(rightItem);
                 if (pickupPhase < 1f)
@@ -303,7 +314,9 @@ namespace GraveRobbers.Interaction
                 if (pickupPhase < 1f)
                 {
                     GroundPickupPose.Apply(pose, loot, _pickupPosition, _pickupRotation, pickupPhase, arms, null,
-                        loot == leftItem && loot != rightItem, singleHandWeapon && loot == rightItem);
+                        loot == leftItem && loot != rightItem, singleHandWeapon && loot == rightItem, _cargoReach);
+                    if (_cargoReach.Active && pose && loot.OneHanded && loot == rightItem && !leftItem)
+                        _cargoReach.Brace(pose.GetBoneTransform(HumanBodyBones.LeftHand), transform, pickupPhase);
                     PoseOtherHand(loot, rightItem, leftItem);
                 }
                 else if (_pickupStart >= 0)
@@ -314,10 +327,9 @@ namespace GraveRobbers.Interaction
             }
             FinishWeaponPose(rightItem, leftItem, holstered);
             AnimateThrow();
-#if UNITY_EDITOR
             PoseAxeRelease();
             PoseRecall();
-#endif
+            PoseBandage(rightItem);
             if (IsOwner && playerController != null)
             {
                 playerController.KeepDigViewClear(carrying && loot.IsShovel ? DigPhase : -1f);
@@ -342,7 +354,7 @@ namespace GraveRobbers.Interaction
 
         void Update()
         {
-            if (!CanResolveItems) return;
+            if (!CanResolveItems || TickLife()) return;
             if (IsSpawned) TickPour();
             if (IsSpawned && IsServer)
             {
@@ -362,7 +374,7 @@ namespace GraveRobbers.Interaction
             bool exiting = HandleSeatExit();
             UpdatePrompt();
 
-            if (!exiting && !InTransit && !IsPouring && _leaving < 0 && NetworkManager.ServerTime.Time >= _doorUntil)
+            if (!EquipmentInput() && !exiting && !InTransit && !IsPouring && _leaving < 0 && NetworkManager.ServerTime.Time >= _doorUntil)
                 HandleInput();
         }
 
@@ -379,6 +391,9 @@ namespace GraveRobbers.Interaction
 
         readonly NetworkVariable<double> _reloadStart = new(-1d);
         readonly NetworkVariable<bool> _engineOn = new(false);
+        readonly NetworkVariable<byte> _health = new(MaxHealth);
+        readonly NetworkVariable<double> _respawnAt = new(-1);
+        readonly NetworkVariable<double> _bandageStart = new(-1);
 
     }
 }

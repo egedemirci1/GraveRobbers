@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -231,4 +230,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

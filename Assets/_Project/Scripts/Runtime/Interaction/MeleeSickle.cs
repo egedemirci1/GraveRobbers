@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using GraveRobbers.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -27,6 +26,7 @@ namespace GraveRobbers.Interaction
         bool Unlocked => Range && Range.Session && Range.Session.HarvestUnlocked;
         bool Harvest => Now<activated.Value+8 && item.IsHeld.Value &&
             item.HeldByClientId.Value==beneficiary.Value;
+        internal bool Swinging => IsSpawned && Phase < .42f;
         float Phase => (float)(Now-started)*speed;
 
         void Awake()
@@ -155,6 +155,11 @@ namespace GraveRobbers.Interaction
                 nearest = hit.distance;
                 contact = hit.collider;
             }
+            if (contact && contact.TryGetComponent<World.CemeteryZombie>(out var zombie))
+            {
+                zombie.TakeHit(attacker.transform.position,25);
+                return true;
+            }
             if (!contact || !contact.TryGetComponent(out MeleeDummy victim) || victim.Health<=0) return false;
             int index = System.Array.IndexOf(Range.Targets,victim);
             if (index<0) return false;
@@ -199,7 +204,7 @@ namespace GraveRobbers.Interaction
 
         void OnGUI()
         {
-            if (!IsSpawned || !item.IsHeld.Value || item.HeldByClientId.Value!=NetworkManager.LocalClientId) return;
+            if (!IsSpawned || !item.InActiveHand) return;
             var player = NetworkManager.LocalClient.PlayerObject;
             if (!player) return;
             float hp = player.GetComponent<PickupSystem>().TestHealth;
@@ -242,4 +247,3 @@ namespace GraveRobbers.Interaction
         }
     }
 }
-#endif

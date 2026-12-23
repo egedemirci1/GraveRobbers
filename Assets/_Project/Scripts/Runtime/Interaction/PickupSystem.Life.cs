@@ -1,0 +1,96 @@
+using GraveRobbers.Player;
+using UnityEngine;
+
+namespace GraveRobbers.Interaction
+{
+    public partial class PickupSystem
+    {
+        const byte MaxHealth = 100;
+        const float RespawnDelay = 5;
+        LifeHud _lifeHud;
+
+        public int Health => _health.Value;
+        public bool IsDead => Health == 0;
+        float RespawnRemaining => Mathf.Max(0, (float)(_respawnAt.Value - NetworkManager.ServerTime.Time));
+        internal float DeathFall => Mathf.SmoothStep(0, 1, (RespawnDelay - RespawnRemaining) / .65f);
+
+        void BeginLife()
+        {
+            if (IsServer)
+            {
+                _health.Value = MaxHealth;
+                _respawnAt.Value = -1;
+                _bandageStart.Value = -1;
+            }
+            if (IsOwner) _lifeHud = new LifeHud(_hudRoot.transform);
+            _health.OnValueChanged += HealthChanged;
+            if (IsDead) HealthChanged(MaxHealth, 0);
+        }
+
+        void EndLife()
+        {
+            CancelDropChoice();
+            _picker = null;
+            _sheath.Release();
+            _transfer.Reset();
+            _health.OnValueChanged -= HealthChanged;
+            _lifeHud?.Release();
+            _lifeHud = null;
+        }
+
+        internal void TakeZombieHit()
+        {
+            if (!IsServer || !IsSpawned || IsDead || SeatedIndex >= 0) return;
+            if (TryGetComponent<PlayerStamina>(out var stamina)) stamina.ZombieHitClientRpc();
+            byte next = (byte)Mathf.Max(0, Health - 25);
+            if (next == 0)
+            {
+                _bandageStart.Value = -1;
+                _respawnAt.Value = NetworkManager.ServerTime.Time + RespawnDelay;
+                ClearDigStroke();
+                _digStart.Value = _reloadStart.Value = -1;
+                _reloadItem = null;
+                // Clear all three slots together so the back weapon cannot move into a free hand.
+                ReleaseOnDespawn();
+            }
+            _health.Value = next;
+        }
+
+        void HealthChanged(byte before, byte after)
+        {
+            if (IsOwner && after < before) _lifeHud.Hit();
+            if (before != 0 && after != 0) return;
+            if (after == 0)
+            {
+                _sheath.Release();
+                _transfer.Reset();
+                EndPour();
+                _planting = null;
+                _placing = _handoffItem = _pickupAnimationItem = null;
+                _pickupStart = -1;
+                _busyUntil = 0;
+                if (IsOwner)
+                {
+                    CancelDropChoice();
+                    ClearHighlight();
+                    _prompt.Hide();
+                    _prompt.SetExitHint(false);
+                    _reticle.Set(AimCue.Hidden);
+                }
+            }
+            if (playerController) playerController.SetDead(after == 0);
+        }
+
+        bool TickLife()
+        {
+            if (IsServer && Treating) TickBandage();
+            if (IsServer && IsDead && NetworkManager.ServerTime.Time >= _respawnAt.Value)
+            {
+                _health.Value = MaxHealth;
+                _respawnAt.Value = -1;
+            }
+            if (IsOwner) _lifeHud.Draw(Health, IsDead ? RespawnRemaining : 0);
+            return IsDead;
+        }
+    }
+}

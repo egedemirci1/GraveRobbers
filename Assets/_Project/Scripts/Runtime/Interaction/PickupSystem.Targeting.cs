@@ -12,6 +12,7 @@ namespace GraveRobbers.Interaction
         bool _nearGround;
         bool _lookingAtExit;
         bool _lookingAtIgnition;
+        bool _cargoBlocked;
 
         void UpdateLookTarget()
         {
@@ -19,6 +20,7 @@ namespace GraveRobbers.Interaction
             VehicleSeatRig.Ensure();
             PickupVehicle.Ensure();
             LootItem nextLoot = null;
+            _cargoBlocked = false;
             VehicleDoor nextDoor = null;
             VehicleSeat nextSeat = null;
             RaycastHit hit = default;
@@ -87,8 +89,12 @@ namespace GraveRobbers.Interaction
                 if (nextDoor == null && nextSeat == null && SeatedIndex < 0 && hit.distance <= PickupRayRange && ((lootMask.value & (1 << hit.collider.gameObject.layer)) != 0))
                 {
                     nextLoot = hit.collider.GetComponentInParent<LootItem>();
-                    if (nextLoot != null && (!CanPickupItem(nextLoot) || !IsWithinReach(nextLoot)))
+                    if (nextLoot && !CanPickupItem(nextLoot)) nextLoot = null;
+                    if (nextLoot && !IsWithinReach(nextLoot))
+                    {
+                        _cargoBlocked = CargoBed.Contains(hit.point);
                         nextLoot = null;
+                    }
                 }
             }
 
@@ -113,14 +119,13 @@ namespace GraveRobbers.Interaction
             _lookDoor = nextDoor;
             _doorReachable = reachable;
             _lookSeat = nextSeat;
-            UpdateBedTarget(hit);
+            if (_cargoBlocked) _lookBed = false;
+            else UpdateBedTarget(hit);
         }
 
         static void HighlightTarget(LootItem item, bool active)
         {
-#if UNITY_EDITOR
             if (item.IsMeleeTool) return;
-#endif
             if (item.TryGetComponent(out Heirloom collectible)) collectible.Highlight(active);
             else item.SetHighlight(active);
         }

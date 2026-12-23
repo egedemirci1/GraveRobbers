@@ -55,7 +55,7 @@ namespace GraveRobbers.Player
 
         void Update()
         {
-            if (!_localReady || !CanPublishMovement)
+            if (!_localReady || !CanPublishMovement || (_pickup && _pickup.IsDead))
                 return;
 
             // Esc bakışı kapatmaz; cursor oyun sırasında kilitli kalır.
@@ -102,7 +102,7 @@ namespace GraveRobbers.Player
 
         void HandleLook()
         {
-            if (cameraTransform == null)
+            if (cameraTransform == null || (_pickup && _pickup.ChoosingDrop))
                 return;
 
             UpdateWeaponView();

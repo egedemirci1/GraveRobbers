@@ -46,7 +46,24 @@ namespace GraveRobbers.Player
 
         public float Normalized => maxStamina <= 0.01f ? 0f : _stamina / maxStamina;
         public bool CanSprint => !_exhausted && _stamina > 0.5f;
-#if UNITY_EDITOR
+
+        [ClientRpc]
+        internal void ZombieHitClientRpc()
+        {
+            if (!IsOwner) return;
+            _stamina = Mathf.Max(0, _stamina - 35f);
+            _regenDelayLeft = Mathf.Max(regenDelay, 1.5f);
+            if (_stamina <= .5f) _exhausted = true;
+        }
+        internal void RestoreAfterDeath()
+        {
+            if (!IsOwner) return;
+            _stamina = maxStamina;
+            _regenDelayLeft = _effect = 0;
+            _exhausted = false;
+            ApplyVisual(0);
+        }
+
         internal bool CanSpendMelee(float cost) => IsOwner && !_exhausted && _stamina>=cost;
         internal bool TrySpendMelee(float cost)
         {
@@ -56,7 +73,6 @@ namespace GraveRobbers.Player
             _exhausted = _stamina <= .5f;
             return true;
         }
-#endif
 
         void Awake()
         {
