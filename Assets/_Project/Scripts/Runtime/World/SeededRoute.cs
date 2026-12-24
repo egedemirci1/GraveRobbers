@@ -127,6 +127,11 @@ namespace GraveRobbers.World
                 }
                 yard[(int)Surface.Light] = _yardLamp;
                 new DepartureYard().Build(root.transform, yard);
+                if (Application.isPlaying && NetworkManager.TryGetComponent<Interaction.MeleeRange>(out var range))
+                {
+                    Interaction.YardChest.Build(root.transform,range,1,7f);
+                    Interaction.YardChest.Build(root.transform,range,2,8f);
+                }
             }
             var builder = new RouteBuilder(layout);
             builder.Build(root.transform, Palette(biome),

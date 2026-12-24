@@ -23,6 +23,10 @@ namespace GraveRobbers.World
             Perimeter();
             PowerLine();
             RackLights(parent);
+            Block(7.5f,.58f,4.8f,2.12f,.1f,.78f,Bark);
+            Trim(7.5f,.58f,4.405f,2.12f,.026f,.012f,Gold);
+            foreach (float x in new[]{6.65f,8.35f})
+                Block(x,.265f,4.8f,.16f,.53f,.66f,Roof);
 
             // Direct children follow the same cleanup path as other streamed meshes.
             int first = parent.childCount;

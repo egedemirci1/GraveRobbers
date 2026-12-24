@@ -27,6 +27,8 @@ namespace GraveRobbers.Interaction
         readonly NetworkVariable<double> extraCover = new(), extraChest = new();
         readonly NetworkVariable<bool> extraPaid = new();
         readonly NetworkVariable<uint> testPlots = new();
+        readonly NetworkVariable<double> yardAxe = new(), yardSword = new();
+        readonly NetworkVariable<NetworkObjectReference> yardAxeReader = new(), yardSwordReader = new();
         internal bool ExtraPaid => extraPaid.Value;
         internal bool HarvestUnlocked => harvest.Value;
         AxeSkillCard sickleCard;
@@ -89,7 +91,8 @@ namespace GraveRobbers.Interaction
 
         internal bool Reading(PickupSystem player)
         {
-            return (!Unlocked && Started(1)>0 && cardReader.Value.TryGet(out var a,NetworkManager) && a==player.NetworkObject)
+            return ReadingYard(player,1) || ReadingYard(player,2)
+                || (!Unlocked && Started(1)>0 && cardReader.Value.TryGet(out var a,NetworkManager) && a==player.NetworkObject)
                 || (!HarvestUnlocked && Started(4)>0 && sickleReader.Value.TryGet(out var d,NetworkManager) && d==player.NetworkObject)
                 || (!LungeUnlocked && Started(2)>0 && swordReader.Value.TryGet(out var c,NetworkManager) && c==player.NetworkObject)
                 || (!QuakeUnlocked && Started(3)>0 && hammerReader.Value.TryGet(out var b,NetworkManager) && b==player.NetworkObject);
@@ -125,6 +128,8 @@ namespace GraveRobbers.Interaction
             }
             Patrol();
             if (!IsServer) return;
+            FinishYard(1,now);
+            FinishYard(2,now);
             for (int i=0;i<Range.Graves.Length;i++)
             {
                 if (!Range.Graves[i] || paid[i] || Started(i)<=0 || now<Started(i)+Range.Graves[i].Duration) continue;

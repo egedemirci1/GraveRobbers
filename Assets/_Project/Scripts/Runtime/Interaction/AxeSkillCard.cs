@@ -24,14 +24,16 @@ namespace GraveRobbers.Interaction
         bool left;
         static readonly int Burn = Shader.PropertyToID("_Burn");
 
-        internal void Init(MeleeSession owner, PickupSystem player, double timestamp)
+        bool inYard;
+        internal void Init(MeleeSession owner, PickupSystem player, double timestamp, YardChest yard = null)
         {
             session = owner;
             reader = player;
             start = timestamp;
             var grave = GetComponent<MeleeGrave>();
-            graveIndex = grave.Index;
-            chest = grave.Chest;
+            inYard = yard;
+            graveIndex = yard ? yard.Skill : grave.Index;
+            chest = yard ? yard.Model : grave.Chest;
             controller = reader.GetComponent<PlayerController>();
             left = reader.RightHeldItem || !reader.LeftHeldItem;
             hand = CarryGrip.Find(reader.transform.Find("Character"),left ? "hand.L" : "hand.R");
@@ -68,7 +70,8 @@ namespace GraveRobbers.Interaction
         void LateUpdate()
         {
             if (!session || !session.IsSpawned || !reader || !reader.IsSpawned ||
-                !session.NetworkManager || !session.NetworkManager.IsListening || session.Started(graveIndex)!=start)
+                !session.NetworkManager || !session.NetworkManager.IsListening ||
+                (inYard ? session.YardStart(graveIndex) : session.Started(graveIndex))!=start)
             {
                 Destroy(this);
                 return;
@@ -93,7 +96,7 @@ namespace GraveRobbers.Interaction
             float tilt = Mathf.Sin((time-Inspect)*3.6f)*inspect;
 
             // Rest beside the watch during the latch motion and follow the sealed chest's lift.
-            float offset = graveIndex is 2 or 3 ? -.093f : 0;
+            float offset = !inYard && (graveIndex is 2 or 3) ? -.093f : 0;
             Vector3 rest = chest.transform.TransformPoint(offset,GraveChest.Bed+.002f,0);
             Vector3 origin = Vector3.Lerp(rest,transform.TransformPoint(0,.646f,-.035f),rise);
             Quaternion face = Quaternion.LookRotation((origin-eye).normalized,Vector3.up);

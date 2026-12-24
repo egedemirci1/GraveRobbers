@@ -67,7 +67,7 @@ namespace GraveRobbers.Interaction
                 return;
             }
             UpdateReticle();
-            if (ShowGravePrompt()) return;
+            if (ShowYardChest() || ShowGravePrompt()) return;
             if (_cargoBlocked)
             {
                 _reticle.Set(AimCue.Blocked);

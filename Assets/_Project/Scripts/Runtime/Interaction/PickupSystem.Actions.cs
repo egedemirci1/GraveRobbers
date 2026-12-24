@@ -71,6 +71,11 @@ namespace GraveRobbers.Interaction
             if (SeatedIndex < 0 && kb != null && kb.eKey.wasPressedThisFrame)
             {
                 if (_cargoBlocked) return;
+                if (_yardChest)
+                {
+                    OpenYardServerRpc(_yardChest.Skill);
+                    return;
+                }
                 if (!_lookTarget && TryUseMeleeGrave()) return;
                 if (!_lookBed && !_lookDoor && !_lookSeat && TryRecallAxe()) return;
                 if (_lookBed)
