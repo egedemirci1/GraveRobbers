@@ -21,6 +21,7 @@ namespace GraveRobbers.World
         internal void RegisterWatch(int plot, NetworkObject watch)
         {
             if (!IsServer || !watch || !watch.IsSpawned) return;
+            if (watch.TryGetComponent<LootItem>(out var loot)) loot.RewardPlot = plot;
             if (plot == 0) oldWatch.Value = watch;
             if (plot == 2) silverWatch.Value = watch;
         }

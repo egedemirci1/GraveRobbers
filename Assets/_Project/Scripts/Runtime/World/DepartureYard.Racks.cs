@@ -1,4 +1,4 @@
-using GraveRobbers.Interaction;
+﻿using GraveRobbers.Interaction;
 using UnityEngine;
 using static GraveRobbers.World.Surface;
 
@@ -78,8 +78,21 @@ namespace GraveRobbers.World
         internal static void StockBandage(Transform route, LootItem item, int slot) =>
             Place(route,item,2,.32f+slot*.24f,false,false);
 
+        internal static void StockAntiseptic(Transform route,LootItem item,int slot) =>
+            Place(route,item,2,1.38f+slot*.27f,false,false);
+
+        internal static void StockSuture(Transform route,LootItem item) =>
+            Place(route,item,2,1.90f,false,false);
+
+        internal static void StockInjector(Transform route,LootItem item) =>
+            Place(route,item,2,1.95f,true,false);
+
+        internal static void StockPainkiller(Transform route,LootItem item) =>
+            Place(route,item,2,1.28f,true,false);
+
         internal static void StockMelee(Transform route, LootItem item, float offset)
         {
+            item.StationSlot = "melee/" + item.name;
             var box = item.CarryBox;
             var rotation = route.rotation * Quaternion.Euler(0,0,-90);
             var center = route.TransformPoint(Bay(2)+offset,ShelfHeight+box.size.x*.5f+.006f,ShelfZ-25);
@@ -89,6 +102,7 @@ namespace GraveRobbers.World
         internal static void StockSample(Transform route, LootItem item, int slot)
         {
             if (slot < 8) Place(route,item,3,(slot%4-1.5f)*.98f,slot>=4,false);
+            item.StationSlot = "sample/" + slot;
         }
 
         static void Place(Transform route, LootItem item, int bay, float offset, bool upper,
@@ -97,6 +111,7 @@ namespace GraveRobbers.World
             var box = item.GetComponent<BoxCollider>();
             if (!box) return;
             var turn = layOnSide ? Quaternion.Euler(0,90,90) : Quaternion.Euler(0,yaw,0);
+            item.StationSlot = $"rack/{bay}/{upper}/{Mathf.RoundToInt(offset*1000)}";
             var rotation = route.rotation * turn;
             var scale = item.transform.lossyScale;
             var half = Vector3.Scale(box.size,scale)*.5f;

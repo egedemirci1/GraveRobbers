@@ -174,12 +174,7 @@ namespace GraveRobbers.Interaction
             if (IsOwner && !IsServer)
                 RequestVehicleSnapshotServerRpc();
 
-            if (IsServer)
-            {
-                VehicleDoorRig.Ensure();
-                SendDoorSnapshot(OwnerClientId);
-                SendFillerSnapshot(OwnerClientId);
-            }
+            if (IsServer) VehicleDoorRig.Ensure();
 
             RefreshCarrySpeed();
         }

@@ -17,6 +17,34 @@ namespace GraveRobbers.World
         readonly NetworkVariable<byte> completedJobs = new();
         readonly NetworkVariable<NetworkObjectReference> oldWatch = new();
         readonly NetworkVariable<NetworkObjectReference> silverWatch = new();
+        readonly NetworkVariable<int> _teamFunds = new();
+        readonly NetworkVariable<byte> _engineUpgrade = new();
+        readonly NetworkVariable<byte> _tankUpgrade = new();
+        readonly NetworkVariable<bool> _failed = new();
+        readonly NetworkVariable<byte> _ending = new();
+        internal bool Failed => _failed.Value;
+        internal const int EngineUpgradeCost = 400;
+        internal const int TankUpgradeCost = 250;
+        internal int TeamFunds => _teamFunds.Value;
+        internal byte EngineUpgrade => _engineUpgrade.Value;
+        internal byte TankUpgrade => _tankUpgrade.Value;
+
+        internal bool SpendFunds(int amount)
+        {
+            if (!IsServer || amount <= 0 || _teamFunds.Value < amount) return false;
+            _teamFunds.Value -= amount;
+            return true;
+        }
+
+        internal bool BuyVehicleUpgrade(byte type)
+        {
+            if (!IsServer) return false;
+            var upgrade = type == 4 ? _engineUpgrade : type == 5 ? _tankUpgrade : null;
+            int price = type == 4 ? EngineUpgradeCost : type == 5 ? TankUpgradeCost : 0;
+            if (upgrade == null || upgrade.Value >= 2 || !SpendFunds(price)) return false;
+            upgrade.Value++;
+            return true;
+        }
         internal int FirstGraveSection => _origin.Value + 1;
         internal int GraveHits(int slot) => slot==0 ? _firstGraveHits.Value :
             (int)(_otherGraveHits.Value >> ((slot-1)*4) & 15);
@@ -33,45 +61,109 @@ namespace GraveRobbers.World
         bool _returning;
         const string SavedSeed = "GraveRobbers.Route.v1.Seed";
         const string SavedRegion = "GraveRobbers.Route.v1.Region";
+        const string SavedFunds = "GraveRobbers.Route.v1.Funds";
+        const string SavedEngineUpgrade = "GraveRobbers.Route.v1.EngineUpgrade";
+        const string SavedTankUpgrade = "GraveRobbers.Route.v1.TankUpgrade";
+
+        int savedSection = -1;
+        internal static bool HasStationSave => PlayerPrefs.GetInt(SavedSeed, 0) > 0 &&
+            PlayerPrefs.GetInt(SavedRegion, 0) is > 0 and <= 100000;
 
         void BeginTrip()
         {
+            savedSection = -1;
+            _failed.Value = false;
+            _ending.Value = 0;
             _firstGraveHits.Value = 0;
             _otherGraveHits.Value = 0;
             Sentry.Value = default;
             RoadZombies.Clear();
             int saved = PlayerPrefs.GetInt(SavedSeed, 0);
-            bool resume = resumeFromLastStation && saved > 0 && (fixedSeed == 0 || saved == fixedSeed);
+            bool resume = HasStationSave && (MainMenu.SessionLaunch.ResumeChoice ??
+                (resumeFromLastStation && (fixedSeed == 0 || saved == fixedSeed)));
             ResetJobs(resume);
             int region = resume ? Mathf.Clamp(PlayerPrefs.GetInt(SavedRegion, 0), 0, 100000) : 0;
+            _teamFunds.Value = resume ? Mathf.Max(0, PlayerPrefs.GetInt(SavedFunds, 0)) : 0;
+            _engineUpgrade.Value = resume ? (byte)Mathf.Clamp(PlayerPrefs.GetInt(SavedEngineUpgrade, 0), 0, 2) : (byte)0;
+            _tankUpgrade.Value = resume ? (byte)Mathf.Clamp(PlayerPrefs.GetInt(SavedTankUpgrade, 0), 0, 2) : (byte)0;
             _origin.Value = region * RouteSection.PerBiome;
             _loop.Value = _origin.Value / RouteSection.PerLoop + 1;
+            ReadStationItems(resume, saved, region);
             _seed.Value = resume ? saved : fixedSeed > 0 ? fixedSeed : new System.Random().Next(1, int.MaxValue);
         }
 
         internal void SaveStation()
         {
             if (!IsServer || !AtStation(out _)) return;
-            int region = SectionAt(PickupVehicle.Current.transform.position) / RouteSection.PerBiome + 1;
+            int section = SectionAt(PickupVehicle.Current.transform.position);
+            int region = section / RouteSection.PerBiome + 1;
             if (!freshTrip && PlayerPrefs.GetInt(SavedSeed) == Seed)
                 region = Mathf.Max(region,PlayerPrefs.GetInt(SavedRegion));
-            freshTrip = false;
+            try
+            {
+                WriteStation(region);
+                freshTrip = false;
+                savedSection = section;
+                StationResultClientRpc(true);
+            }
+            catch (PlayerPrefsException error)
+            {
+                Debug.LogException(error);
+                StationResultClientRpc(false);
+            }
+        }
+
+        internal void UpdateStationAfterTrade(TraderTerminal trader)
+        {
+            if (IsServer && trader && savedSection >= 0 && SectionAt(trader.transform.position) == savedSection &&
+                AtStation(out _) && SectionAt(PickupVehicle.Current.transform.position) == savedSection)
+                SaveStation();
+        }
+
+        internal string StationNotice { get; private set; }
+        internal float StationNoticeUntil { get; private set; }
+
+        [ClientRpc]
+        void StationResultClientRpc(bool success)
+        {
+            StationNotice = success ? "İstasyon kaydedildi" : "Kayıt başarısız. Tekrar dene.";
+            StationNoticeUntil = Time.unscaledTime + (success ? 2f : 5f);
+        }
+
+        void WriteStation(int region)
+        {
+            SaveStationItems(region);
             PlayerPrefs.SetInt(SavedJobs,completedJobs.Value);
             PlayerPrefs.SetInt(SavedSeed, Seed);
             PlayerPrefs.SetInt(SavedRegion, region);
+            PlayerPrefs.SetInt(SavedFunds, _teamFunds.Value);
+            PlayerPrefs.SetInt(SavedEngineUpgrade, _engineUpgrade.Value);
+            PlayerPrefs.SetInt(SavedTankUpgrade, _tankUpgrade.Value);
             PlayerPrefs.Save();
         }
 
-        System.Collections.IEnumerator ReturnToMenu()
+        internal bool CanRetryStation => IsServer && !freshTrip && HasStationSave &&
+            PlayerPrefs.GetInt(SavedSeed) == Seed;
+
+        void ReturnToMenu()
         {
             _returning = true;
-            var manager = NetworkManager;
-            yield return new WaitForSecondsRealtime(IsServer ? 5f : 4f);
-            if (manager && manager.IsListening) manager.Shutdown();
-            yield return null;
-            UnityEngine.Cursor.lockState = CursorLockMode.None;
-            UnityEngine.Cursor.visible = true;
-            UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+            MainMenu.SessionLaunch.ReturnAfterTrip(NetworkManager, Failed, CanRetryStation);
+        }
+
+        internal bool EvaluateTeamSurvival()
+        {
+            if (!IsServer || Failed || Finished || NetworkManager.ConnectedClientsList.Count == 0) return false;
+            bool foundPlayer = false;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                if (!client.PlayerObject || !client.PlayerObject.TryGetComponent(out PickupSystem player) ||
+                    !player.IsSpawned) continue;
+                foundPlayer = true;
+                if (!player.IsDead) return true;
+            }
+            if (foundPlayer) _failed.Value = true;
+            return false;
         }
 
         void UpdateGate()
@@ -113,7 +205,11 @@ namespace GraveRobbers.World
             {
                 if (Prepare(Seed, Loop + 1)) _loop.Value++;
             }
-            else _finished.Value = true;
+            else if (Done(false))
+            {
+                _ending.Value = ResolveEnding();
+                _finished.Value = true;
+            }
         }
     }
 }

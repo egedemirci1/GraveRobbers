@@ -245,8 +245,11 @@ namespace GraveRobbers.Interaction
                 }
                 else
                 {
-                    float pull = Mathf.InverseLerp(MaxSpeed, 4f, speed);
-                    motor = MotorTorque * throttle * Mathf.Lerp(0.75f, 1f, pull);
+                    float level = World.SeededRoute.Current ? World.SeededRoute.Current.EngineUpgrade : 0;
+                    float speedLimit = MaxSpeed * (1f + .12f * level);
+                    float torque = MotorTorque * (1f + .18f * level);
+                    float pull = Mathf.InverseLerp(speedLimit, 4f, speed);
+                    motor = torque * throttle * Mathf.Lerp(0.75f, 1f, pull);
                     brake = 0f;
                 }
             }
@@ -258,7 +261,8 @@ namespace GraveRobbers.Interaction
                 }
                 else
                 {
-                    motor = -ReverseTorque * -throttle;
+                    float level = World.SeededRoute.Current ? World.SeededRoute.Current.EngineUpgrade : 0;
+                    motor = -ReverseTorque * (1f + .18f * level) * -throttle;
                     brake = 0f;
                 }
             }

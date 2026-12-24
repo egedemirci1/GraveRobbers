@@ -1,4 +1,4 @@
-using Unity.Netcode;
+﻿using Unity.Netcode;
 using UnityEngine;
 
 namespace GraveRobbers.Interaction
@@ -7,10 +7,24 @@ namespace GraveRobbers.Interaction
     {
         bool Treating => _bandageStart.Value >= 0;
         float TreatmentTime => (float)(NetworkManager.ServerTime.Time - _bandageStart.Value);
+        double _painkillerUntil;
 
-        bool CanWrap => !IsDead && Health < MaxHealth && SeatedIndex < 0 && !_serverLeftHeld &&
-            _serverHeld && _serverHeld.IsSpawned && _serverHeld.IsHeld.Value &&
-            _serverHeld.HeldByClientId.Value == OwnerClientId && _serverHeld.TryGetComponent<BandageRoll>(out _);
+        bool CanWrap
+        {
+            get
+            {
+                if (IsDead || SeatedIndex >= 0 || _serverLeftHeld || !_serverHeld || !_serverHeld.IsSpawned ||
+                    !_serverHeld.IsHeld.Value || _serverHeld.HeldByClientId.Value != OwnerClientId) return false;
+                bool painkiller = _serverHeld.TryGetComponent<Painkiller>(out _);
+                bool healing = _serverHeld.TryGetComponent<BandageRoll>(out _) ||
+                    _serverHeld.TryGetComponent<AntisepticBottle>(out _) || _serverHeld.TryGetComponent<SutureKit>(out _) ||
+                    _serverHeld.TryGetComponent<Injector>(out _);
+                if (painkiller) return NetworkManager.ServerTime.Time >= _painkillerUntil;
+                return healing && Health < MaxHealth;
+            }
+        }
+
+        internal bool PainkillerActive => NetworkManager && NetworkManager.ServerTime.Time < _painkillerUntil;
 
         [ServerRpc]
         void RequestBandageServerRpc(NetworkObjectReference expected)
@@ -27,21 +41,35 @@ namespace GraveRobbers.Interaction
                 _bandageStart.Value = -1;
                 return;
             }
-            if (TreatmentTime < BandageRoll.Duration) return;
+            bool antiseptic = _serverHeld.TryGetComponent<AntisepticBottle>(out _);
+            bool suture = _serverHeld.TryGetComponent<SutureKit>(out _);
+            bool injector = _serverHeld.TryGetComponent<Injector>(out _);
+            bool painkiller = _serverHeld.TryGetComponent<Painkiller>(out _);
+            float duration = painkiller ? Painkiller.Duration : injector ? Injector.Duration :
+                suture ? SutureKit.Duration : antiseptic ? AntisepticBottle.Duration : BandageRoll.Duration;
+            if (TreatmentTime < duration) return;
             var spent = _serverHeld;
             _bandageStart.Value = -1;
             ClearHeldReference(spent);
             spent.NetworkObject.Despawn();
-            _health.Value = (byte)Mathf.Min(MaxHealth, Health + 40);
+            if (painkiller) _painkillerUntil = NetworkManager.ServerTime.Time + 22;
+            else _health.Value = (byte)Mathf.Min(MaxHealth,Health+(injector ? 50 : suture ? 30 : antiseptic ? 15 : 40));
         }
 
         void PoseBandage(LootItem held)
         {
-            if (!Treating || !held || !held.IsHeld.Value || held.HeldByClientId.Value != OwnerClientId ||
-                !held.TryGetComponent<BandageRoll>(out var roll)) return;
-            roll.Wrap(transform, TreatmentTime);
+            if (!Treating || !held || !held.IsHeld.Value || held.HeldByClientId.Value != OwnerClientId) return;
+            if (held.TryGetComponent<BandageRoll>(out var roll)) roll.Wrap(transform,TreatmentTime);
+            else if (held.TryGetComponent<AntisepticBottle>(out var antiseptic)) antiseptic.Apply(transform,TreatmentTime);
+            else if (held.TryGetComponent<SutureKit>(out var kit)) kit.Stitch(transform,TreatmentTime);
+            else if (held.TryGetComponent<Injector>(out var injector)) injector.Inject(transform,TreatmentTime);
+            else if (held.TryGetComponent<Painkiller>(out var painkiller)) painkiller.Take(transform,TreatmentTime);
         }
 
-        internal float BandageFocus => Treating ? BandageRoll.Focus(TreatmentTime) : 0;
+        internal float BandageFocus => !Treating ? 0 : RightHeldItem && RightHeldItem.TryGetComponent<Painkiller>(out _)
+            ? Painkiller.Focus(TreatmentTime) : RightHeldItem && RightHeldItem.TryGetComponent<Injector>(out _)
+                ? Injector.Focus(TreatmentTime) : RightHeldItem && RightHeldItem.TryGetComponent<SutureKit>(out _)
+                ? SutureKit.Focus(TreatmentTime) : RightHeldItem && RightHeldItem.TryGetComponent<AntisepticBottle>(out _)
+                    ? AntisepticBottle.Focus(TreatmentTime) : BandageRoll.Focus(TreatmentTime);
     }
 }

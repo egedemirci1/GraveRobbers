@@ -68,7 +68,8 @@ namespace GraveRobbers.Interaction
 
         internal void Use(PickupSystem player, int index, bool chest)
         {
-            if (!IsServer || (uint)index>=Range.Graves.Length || !player || player.SeatedIndex>=0) return;
+            if (!IsServer || (uint)index>=Range.Graves.Length || paid[index] || !player ||
+                !player.IsSpawned || player.IsDead || player.SeatedIndex>=0) return;
             var grave = Range.Graves[index];
             if (!grave || !grave.isActiveAndEnabled || !grave.Site.Ready || grave.Started>0 || !player.GraveVisible(grave)) return;
             double now = NetworkManager.ServerTime.Time;

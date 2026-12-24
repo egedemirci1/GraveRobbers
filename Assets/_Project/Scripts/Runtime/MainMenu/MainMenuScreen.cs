@@ -55,7 +55,28 @@ namespace GraveRobbers.MainMenu
             panel.anchorMin = panel.anchorMax = new Vector2(.513f, .245f);
             panel.sizeDelta = new Vector2(800, 366);
             panel.anchoredPosition = Vector2.zero;
-            ShowMain();
+            var result = SessionLaunch.TakeReturnPage();
+            if (result == SessionLaunch.ReturnPage.Main) ShowMain();
+            else ShowDefeat(result);
+        }
+
+        void ShowDefeat(SessionLaunch.ReturnPage result)
+        {
+            ResetPage();
+            TextAt("TEAM LOST", page.transform, 0, .78f, 1, .98f, 27);
+            if (result == SessionLaunch.ReturnPage.Guest)
+                Label("REJOIN GAME", .45f, .72f, ShowJoin);
+            else
+            {
+                if (result == SessionLaunch.ReturnPage.Station && World.SeededRoute.HasStationSave)
+                    Label("RETRY FROM STATION", .52f, .75f, () => SessionLaunch.Begin(true, "", 7777, true));
+                Label("NEW GAME", .28f, .50f, () =>
+                {
+                    if (World.SeededRoute.HasStationSave) ConfirmNewGame();
+                    else SessionLaunch.Begin(true, "", 7777);
+                });
+            }
+            Label("MAIN MENU", .03f, .25f, ShowMain);
         }
 
         void ShowMain()
@@ -67,7 +88,7 @@ namespace GraveRobbers.MainMenu
             strip.raycastTarget = false;
             strip.material = selection;
             strip.rectTransform.sizeDelta = new Vector2(RadioLegends.Width, RadioLegends.Height);
-            AddRow("HOST GAME", () => SessionLaunch.Begin(true, "", 7777));
+            AddRow("HOST GAME", ShowHost);
             AddRow("JOIN GAME", ShowJoin);
             AddRow("SETTINGS", ShowSettings);
             AddRow("QUIT", ShowQuit);
@@ -172,6 +193,28 @@ namespace GraveRobbers.MainMenu
             PlayerPrefs.SetFloat("MasterVolume", volume);
             PlayerPrefs.Save();
             label.text = "VOLUME  " + Mathf.RoundToInt(volume * 100) + "%";
+        }
+
+        void ShowHost()
+        {
+            if (!World.SeededRoute.HasStationSave)
+            {
+                SessionLaunch.Begin(true, "", 7777);
+                return;
+            }
+            ResetPage();
+            TextAt("HOST GAME", page.transform, 0, .78f, 1, .98f, 27);
+            Label("CONTINUE FROM STATION", .52f, .75f, () => SessionLaunch.Begin(true, "", 7777, true));
+            Label("NEW GAME", .28f, .50f, ConfirmNewGame);
+            Label("BACK", .03f, .25f, ShowMain);
+        }
+
+        void ConfirmNewGame()
+        {
+            ResetPage();
+            TextAt("FIRST STATION SAVE WILL REPLACE YOUR SAVE", page.transform, 0, .62f, 1, .95f, 24);
+            Label("START NEW GAME", .34f, .58f, () => SessionLaunch.Begin(true, "", 7777));
+            Label("BACK", .05f, .30f, ShowHost);
         }
 
         void ShowQuit()

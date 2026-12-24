@@ -1,4 +1,4 @@
-using Unity.Netcode;
+﻿using Unity.Netcode;
 using UnityEngine;
 using System.Collections.Generic;
 using GraveRobbers.Interaction;
@@ -15,6 +15,8 @@ namespace GraveRobbers.World
         [SerializeField, Min(30)] float weatherSeconds = 150;
         RouteAtmosphere atmosphere;
         internal float Wetness => atmosphere?.Rain ?? 0;
+        internal float NightStrength => atmosphere?.NightStrength ?? 0;
+        internal float DifficultyAt(int section) => Mathf.Min(1.6f, 1f + Mathf.Max(0, section / RouteSection.PerBiome) * .08f);
         [SerializeField] Material surfaceTemplate;
         [Tooltip("Static scenery only. Local +Z points towards the road.")]
         [SerializeField] GameObject cemeteryPrefab;
@@ -143,7 +145,9 @@ namespace GraveRobbers.World
                     Interaction.YardChest.Build(root.transform,range,2,8f);
                 }
             }
-            var builder = new RouteBuilder(layout);
+            byte storyStage = Application.isPlaying
+                ? (byte)((Done(false) ? 1 : 0) | (Done(true) ? 2 : 0)) : (byte)0;
+            var builder = new RouteBuilder(layout,storyStage);
             builder.Build(root.transform, Palette(biome),
                 biome.cemetery ? biome.cemetery : cemeteryPrefab, biome.station ? biome.station : stationPrefab,
                 Application.isPlaying && index == FirstGraveSection ? this : null);
@@ -154,11 +158,13 @@ namespace GraveRobbers.World
         void Update()
         {
             if (!IsSpawned || Seed == 0) return;
+            if (IsServer) EvaluateTeamSurvival();
             atmosphere?.Tick(NetworkManager.ServerTime.Time, Seed, dayMinutes, startingHour, weatherSeconds);
+            TickStoryWorld();
             if (Time.unscaledTime < _refresh) return;
-            if (Finished)
+            if (Finished || Failed)
             {
-                if (!_returning) StartCoroutine(ReturnToMenu());
+                if (!_returning) ReturnToMenu();
                 return;
             }
             _refresh = Time.unscaledTime + .25f;
@@ -173,27 +179,37 @@ namespace GraveRobbers.World
             return false;
         }
 
-        void Include(Transform target, bool preload)
+        void Include(Vector3 position, bool preload)
         {
-            float z = transform.InverseTransformPoint(target.position).z;
-            int i = SectionAt(target.position);
+            float z = transform.InverseTransformPoint(position).z;
+            int i = SectionAt(position);
             _needed.Add(i);
             float local = z - (i - _origin.Value) * RouteLayout.End;
             float margin = preload ? 200 : 12;
-            if (i > _origin.Value && local < margin) _needed.Add(i - 1);
-            if (i < Last && local > RouteLayout.End - margin) _needed.Add(i + 1);
+            // Release farther away than we preload to avoid rebuilding at the threshold.
+            float retain = preload ? 240 : 18;
+            if (i > _origin.Value && local <= (_chunks.ContainsKey(i-1) ? retain : margin))
+                _needed.Add(i-1);
+            if (i < Last && RouteLayout.End-local <= (_chunks.ContainsKey(i+1) ? retain : margin))
+                _needed.Add(i+1);
         }
 
         void Refresh()
         {
             if (!Prepare(Seed, Loop)) return;
             _needed.Clear();
-            if (PickupVehicle.Current) Include(PickupVehicle.Current.transform, true);
+            if (PickupVehicle.Current) Include(PickupVehicle.Current.transform.position, true);
             foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
             {
-                if (obj.IsPlayerObject) Include(obj.transform, true);
+                if (obj.IsPlayerObject) Include(obj.transform.position, true);
                 else if (IsServer && obj.TryGetComponent(out LootItem item) && !item.IsHeld.Value)
-                    Include(obj.transform, false);
+                {
+                    Vector3 center = item.CarryBox ? obj.transform.TransformPoint(item.CarryBox.center) : obj.transform.position;
+                    Include(center, false);
+                    // Keep ground ahead of loose cargo until the next quarter-second refresh.
+                    if (obj.TryGetComponent<Rigidbody>(out var body) && !body.isKinematic && !body.IsSleeping())
+                        Include(center + body.linearVelocity * .35f, false);
+                }
             }
             if (_needed.Count == 0) _needed.Add(_origin.Value);
             foreach (int i in _needed)

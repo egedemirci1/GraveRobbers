@@ -5,6 +5,7 @@ Shader "GraveRobbers/GraveDecay"
         _Variant ("Variant",Float) = 0
         _Eye ("Eye height",Float) = 2.43
         _Impact ("Impact",Float) = 0
+        _NightStrength ("Night eye glow",Range(0,1)) = 0
     }
     SubShader
     {
@@ -19,7 +20,7 @@ Shader "GraveRobbers/GraveDecay"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float _Variant, _Eye, _Impact;
+                float _Variant, _Eye, _Impact, _NightStrength;
             CBUFFER_END
             struct Input { float4 vertex:POSITION; float3 normal:NORMAL; float3 rest:TEXCOORD2; half4 tint:COLOR; };
             struct Output
@@ -79,7 +80,8 @@ Shader "GraveRobbers/GraveDecay"
                 half3 light = max(SampleSH(n),.14)+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation;
                 half3 rgb = albedo*albedo*light;
                 rgb += _Impact*half3(.24,.034,.017)*(1-.45*dirt);
-                if(i.tint.a>.91) rgb = half3(1.55,.69,.16);
+                if(i.tint.a>.91)
+                    rgb = half3(1.55,.69,.16)*(1+saturate(_NightStrength)*3.4);
                 return half4(MixFog(rgb,i.fog),1);
             }
             ENDHLSL

@@ -14,6 +14,7 @@ namespace GraveRobbers.Networking
         public const int MaxPlayers = 4;
 
         NetworkManager _nm;
+        bool _localConnected;
 
         void Awake()
         {
@@ -27,6 +28,8 @@ namespace GraveRobbers.Networking
             _nm.ConnectionApprovalCallback += ApproveConnection;
             _nm.OnServerStarted += OnServerStarted;
             _nm.OnServerStopped += OnServerStopped;
+            _nm.OnClientConnectedCallback += OnClientConnected;
+            _nm.OnClientDisconnectCallback += OnClientDisconnected;
         }
 
         void OnDestroy()
@@ -37,6 +40,8 @@ namespace GraveRobbers.Networking
             _nm.ConnectionApprovalCallback -= ApproveConnection;
             _nm.OnServerStarted -= OnServerStarted;
             _nm.OnServerStopped -= OnServerStopped;
+            _nm.OnClientConnectedCallback -= OnClientConnected;
+            _nm.OnClientDisconnectCallback -= OnClientDisconnected;
         }
 
         void OnServerStarted()
@@ -47,6 +52,21 @@ namespace GraveRobbers.Networking
         }
 
         void OnServerStopped(bool _) => SpawnPoint.ServerResetAll();
+
+        void OnClientConnected(ulong clientId)
+        {
+            if (clientId == _nm.LocalClientId) _localConnected = true;
+        }
+
+        void OnClientDisconnected(ulong clientId)
+        {
+            if (_nm == null || !_localConnected || _nm.IsServer || _nm.ShutdownInProgress ||
+                clientId != _nm.LocalClientId)
+                return;
+
+            _localConnected = false;
+            GraveRobbers.MainMenu.SessionLaunch.ReturnAfterDisconnect(_nm);
+        }
 
         void ApproveConnection(
             NetworkManager.ConnectionApprovalRequest request,

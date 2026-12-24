@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace GraveRobbers.Interaction
 {
@@ -118,7 +118,7 @@ namespace GraveRobbers.Interaction
         static float Curl(LootItem item, float phase, float drop)
         {
             if (!item) return 0;
-            if (item.TryGetComponent<BandageRoll>(out _))
+            if (item.TryGetComponent<BandageRoll>(out _) || item.TryGetComponent<AntisepticBottle>(out _) || item.TryGetComponent<SutureKit>(out _) || item.TryGetComponent<Injector>(out _) || item.TryGetComponent<Painkiller>(out _))
             {
                 float grip = drop >= 0 ? Mathf.InverseLerp(ReleasePhase,.52f,drop) : Mathf.InverseLerp(.3f,.48f,phase);
                 return Mathf.SmoothStep(0,58,grip);

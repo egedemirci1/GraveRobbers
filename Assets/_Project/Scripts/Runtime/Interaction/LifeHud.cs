@@ -29,7 +29,7 @@ namespace GraveRobbers.Interaction
             shade.rectTransform.sizeDelta = Vector2.zero;
             title = Label(shade.rectTransform, "ÖLDÜN", 60, 58, new Color(.93f,.46f,.34f));
             countdown = Label(shade.rectTransform, "", 26, -14, new Color(.95f,.89f,.76f));
-            Draw(100,0);
+            Draw(100,0,null);
         }
 
         static Image Box(Transform parent, string name, Color color)
@@ -106,16 +106,20 @@ namespace GraveRobbers.Interaction
 
         internal void Hit() => flash = 1;
 
-        internal void Draw(int health, float remaining)
+        internal void Draw(int health, float remaining, string defeat)
         {
+            bool teamFailed = defeat != null;
+            if (teamFailed) health = 0;
             bool dead = health == 0;
             if (lastHealth != health)
             {
                 lastHealth = health;
+                lastSecond = -1;
                 title.enabled = countdown.enabled = dead;
                 shade.enabled = dead;
                 if (dead || health == 100) injury = flash = 0;
             }
+            if (dead) title.text = teamFailed ? "EKİP DÜŞTÜ" : "ÖLDÜN";
             float target = dead ? 0 : 1f - health / 100f;
             injury = Mathf.MoveTowards(injury,target,Time.unscaledDeltaTime * (injury < target ? 3 : 1));
             flash = Mathf.MoveTowards(flash,0,Time.unscaledDeltaTime*2.6f);
@@ -126,6 +130,11 @@ namespace GraveRobbers.Interaction
             blood.rectTransform.localScale = Vector3.one * (1.19f - .19f*intensity);
             if (!dead) return;
             shade.color = new Color(.045f,.025f,.028f,.84f);
+            if (teamFailed)
+            {
+                countdown.text = defeat;
+                return;
+            }
             int seconds = Mathf.CeilToInt(remaining);
             if (lastSecond == seconds) return;
             lastSecond = seconds;

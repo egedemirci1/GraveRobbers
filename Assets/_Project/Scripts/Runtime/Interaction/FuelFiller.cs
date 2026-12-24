@@ -7,9 +7,10 @@ namespace GraveRobbers.Interaction
         [SerializeField, Min(1)] int capacityLitres = 60;
         [SerializeField, Min(0)] float startingLitres = 30f;
         [SerializeField, Min(1)] float metresPerLitre = 100f;
-        public int CapacityMl => Mathf.Max(1, capacityLitres) * 1000;
+        public int CapacityMl => (Mathf.Max(1, capacityLitres) +
+            (World.SeededRoute.Current ? World.SeededRoute.Current.TankUpgrade * 20 : 0)) * 1000;
         internal float RouteBudget(bool departure) =>
-            (departure ? Mathf.Clamp(startingLitres, 0, capacityLitres) : capacityLitres)
+            (departure ? Mathf.Clamp(startingLitres, 0, CapacityMl / 1000f) : CapacityMl / 1000f)
             * Mathf.Max(1, metresPerLitre) * .8f;
         public int Millilitres { get; private set; }
         public float Fraction => (float)Millilitres / CapacityMl;

@@ -25,6 +25,8 @@ namespace GraveRobbers.Interaction
         {
             old = from[side].item;
             next = target[side].item;
+            bool crossedHands = from[Right].item && from[Left].item &&
+                target[Right].item == from[Left].item && target[Left].item == from[Right].item;
             bool swap = from[Belt].item && target[Belt].item && from[Belt].item != target[Belt].item;
             bool stow = old && old == target[Belt].item;
             bool draw = next && next == from[Belt].item;
@@ -33,6 +35,12 @@ namespace GraveRobbers.Interaction
             if (stow && next) take = .93f;
             if (draw && old) release = swap ? .44f : .07f;
             if (stow && draw) take = .56f;
+            if (crossedHands)
+            {
+                float offset = side == Right ? -.075f : .075f;
+                release += offset;
+                take += offset;
+            }
             if (!old) release = 0f;
             if (!next) take = 1f;
             blend = old == next ? 1f : Ease(Mathf.InverseLerp(Mathf.Max(0f,release-.09f),Mathf.Min(1f,take+.09f),phase));
@@ -149,15 +157,31 @@ namespace GraveRobbers.Interaction
                         item.PlaceAt(root.TransformPoint(swordPosition),root.rotation*swordRotation);
                         continue;
                     }
+                    if (item.IsMeleeTool)
+                    {
+                        bool meleeStow = i == Belt;
+                        Pose mountPose = meleeStow ? b : a;
+                        Pose handPose = meleeStow ? a : b;
+                        float side = Mathf.Sign(handPose.position.x-mountPose.position.x);
+                        if (side == 0) side = (meleeStow ? old : i) == Left ? -1f : 1f;
+                        Vector3 entry = mountPose.position + new Vector3(side*.32f,.035f,.08f);
+                        float split = meleeStow ? .72f : .28f;
+                        Vector3 meleePosition = phase < split
+                            ? Vector3.Lerp(a.position,entry,Ease(phase/split))
+                            : Vector3.Lerp(entry,b.position,Ease((phase-split)/(1f-split)));
+                        Quaternion rotation = Quaternion.Slerp(a.rotation,b.rotation,Ease(phase));
+                        item.PlaceAt(root.TransformPoint(meleePosition),root.rotation*rotation);
+                        continue;
+                    }
                     via =
                         chest+new Vector3((stow ? old : i)==Left ? -.42f : .42f,
                             high ? .33f : -.14f,-.21f);
                 }
                 else
                 {
-                    // Keep the two objects on distinct paths through the handoff.
+                    // Keep exchanged objects on opposite, staggered paths across the torso.
                     float side = old==Right ? 1 : -1;
-                    via = chest+new Vector3(0,.085f*side,.075f*side);
+                    via = chest+new Vector3(0,.16f*side,.12f*side);
                 }
                 var position = Vector3.Lerp(a.position,b.position,t);
                 position += (via-(a.position+b.position)*.5f)*(4*t*(1-t));

@@ -7,14 +7,16 @@ namespace GraveRobbers.World
         const float Width = RouteLayout.HalfWidth;
         readonly RouteLayout _layout;
         readonly RouteSection _section;
+        readonly byte _storyStage;
         readonly Vector3[][] _rows = new Vector3[RouteLayout.End + 1][];
         readonly RouteMesh _land = new(), _detail = new(), _props = new();
         RouteLayout.Stream _trees;
 
-        public RouteBuilder(RouteLayout layout)
+        public RouteBuilder(RouteLayout layout,byte storyStage=0)
         {
             _section = layout.Section;
             _layout = layout;
+            _storyStage = storyStage;
             _trees = new RouteLayout.Stream(_section.Seed ^ 0x53A917);
         }
 
@@ -133,8 +135,18 @@ namespace GraveRobbers.World
                     if (marker) DigSite.Create(marker, Vector3.zero, digRoute, _section.Index, palette);
                     else Debug.LogWarning("Cemetery needs a Grave_0 anchor for digging.", site);
                 }
+                if (digRoute)
+                    Interaction.GraveLetter.Place(parent, palette[(int)Surface.Light],
+                        palette[(int)Surface.Roof]);
+                else if (_storyStage>0)
+                    StoryLandmarks(parent,grave,palette);
             }
-            if (_section.HasStation) Site(parent, "Station", station, pump, -90);
+            if (_section.HasStation)
+            {
+                Site(parent, "Station", station, pump, -90);
+                Interaction.TraderTerminal.Build(parent, pump + new Vector3(5.3f,.35f,7.8f),
+                    palette[(int)Surface.Roof]);
+            }
             if (_section.HasCemetery && !cemetery)
             {
                 if (digRoute)
@@ -166,6 +178,34 @@ namespace GraveRobbers.World
                     _props.Box(p + new Vector3(-1, .85f, 0), new Vector3(.8f, 1.7f, .85f), Surface.Red);
                     _props.Box(p + new Vector3(-1, 1.4f, 0), new Vector3(.84f, .46f, .87f), Surface.Light);
                 }
+            }
+        }
+
+        void StoryLandmarks(Transform parent,Vector3 grave,Material[] palette)
+        {
+            bool twin = (_storyStage & 2)!=0;
+            int count = twin ? 2 : 1;
+            Color tint = twin ? new Color(.18f,.68f,.86f) : new Color(1f,.46f,.13f);
+            for (int i=0;i<count;i++)
+            {
+                float side = twin ? (i==0 ? -1 : 1) : 0;
+                var source = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                source.name = twin ? "İki saatin yankısı" : "Kararmış saatin izi";
+                source.transform.SetParent(parent,false);
+                source.transform.localPosition = grave+new Vector3(-3.2f,.88f,side*2.1f);
+                source.transform.localScale = Vector3.one*.22f;
+                var collider = source.GetComponent<Collider>();
+                if (collider) Object.Destroy(collider);
+                var renderer = source.GetComponent<Renderer>();
+                renderer.sharedMaterial = palette[(int)Surface.Light];
+                var lamp = new GameObject("Çan ışığı");
+                lamp.transform.SetParent(source.transform,false);
+                var light = lamp.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = tint;
+                light.range = twin ? 6.5f : 5f;
+                var signal = source.AddComponent<CemeterySignal>();
+                signal.Bind(light,renderer,tint,twin ? .55f : .32f,twin ? 3.8f : 1.7f,i*Mathf.PI);
             }
         }
 

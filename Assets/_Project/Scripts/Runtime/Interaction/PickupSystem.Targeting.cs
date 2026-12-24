@@ -62,6 +62,7 @@ namespace GraveRobbers.Interaction
             }
 
             _yardChest = didHit && SeatedIndex < 0 ? hit.collider.GetComponentInParent<YardChest>() : null;
+            _lookTrader = didHit && SeatedIndex < 0 ? hit.collider.GetComponentInParent<TraderTerminal>() : null;
             _lookGrave = didHit && SeatedIndex < 0 && hit.normal.y > .7f
                 ? hit.collider.GetComponent<GraveRobbers.World.DigSite>() : null;
             // Keep free shovel strokes outside the playable grave.

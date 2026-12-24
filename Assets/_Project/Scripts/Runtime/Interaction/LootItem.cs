@@ -188,6 +188,16 @@ namespace GraveRobbers.Interaction
             ReserveAmmo.Value -= amount;
         }
 
+        internal int ServerAddReserveAmmo()
+        {
+            if (!IsServer || !IsWeapon || MagazineCapacity == 0) return 0;
+            int maximum = MagazineCapacity * 6;
+            int added = System.Math.Min(MagazineCapacity, maximum - ReserveAmmo.Value);
+            if (added <= 0) return 0;
+            ReserveAmmo.Value += (ushort)added;
+            return added;
+        }
+
         void OnHeldChanged(bool previous, bool current) => ApplyHeldVisualState(current);
 
         void ApplyHeldVisualState(bool held)

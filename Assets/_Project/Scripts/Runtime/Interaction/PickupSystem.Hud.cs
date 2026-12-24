@@ -1,4 +1,4 @@
-using Unity.Netcode;
+﻿using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -68,7 +68,7 @@ namespace GraveRobbers.Interaction
                 return;
             }
             UpdateReticle();
-            if (ShowYardChest() || ShowGravePrompt()) return;
+            if (ShowTrader() || ShowYardChest() || ShowGravePrompt()) return;
             if (_cargoBlocked)
             {
                 _reticle.Set(AimCue.Blocked);
@@ -130,11 +130,16 @@ namespace GraveRobbers.Interaction
                 _prompt.Show(ItemName(LeftHeldItem),"X","Sağ ele geçir");
                 return;
             }
-            if (weapon && weapon.TryGetComponent<BandageRoll>(out _))
+            if (weapon && (weapon.TryGetComponent<BandageRoll>(out _) || weapon.TryGetComponent<AntisepticBottle>(out _) || weapon.TryGetComponent<SutureKit>(out _) || weapon.TryGetComponent<Injector>(out _) || weapon.TryGetComponent<Painkiller>(out _)))
             {
-                if (LeftHeldItem) _prompt.Show("BANDAJ", "G", "Basılı tut · Sol elini boşalt");
-                else if (Health == MaxHealth) _prompt.Show("BANDAJ", "G", "Yaran yok · Bırak");
-                else _prompt.Show("BANDAJ", "G", "Bırak", "Kolunu sar");
+                bool antiseptic = weapon.TryGetComponent<AntisepticBottle>(out _);
+                bool suture = weapon.TryGetComponent<SutureKit>(out _);
+                bool injector = weapon.TryGetComponent<Injector>(out _);
+                bool painkiller = weapon.TryGetComponent<Painkiller>(out _);
+                string title = painkiller ? "AĞRI KESİCİ" : injector ? "ENJEKTÖR" : suture ? "DİKİŞ KİTİ" : antiseptic ? "ANTİSEPTİK" : "BANDAJ";
+                if (LeftHeldItem) _prompt.Show(title,"G","Basılı tut · Sol elini boşalt");
+                else if (Health == MaxHealth && !painkiller) _prompt.Show(title,"G","Yaran yok · Bırak");
+                else _prompt.Show(title,"G","Bırak",painkiller ? "Ağrıyı bastır" : suture ? "Yarayı dik" : injector ? "Enjektör kullan" : antiseptic ? "Yarayı temizle" : "Kolunu sar");
                 return;
             }
             if (weapon && weapon.IsGrenade)
@@ -180,6 +185,25 @@ namespace GraveRobbers.Interaction
                 return;
             }
             _prompt.Hide();
+        }
+
+        bool ShowTrader()
+        {
+            if (!_lookTrader) return false;
+            var loot = SellableHeirloom;
+            var heirloom = loot && loot.TryGetComponent(out Heirloom item) ? item : null;
+            var route = World.SeededRoute.Current;
+            bool ready = heirloom && _lookTrader.CanReach(this) && !InTransit;
+            _reticle.Set(ready ? AimCue.Use : AimCue.Blocked);
+            string budget = route ? $"  ·  KASA {route.TeamFunds}" : "";
+            var weapon = RightHeldItem && RightHeldItem.IsWeapon ? RightHeldItem :
+                LeftHeldItem && LeftHeldItem.IsWeapon ? LeftHeldItem : null;
+            string ammo = weapon ? AmmoPrice(weapon).ToString() : "silah tut";
+            string upgrades = route ? $"Motor {route.EngineUpgrade}/2 · depo {route.TankUpgrade}/2" : "";
+            _prompt.Show("İSTASYON TÜCCARI" + budget, ready ? "E" : null,
+                ready ? $"Sat {heirloom.Title} +{heirloom.SaleValue} · 1-9 Al" : "1-9 Alışveriş",
+                $"Yakıt {FuelCanPrice} · mermi {ammo} · bandaj {BandagePrice} · antiseptik 45 · dikiş 75 · enjektör 110 · ağrı kesici 35 · motor {World.SeededRoute.EngineUpgradeCost} · depo {World.SeededRoute.TankUpgradeCost} · {upgrades}");
+            return true;
         }
 
         void UpdateReticle()
@@ -234,6 +258,10 @@ namespace GraveRobbers.Interaction
             {
                 "Loot_Small" => "KÜÇÜK GANİMET",
                 "Bandage" => "BANDAJ",
+                "Antiseptic" => "ANTİSEPTİK",
+                "SutureKit" => "DİKİŞ KİTİ",
+                "Injector" => "ENJEKTÖR",
+                "Painkiller" => "AĞRI KESİCİ",
                 "Loot_Medium" => "ORTA BOY GANİMET",
                 "Loot_Large" => "BÜYÜK GANİMET",
                 "Weapon_Smoke" => "SİS BOMBASI",

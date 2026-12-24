@@ -7,6 +7,7 @@ namespace GraveRobbers.World
     // This keeps the stains attached to the moving skin without changing the player assets.
     internal sealed class ZombieSkin
     {
+        static readonly int NightStrength = Shader.PropertyToID("_NightStrength");
         readonly Mesh mesh;
         readonly Material material;
         static readonly int[] Clothes = { 0x465965,0x66362d,0x6b6743,0x385648,0x48404e,0x806048 };
@@ -77,11 +78,20 @@ namespace GraveRobbers.World
         }
 
         float impact;
+        float night = -1;
         internal void Impact(float amount)
         {
             if (impact == amount) return;
             impact = amount;
             material.SetFloat("_Impact",amount);
+        }
+
+        internal void SetNight(float amount)
+        {
+            amount = Mathf.Clamp01(amount);
+            if (Mathf.Abs(night-amount)<.01f) return;
+            night = amount;
+            material.SetFloat(NightStrength,amount);
         }
 
         internal void Dispose()

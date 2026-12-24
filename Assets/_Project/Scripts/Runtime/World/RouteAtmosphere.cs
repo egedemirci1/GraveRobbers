@@ -26,6 +26,7 @@ namespace GraveRobbers.World
         GameObject ambience;
         AudioSource rainSound, windSound;
         internal float Rain { get; private set; }
+        internal float NightStrength { get; private set; }
 
         internal RouteAtmosphere(Scene scene)
         {
@@ -69,6 +70,7 @@ namespace GraveRobbers.World
             float angle = (float)(time/(60*Mathf.Max(1,minutes))%1)*360f + (hour-6)*15;
             float altitude = Mathf.Sin(angle*Mathf.Deg2Rad);
             float day = Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.14f,.34f,altitude));
+            NightStrength = 1-day;
             float dusk = Mathf.Clamp01(1-Mathf.Abs(altitude-.07f)*3.8f);
             float cloud = .63f*Rain+.44f*fog;
             if (sun)

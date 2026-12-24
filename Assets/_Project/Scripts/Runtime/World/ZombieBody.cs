@@ -1,4 +1,4 @@
-using GraveRobbers.Interaction;
+﻿using GraveRobbers.Interaction;
 using UnityEngine;
 
 namespace GraveRobbers.World
@@ -11,6 +11,8 @@ namespace GraveRobbers.World
         Vector3 origin, last;
         readonly Limb[] legs = new Limb[2], arms = new Limb[2];
         float stride, speed, fall, tilt, offset;
+        bool runner, brute, stalker;
+        int gaitStyle;
         ZombieSkin skin;
 
         sealed class Limb
@@ -29,12 +31,18 @@ namespace GraveRobbers.World
             }
         }
 
-        internal void Build(GameObject prefab,int variant)
+        internal void Build(GameObject prefab,int variant,bool isRunner = false,bool isBrute = false,bool isStalker = false)
         {
+            runner = isRunner;
+            brute = isBrute;
+            stalker = isStalker;
             model = Instantiate(prefab,transform,false).transform;
             model.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             var mesh = model.GetComponentInChildren<SkinnedMeshRenderer>();
-            model.localScale = Vector3.one*((1.82f+.045f*(variant%3))/mesh.sharedMesh.bounds.size.y);
+            float scale = ((brute ? 2.24f : stalker ? 2.08f : 1.82f+.045f*(variant%3))/mesh.sharedMesh.bounds.size.y);
+            Vector3 shape = brute ? new Vector3(1.18f,1f,1.16f) :
+                stalker ? new Vector3(.82f,1f,.84f) : runner ? new Vector3(.9f,1f,.9f) : Vector3.one;
+            model.localScale = Vector3.Scale(Vector3.one*scale,shape);
             skin = new ZombieSkin(mesh,variant);
             bones = mesh.bones;
             rest = new Quaternion[bones.Length];
@@ -53,26 +61,35 @@ namespace GraveRobbers.World
             }
             offset = variant*1.73f;
             tilt = variant%2==0 ? -1 : 1;
+            gaitStyle = variant%5;
             last = transform.position;
+        }
+
+        internal void SetVisible(bool visible)
+        {
+            if (model && model.gameObject.activeSelf != visible) model.gameObject.SetActive(visible);
         }
 
         static float Ease(float a,float b,float t) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
 
-        internal void Pose(float age,bool dead,float hurt,float recoil)
+        internal void Pose(float age,bool dead,float hurt,float recoil,float night)
         {
+            skin.SetNight(night);
             float dt = Time.deltaTime;
             float distance = Vector3.Distance(last,transform.position);
             last = transform.position;
-            stride += distance*5.15f;
+            float cadence = runner ? 6.8f : brute ? 3.7f : stalker ? 5.8f : 5.15f;
+            stride += distance*cadence*(gaitStyle==3 ? 1.13f : gaitStyle==4 ? .91f : 1f);
             speed = Mathf.Lerp(speed,distance/Mathf.Max(.001f,dt),1-Mathf.Exp(-9*dt));
             float walk = Mathf.Clamp01(speed);
             float stagger = Ease(0,.065f,hurt)*(1-Ease(.095f,.49f,hurt));
             skin.Impact(1-Ease(.025f,.17f,hurt));
             float windup = Ease(0,.32f,age)-Ease(.32f,.47f,age);
             float swipe = Ease(.29f,.49f,age)-Ease(.51f,.92f,age);
-            float wave = Mathf.Sin(stride)*walk;
+            float wave = Mathf.Sin(stride+offset*.12f)*walk;
             float breath = Mathf.Sin(Time.time*2.3f+offset);
             float down = dead ? Ease(.06f,.79f,hurt) : 0;
+            float idleSway = Mathf.Sin(Time.time*1.35f+offset*.7f)*(1-walk)*(1-down);
             if (fall==1 && down==1) return;
             fall = down;
             for (int i=0;i<bones.Length;i++) bones[i].localRotation = rest[i];
@@ -81,10 +98,10 @@ namespace GraveRobbers.World
             model.localPosition = Vector3.up*Mathf.Lerp(-.055f-.04f*Mathf.Abs(wave),.125f,down);
             Vector3 side = model.right, up = model.up, forward = model.forward;
             hips.position += side*(.033f*wave + .07f*stagger*recoil) - forward*(.125f*stagger);
-            hips.rotation = Quaternion.AngleAxis(7*wave,up)*hips.rotation;
+            hips.rotation = Quaternion.AngleAxis(7*wave+2.4f*idleSway,up)*hips.rotation;
             chest.rotation = model.rotation*Quaternion.Euler(
-                (19+breath*2+swipe*17-windup*12-40*stagger)*(1-down),
-                25*stagger*recoil-12*wave+33*(swipe-windup),6*tilt+stagger*19*recoil)
+                ((runner ? 29 : brute ? 13 : stalker ? 25 : 19)+breath*2+swipe*17-windup*12-40*stagger)*(1-down),
+                25*stagger*recoil-12*wave+33*(swipe-windup),6*tilt+stagger*19*recoil+3.2f*idleSway)
                 *Quaternion.Inverse(model.rotation)*chest.rotation;
             neck.rotation = Quaternion.AngleAxis(12*(1-down)-23*stagger,side)*neck.rotation;
             head.rotation = Quaternion.AngleAxis(13*tilt+recoil*stagger*25,forward)*
@@ -94,16 +111,19 @@ namespace GraveRobbers.World
             {
                 int sign = i*2-1;
                 var leg = legs[i];
-                float lift = Mathf.Max(0,sign*Mathf.Cos(stride))*walk;
+                bool dragging = gaitStyle==1 && i==0 || gaitStyle==2 && i==1;
+                float strideScale = dragging ? .48f : gaitStyle==4 ? 1.12f : 1f;
+                float lift = Mathf.Max(0,sign*Mathf.Cos(stride+offset*.12f))*walk*strideScale;
+                float drag = dragging ? .075f*walk*(1-lift) : 0f;
                 Vector3 target = model.position + side*(sign*.142f) +
-                    forward*(sign*(.27f*wave+.073f)+.14f*down) + up*(.162f+.105f*lift+.09f*down);
+                    forward*(sign*(.27f*wave*strideScale+.073f*strideScale)+.14f*down-drag) + up*(.162f+.105f*lift+.09f*down);
                 WeaponGrip.SolveTwoBone(leg.Base,leg.Mid,leg.End,target,leg.Base.position+forward+sign*.18f*side);
                 leg.End.rotation = model.rotation*Quaternion.Euler(9*lift,sign*8,0)*leg.foot;
 
                 var arm = arms[i];
                 float lead = i==1 ? 1 : .45f;
                 float raise = (31+tilt*sign*16 + 16*walk-17*wave*sign+breath*3
-                    +lead*(82*windup+56*swipe)+stagger*(28+sign*22))*(1-down);
+                    +idleSway*8*sign+lead*(82*windup+56*swipe)+stagger*(28+sign*22))*(1-down);
                 Vector3 direction = Quaternion.AngleAxis(-raise,side)*-up;
                 Vector3 outward = sign*side*(.22f+windup*.52f+down*.55f+stagger*.53f);
                 Vector3 upper = direction+outward-side*(swipe*lead*.92f);

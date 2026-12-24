@@ -16,6 +16,11 @@ namespace GraveRobbers.Interaction
         {
             var route = SeededRoute.Current;
             if (!route || !route.IsSpawned || route.Seed == 0) return false;
+            if (route.Failed)
+            {
+                _prompt.Show("EKİP DÜŞTÜ", null, "Görev başarısız · Ana menüye dönülüyor…");
+                return true;
+            }
             if (route.Finished)
             {
                 _prompt.Show("YOLCULUK TAMAMLANDI", null, $"Döngü {route.Loop}   ·   Ana menüye dönülüyor…");
@@ -47,17 +52,23 @@ namespace GraveRobbers.Interaction
                 }
                 if (final && kb != null && kb.nKey.wasPressedThisFrame)
                 {
-                    if (Time.unscaledTime < _confirmUntil) RequestStopServerRpc(StopAction.Finish, route.Loop);
-                    else _confirmUntil = Time.unscaledTime + 3f;
+                    if (route.Done(false))
+                    {
+                        if (Time.unscaledTime < _confirmUntil) RequestStopServerRpc(StopAction.Finish, route.Loop);
+                        else _confirmUntil = Time.unscaledTime + 3f;
+                    }
                 }
                 else if (final && kb != null && kb.yKey.wasPressedThisFrame)
                     RequestStopServerRpc(StopAction.Continue, route.Loop);
-                else if (!full && kb != null && kb.fKey.wasPressedThisFrame)
+                else if (kb != null && kb.fKey.wasPressedThisFrame)
                     RequestStopServerRpc(StopAction.Refuel, route.Loop);
-                string reading = final ? (Time.unscaledTime < _confirmUntil ?
-                    "N  ·  Ekip için bitirmeyi onayla" : "Y  ·  Devam et      N  ·  Bitir") :
+                string reading = final ? !route.Done(false) ? "Y · Devam et    M · Kayıp Saat rotası" : Time.unscaledTime < _confirmUntil ?
+                    "N  ·  Ekip için bitirmeyi onayla" : "Y  ·  Devam et      N  ·  Bitir" :
                     $"Depo   {tank.Millilitres / 1000f:0.#} / {tank.CapacityMl / 1000} L";
-                _prompt.Show(title, full ? null : "F", full ? "Depo dolu" : "Depoyu doldur",
+                if (final && !route.Done(false)) title = "FİNAL İÇİN KAYIP SAAT GEREKLİ";
+                else if (final && Time.unscaledTime < _confirmUntil)
+                    title = "İKİ SAAT DE YANINIZDA MI?";
+                _prompt.Show(title, "F", full ? "Kaydet" : "Doldur ve kaydet",
                     null, reading, tank.Fraction);
                 return true;
             }
@@ -79,8 +90,11 @@ namespace GraveRobbers.Interaction
             if (!tank || tank.Pourer) return;
             if (action == StopAction.Refuel || (final && action == StopAction.Continue))
             {
-                tank.SetState(false, tank.CapacityMl, false);
-                ApplyFillerClientRpc(false, tank.Millilitres, false);
+                if (tank.Millilitres < tank.CapacityMl)
+                {
+                    tank.SetState(false, tank.CapacityMl, false);
+                    ApplyFillerClientRpc(false, tank.Millilitres, false);
+                }
                 route.SaveStation();
             }
             if (final && (action == StopAction.Continue || action == StopAction.Finish))

@@ -13,6 +13,17 @@ namespace GraveRobbers.MainMenu
         public static string Message;
         const string MenuScene = "MainMenu";
         static SessionLaunch active;
+        static bool returning;
+        internal enum ReturnPage { Main, Station, Restart, Guest }
+        static ReturnPage page;
+        internal static ReturnPage TakeReturnPage()
+        {
+            var result = page;
+            page = ReturnPage.Main;
+            return result;
+        }
+        bool resume;
+        internal static bool? ResumeChoice => active ? active.resume : null;
         NetworkManager manager;
         bool connected;
 
@@ -20,15 +31,70 @@ namespace GraveRobbers.MainMenu
         static void ResetSession()
         {
             active = null;
+            returning = false;
+            page = ReturnPage.Main;
             Message = null;
         }
 
-        public static void Begin(bool host, string address, ushort port)
+        // The route object may despawn during shutdown, before the menu loads.
+        internal static void ReturnAfterTrip(NetworkManager network, bool failed, bool checkpoint)
+        {
+            if (returning) return;
+            returning = true;
+            var go = new GameObject("Trip return");
+            DontDestroyOnLoad(go);
+            var exit = go.AddComponent<SessionLaunch>();
+            bool server = network.IsServer;
+            if (failed)
+                page = !server ? ReturnPage.Guest : checkpoint ? ReturnPage.Station : ReturnPage.Restart;
+            float delay = failed ? (server ? 9f : 6f) : (server ? 10f : 8f);
+            exit.StartCoroutine(exit.CloseTrip(network, delay));
+        }
+
+        internal static void ReturnAfterDisconnect(NetworkManager network)
+        {
+            if (active != null || returning) return;
+            returning = true;
+            page = ReturnPage.Guest;
+            Message = string.IsNullOrEmpty(network.DisconnectReason)
+                ? "The host closed the session." : network.DisconnectReason;
+            var go = new GameObject("Disconnected session return");
+            DontDestroyOnLoad(go);
+            var exit = go.AddComponent<SessionLaunch>();
+            exit.StartCoroutine(exit.CloseDisconnected(network));
+        }
+
+        IEnumerator CloseDisconnected(NetworkManager network)
+        {
+            if (network && network.IsListening && !network.ShutdownInProgress)
+                network.Shutdown();
+            while (network && network.ShutdownInProgress) yield return null;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SceneManager.LoadScene(MenuScene);
+            Destroy(gameObject);
+        }
+
+        IEnumerator CloseTrip(NetworkManager network, float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            if (network && network.IsListening && !network.ShutdownInProgress) network.Shutdown();
+            yield return null;
+            while (network && network.ShutdownInProgress) yield return null;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SceneManager.LoadScene(MenuScene);
+            Destroy(gameObject);
+        }
+
+        public static void Begin(bool host, string address, ushort port, bool resume = false)
         {
             if (active != null) return;
+            returning = false;
             var go = new GameObject("Session Launch");
             DontDestroyOnLoad(go);
             active = go.AddComponent<SessionLaunch>();
+            active.resume = resume;
             active.StartCoroutine(active.Launch(host, address, port));
         }
 

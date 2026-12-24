@@ -1,4 +1,4 @@
-using GraveRobbers.Player;
+﻿using GraveRobbers.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -68,9 +68,26 @@ namespace GraveRobbers.Interaction
                 RequestSitServerRpc(_lookSeat.Index);
                 return;
             }
+            if (SeatedIndex < 0 && _lookTrader && kb != null)
+            {
+                if (kb.digit1Key.wasPressedThisFrame) { BuyAtTrader(1); return; }
+                if (kb.digit2Key.wasPressedThisFrame) { BuyAtTrader(2); return; }
+                if (kb.digit3Key.wasPressedThisFrame) { BuyAtTrader(3); return; }
+                if (kb.digit4Key.wasPressedThisFrame) { BuyAtTrader(4); return; }
+                if (kb.digit5Key.wasPressedThisFrame) { BuyAtTrader(5); return; }
+                if (kb.digit6Key.wasPressedThisFrame) { BuyAtTrader(6); return; }
+                if (kb.digit7Key.wasPressedThisFrame) { BuyAtTrader(7); return; }
+                if (kb.digit8Key.wasPressedThisFrame) { BuyAtTrader(8); return; }
+                if (kb.digit9Key.wasPressedThisFrame) { BuyAtTrader(9); return; }
+            }
             if (SeatedIndex < 0 && kb != null && kb.eKey.wasPressedThisFrame)
             {
                 if (_cargoBlocked) return;
+                if (_lookTrader)
+                {
+                    SellAtTrader();
+                    return;
+                }
                 if (_yardChest)
                 {
                     OpenYardServerRpc(_yardChest.Skill);
@@ -104,7 +121,7 @@ namespace GraveRobbers.Interaction
                 _heldLootRef.Value.TryGet(out NetworkObject held) && held.TryGetComponent(out LootItem item))
             {
                 Vector3 dir = rayOrigin != null ? rayOrigin.forward : transform.forward;
-                if (item.TryGetComponent<BandageRoll>(out _) && SeatedIndex < 0)
+                if ((item.TryGetComponent<BandageRoll>(out _) || item.TryGetComponent<AntisepticBottle>(out _) || item.TryGetComponent<SutureKit>(out _) || item.TryGetComponent<Injector>(out _) || item.TryGetComponent<Painkiller>(out _)) && SeatedIndex < 0)
                     RequestBandageServerRpc(held);
                 else if (item.IsGrenade && SeatedIndex < 0)
                     RequestThrowServerRpc(held, dir);
@@ -139,7 +156,7 @@ namespace GraveRobbers.Interaction
             _serverHeld.ServerConsumeRound();
             var hit = TraceShot(shotDirection, item.transform, _serverLeftHeld);
             var route = World.SeededRoute.Current;
-            if (route) route.AlertZombies(transform.position, 35f);
+            if (route) route.AlertZombies(transform.position, 92f);
             if (hit.collider && hit.collider.TryGetComponent<World.CemeteryZombie>(out var zombie))
                 zombie.Shoot(transform.position);
             if (hit.rigidbody != null && !hit.rigidbody.isKinematic)

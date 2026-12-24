@@ -90,6 +90,7 @@ namespace GraveRobbers.Interaction
             var right = _serverHeld;
             var left = _serverLeftHeld;
             var back = _serverHolsteredWeapon;
+            bool exchangingItems = exchange && right && left && right != left;
             if (!OwnsSlot(right) || !OwnsSlot(left) || !OwnsSlot(back) ||
                 PlanEquipment(exchange,ref right,ref left,ref back) != null) return;
 
@@ -97,7 +98,9 @@ namespace GraveRobbers.Interaction
             bool swordTransfer = !exchange &&
                 ((back && back.TryGetComponent<MeleeSword>(out _)) ||
                  (_serverHolsteredWeapon && _serverHolsteredWeapon.TryGetComponent<MeleeSword>(out _)));
-            float duration = swordTransfer ? 1.12f :
+            bool meleeTransfer = !exchange &&
+                ((back && back.IsMeleeTool) || (_serverHolsteredWeapon && _serverHolsteredWeapon.IsMeleeTool));
+            float duration = swordTransfer ? 1.12f : exchangingItems ? .76f : meleeTransfer ? .94f :
                 !exchange && back && _serverHolsteredWeapon ? .94f : EquipTime;
             _busyUntil = start + duration;
             _serverHeld = right;

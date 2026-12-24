@@ -1,4 +1,4 @@
-using GraveRobbers.World;
+﻿using GraveRobbers.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -70,6 +70,41 @@ namespace GraveRobbers.Interaction
                     }
                     break;
                 }
+                foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
+                {
+                    if (!entry.Prefab || !entry.Prefab.TryGetComponent<AntisepticBottle>(out _)) continue;
+                    for (int i=0;i<2;i++)
+                    {
+                        var bottle = Instantiate(entry.Prefab);
+                        DepartureYard.StockAntiseptic(route.transform,bottle.GetComponent<LootItem>(),i);
+                        bottle.GetComponent<NetworkObject>().Spawn(true);
+                    }
+                    break;
+                }
+                foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
+                {
+                    if (!entry.Prefab || !entry.Prefab.TryGetComponent<SutureKit>(out _)) continue;
+                    var kit = Instantiate(entry.Prefab);
+                    DepartureYard.StockSuture(route.transform,kit.GetComponent<LootItem>());
+                    kit.GetComponent<NetworkObject>().Spawn(true);
+                    break;
+                }
+                foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
+                {
+                    if (!entry.Prefab || !entry.Prefab.TryGetComponent<Injector>(out _)) continue;
+                    var syringe = Instantiate(entry.Prefab);
+                    DepartureYard.StockInjector(route.transform,syringe.GetComponent<LootItem>());
+                    syringe.GetComponent<NetworkObject>().Spawn(true);
+                    break;
+                }
+                foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
+                {
+                    if (!entry.Prefab || !entry.Prefab.TryGetComponent<Painkiller>(out _)) continue;
+                    var pills = Instantiate(entry.Prefab);
+                    DepartureYard.StockPainkiller(route.transform,pills.GetComponent<LootItem>());
+                    pills.GetComponent<NetworkObject>().Spawn(true);
+                    break;
+                }
                 _melee.Stock(route.transform);
             }
             if (gameObject.scene.name == GameScenes.Gameplay)
@@ -101,6 +136,7 @@ namespace GraveRobbers.Interaction
                     DepartureYard.StockSample(route.transform, loot, i);
                 netObj.Spawn(true);
             }
+            if (useRacks) route.RestoreStationItems(_melee.Session);
         }
 
 #if UNITY_EDITOR

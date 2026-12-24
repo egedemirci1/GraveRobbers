@@ -19,9 +19,14 @@ namespace GraveRobbers.Interaction
         RectTransform root;
         Text title, action, secondary, marker, destination, here;
         MissionMap map;
+        MissionRadio radio;
+        Text stationNotice;
+        GameObject letterPanel;
+        Text letterTitle, letterBody;
         Step last = (Step)(-1);
         int lastHits = -1, lastDistance = -1;
         bool trackingSide, sideDone;
+        bool returning;
         float until, next;
 
         internal void Bind(PickupSystem owner)
@@ -45,6 +50,41 @@ namespace GraveRobbers.Interaction
             destination = Label(drawing,"Varış",28,Gold);
             here = Label(drawing,"Konum",26,Paper);
             map.gameObject.SetActive(false);
+            radio = gameObject.AddComponent<MissionRadio>();
+            radio.Bind(root);
+            stationNotice = Label(root,"İstasyon kaydı",28,Gold);
+            stationNotice.alignment = TextAnchor.MiddleCenter;
+            stationNotice.rectTransform.anchorMin = stationNotice.rectTransform.anchorMax = new Vector2(.5f,1);
+            stationNotice.rectTransform.anchoredPosition = new Vector2(0,-52);
+            BuildLetterPanel();
+        }
+
+        void BuildLetterPanel()
+        {
+            var panel = Rect(root,"Bulunan not",new(760,286),new(0,190));
+            letterPanel = panel.gameObject;
+            var shade = letterPanel.AddComponent<Image>();
+            shade.color = new Color(.075f,.058f,.043f,.96f);
+            shade.raycastTarget = false;
+            var edge = letterPanel.AddComponent<Outline>();
+            edge.effectColor = new Color(.54f,.36f,.17f,.95f);
+            edge.effectDistance = new Vector2(2,-2);
+            letterTitle = Label(panel,"Not başlığı",30,Gold);
+            letterTitle.rectTransform.anchorMin = new Vector2(0,1);
+            letterTitle.rectTransform.anchorMax = new Vector2(1,1);
+            letterTitle.rectTransform.pivot = new Vector2(0,1);
+            letterTitle.rectTransform.anchoredPosition = new Vector2(28,-20);
+            letterTitle.rectTransform.sizeDelta = new Vector2(-56,44);
+            letterBody = Label(panel,"Not metni",24,Paper);
+            letterBody.alignment = TextAnchor.UpperLeft;
+            letterBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            letterBody.verticalOverflow = VerticalWrapMode.Overflow;
+            letterBody.rectTransform.anchorMin = new Vector2(0,1);
+            letterBody.rectTransform.anchorMax = new Vector2(1,1);
+            letterBody.rectTransform.pivot = new Vector2(0,1);
+            letterBody.rectTransform.anchoredPosition = new Vector2(28,-78);
+            letterBody.rectTransform.sizeDelta = new Vector2(-56,-92);
+            letterPanel.SetActive(false);
         }
 
         static RectTransform Rect(Transform parent,string label,Vector2 size,Vector2 at)
@@ -84,18 +124,38 @@ namespace GraveRobbers.Interaction
         {
             var route = SeededRoute.Current;
             bool visible = player && !player.IsDead && !player.ChoosingDrop && route && route.IsSpawned &&
-                route.Seed!=0 && !route.Finished;
+                route.Seed!=0 && !route.Failed;
             if (root.gameObject.activeSelf!=visible) root.gameObject.SetActive(visible);
             if (!visible) return;
+            stationNotice.enabled = !route.Finished && Time.unscaledTime < route.StationNoticeUntil;
+            if (stationNotice.enabled) stationNotice.text = route.StationNotice;
+            if (route.Finished)
+            {
+                title.text = route.EndingTitle;
+                action.text = route.EndingText;
+                secondary.text = route.EndingDetails;
+                title.enabled = action.enabled = secondary.enabled = true;
+                marker.enabled = false;
+                map.gameObject.SetActive(false);
+                letterPanel.SetActive(false);
+                return;
+            }
             bool held = Keyboard.current?.mKey.isPressed == true;
             var pos = player.transform.position;
+            UpdateLetterView();
             bool side = route.Done(false);
             var step = route.Objective(side,pos,out var goal,out int hits);
             int distance = Mathf.RoundToInt(Vector3.Distance(pos,goal));
+            var localPlayer = route.transform.InverseTransformPoint(pos);
+            var localGoal = route.transform.InverseTransformPoint(goal);
+            bool backtrack = (step == Step.Travel || step == Step.Collect) && localPlayer.z > localGoal.z + 36f;
             bool changed = step!=last || side!=trackingSide || sideDone!=route.Done(true);
-            if (changed || hits!=lastHits || (Time.unscaledTime>=next && distance!=lastDistance))
+            if (changed || backtrack!=returning || hits!=lastHits || (Time.unscaledTime>=next && distance!=lastDistance))
             {
-                if (changed) until = Time.unscaledTime+7;
+                if (changed || backtrack!=returning) until = Time.unscaledTime+7;
+                returning = backtrack;
+                if (changed || hits!=lastHits)
+                    radio.Observe(side,route.Done(true),step,hits,route.FirstGraveSection==1 && route.GraveHits(2)==0);
                 last = step;
                 lastHits = hits;
                 lastDistance = distance;
@@ -117,18 +177,34 @@ namespace GraveRobbers.Interaction
                 };
                 secondary.text = side ? "Kayıp Saat tamamlandı" :
                     sideDone ? "Gümüş İz tamamlandı" : "İsteğe bağlı   /   Gümüş saati bul";
-                if (step==Step.Travel && !side && route.transform.InverseTransformPoint(pos).z<0 && hits==0)
+                if (backtrack)
+                    action.text = (step == Step.Collect ? "Saate" : "İlk mezarlığa") + $" geri dön   {distance} m   [M]";
+                else if (step==Step.Travel && !side && localPlayer.z<0 && hits==0)
                     action.text = $"İlk mezarlığa kürekle git   {distance} m";
             }
-            bool show = held || Time.unscaledTime<until || (step!=Step.Done && distance<36);
+            bool atEnd = route.AtStation(out bool final) && final && player.SeatedIndex >= 0;
+            bool show = held || atEnd || Time.unscaledTime<until || (step!=Step.Done && distance<36);
+            if (side && atEnd && !held)
+                secondary.text = "İki saati kasaya koyun veya araca 6 m yakınken elinizde tutun.";
+            else if (side)
+                secondary.text = "Kayıp Saat tamamlandı";
             title.enabled = action.enabled = secondary.enabled = show;
             bool draw = held && step!=Step.Done;
             if (map.gameObject.activeSelf!=draw) map.gameObject.SetActive(draw);
             if (draw)
             {
-                map.Bind(route);
-                MapLabel(destination,route.transform.InverseTransformPoint(goal),side ? "Gümüş İz" : "Kayıp Saat",18);
-                MapLabel(here,route.transform.InverseTransformPoint(pos),"Sen",-16);
+                float start = map.Bind(route,pos,goal);
+                localPlayer.z -= start;
+                localGoal.z -= start;
+                string targetName = side ? "Gümüş İz" : "Kayıp Saat";
+                if (localGoal.z < 0 || localGoal.z > 2*RouteLayout.End)
+                {
+                    bool behind = localGoal.z < 0;
+                    localGoal.x = 0;
+                    targetName = (behind ? "v  Geri   " : "^  İleri   ") + targetName;
+                }
+                MapLabel(destination,localGoal,targetName,18);
+                MapLabel(here,localPlayer,"Sen",-16);
             }
             marker.enabled = false;
             if (step==Step.Done || distance>50 || distance<2 || held) return;
@@ -139,6 +215,23 @@ namespace GraveRobbers.Interaction
             marker.rectTransform.anchoredPosition = new((v.x-.5f)*root.rect.width,(v.y-.5f)*root.rect.height);
             marker.text = "v";
             marker.enabled = true;
+        }
+
+        void UpdateLetterView()
+        {
+            if (Keyboard.current?.mKey.isPressed == true || !Camera.main)
+            {
+                letterPanel.SetActive(false);
+                return;
+            }
+            Ray ray = Camera.main.ViewportPointToRay(new Vector3(.5f,.5f));
+            bool found = Physics.Raycast(ray,out var hit,3.5f,~0,QueryTriggerInteraction.Ignore);
+            var letter = found ? hit.collider.GetComponent<GraveLetter>() : null;
+            found = letter;
+            letterPanel.SetActive(found);
+            if (!found) return;
+            letterTitle.text = letter.Title;
+            letterBody.text = letter.Body;
         }
 
         static void MapLabel(Text label,Vector3 p,string name,float offset)
@@ -154,18 +247,25 @@ namespace GraveRobbers.Interaction
     {
         RouteLayout first, second;
 
-        internal void Bind(SeededRoute route)
+        internal float Bind(SeededRoute route,Vector3 player,Vector3 goal)
         {
-            var a = route.MapSection(0);
-            var b = route.MapSection(1);
-            if (a==first && b==second) return;
-            first = a;
-            second = b;
-            SetVerticesDirty();
+            int current = route.SectionAt(player);
+            int origin = route.FirstGraveSection - 1;
+            int offset = Mathf.Max(0,current-origin-(route.SectionAt(goal)<current ? 1 : 0));
+            if (origin+offset+1 >= route.Loop*RouteSection.PerLoop) offset--;
+            var a = route.MapSection(offset);
+            var b = route.MapSection(offset+1);
+            if (a!=first || b!=second)
+            {
+                first = a;
+                second = b;
+                SetVerticesDirty();
+            }
+            return offset*RouteLayout.End;
         }
 
         internal static Vector2 Project(float x,float z) =>
-            new(Mathf.Clamp(x*1.5f,-125,125),Mathf.Clamp(z*.42f-208,-225,225));
+            new(Mathf.Clamp(x*1.5f,-125,125),Mathf.Clamp(z*.38f-205,-205,205));
 
         protected override void OnPopulateMesh(VertexHelper mesh)
         {

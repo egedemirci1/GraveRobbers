@@ -1,4 +1,4 @@
-using GraveRobbers.Player;
+﻿using GraveRobbers.Player;
 using UnityEngine;
 
 namespace GraveRobbers.Interaction
@@ -38,11 +38,14 @@ namespace GraveRobbers.Interaction
             _lifeHud = null;
         }
 
-        internal void TakeZombieHit()
+        internal void TakeZombieHit() => TakeZombieHit(25);
+
+        internal void TakeZombieHit(int damage)
         {
-            if (!IsServer || !IsSpawned || IsDead || SeatedIndex >= 0) return;
+            if (!IsServer || !IsSpawned || IsDead || SeatedIndex >= 0 || damage <= 0) return;
+            if (PainkillerActive) damage = Mathf.Max(1,Mathf.RoundToInt(damage*.65f));
             if (TryGetComponent<PlayerStamina>(out var stamina)) stamina.ZombieHitClientRpc();
-            byte next = (byte)Mathf.Max(0, Health - 25);
+            byte next = (byte)Mathf.Max(0, Health - damage);
             if (next == 0)
             {
                 _bandageStart.Value = -1;
@@ -84,12 +87,22 @@ namespace GraveRobbers.Interaction
         bool TickLife()
         {
             if (IsServer && Treating) TickBandage();
-            if (IsServer && IsDead && NetworkManager.ServerTime.Time >= _respawnAt.Value)
+            var route = World.SeededRoute.Current;
+            if (IsServer && IsDead && NetworkManager.ServerTime.Time >= _respawnAt.Value &&
+                (!route || route.EvaluateTeamSurvival()))
             {
                 _health.Value = MaxHealth;
                 _respawnAt.Value = -1;
             }
-            if (IsOwner) _lifeHud.Draw(Health, IsDead ? RespawnRemaining : 0);
+            if (IsOwner)
+            {
+                string defeat = null;
+                if (route && route.Failed)
+                    defeat = !IsServer ? "Menüden sunucuya yeniden katılabilirsin." :
+                        route.CanRetryStation ? "Menüden son istasyona dönebilirsin." :
+                        "Bu turda kayıt yok. Menüden yeniden başlayabilirsin.";
+                _lifeHud.Draw(Health, IsDead ? RespawnRemaining : 0, defeat);
+            }
             return IsDead;
         }
     }

@@ -1,4 +1,4 @@
-using GraveRobbers.Player;
+﻿using GraveRobbers.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,7 +13,7 @@ namespace GraveRobbers.Interaction
         double _nextFuelSync;
         int _publishedFuel;
         float _driveSpeed;
-        double _driveSampleTime;
+        double _driveSampleTime, _nextEngineNoise;
         bool _sendingDrive;
         internal bool EngineRunning => _engineOn.Value;
         double _ignitionStart = -1;
@@ -142,6 +142,13 @@ namespace GraveRobbers.Interaction
             var vehicle = PickupVehicle.Current;
             if (!vehicle || !vehicle.AcceptState(this, position, rotation, steer, spin)) return;
             SampleDriveDistance(position);
+            double now = NetworkManager.ServerTime.Time;
+            if (EngineRunning && now >= _nextEngineNoise)
+            {
+                _nextEngineNoise = now + 1.4;
+                float noiseRange = _driveSpeed > 4f ? 62f : _driveSpeed > .7f ? 42f : 24f;
+                World.SeededRoute.Current?.AlertZombies(position,noiseRange);
+            }
             if (!IsClient) vehicle.ApplyRemote(position, rotation, steer, spin);
             ApplyVehicleStateClientRpc(position, rotation, steer, spin);
         }
@@ -159,6 +166,9 @@ namespace GraveRobbers.Interaction
         void RequestVehicleSnapshotServerRpc()
         {
             PickupVehicle.Ensure();
+            VehicleDoorRig.Ensure();
+            SendDoorSnapshot(OwnerClientId);
+            SendFillerSnapshot(OwnerClientId);
             var vehicle = PickupVehicle.Current;
             if (!vehicle) return;
             vehicle.ReadSnapshot(out Pose pose, out float steer, out float spin);

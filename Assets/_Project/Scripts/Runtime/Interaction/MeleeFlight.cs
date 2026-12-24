@@ -20,6 +20,7 @@ namespace GraveRobbers.Interaction
         public bool Unlocked => session && session.Unlocked;
         const float ThrowSpeed = 19f;
         const float Gravity = 9.81f;
+        const float FlightHitRadius = .14f;
         internal static Vector3 ReleaseCenter(Ray sight,Vector3 right)
             => sight.origin+sight.direction*.54f+right*.16f-Vector3.Cross(sight.direction,right)*.055f;
 
@@ -89,7 +90,7 @@ namespace GraveRobbers.Interaction
             Vector3 delta = next-prev;
             float nearest = float.MaxValue;
             RaycastHit impact = default;
-            foreach (var hit in Physics.SphereCastAll(prev,.055f,delta,delta.magnitude,~0,QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.SphereCastAll(prev,FlightHitRadius,delta,delta.magnitude,~0,QueryTriggerInteraction.Ignore))
             {
                 if (hit.transform.IsChildOf(thrower) || hit.distance>=nearest || hit.collider==item.CarryBox) continue;
                 nearest = hit.distance;
@@ -102,7 +103,9 @@ namespace GraveRobbers.Interaction
             }
             if (Physics.Raycast(next,Vector3.down,out var floor,10) && floor.normal.y>.8f && !floor.rigidbody)
                 lastGround = floor.point;
-            if (age>3 || next.y<-.5f || Mathf.Abs(next.x)>24 || Mathf.Abs(next.z)>24)
+            // Route chunks extend far beyond the departure yard. World-space X/Z
+            // limits here made every throw outside the yard stop immediately.
+            if (age>3 || next.y<-.5f)
             {
                 session.FeedbackClientRpc(AxeCue.Stop,next,Vector3.zero,session.Caller.Value);
                 Release(lastGround+Vector3.up*.45f);
@@ -123,8 +126,8 @@ namespace GraveRobbers.Interaction
         void Impact(RaycastHit hit,Vector3 velocity)
         {
             flying = false;
-            var dummy = hit.collider.GetComponent<MeleeDummy>();
-            var zombie = hit.collider.GetComponent<World.CemeteryZombie>();
+            var dummy = hit.collider.GetComponentInParent<MeleeDummy>();
+            var zombie = hit.collider.GetComponentInParent<World.CemeteryZombie>();
             if (zombie) zombie.TakeHit(origin,hit.point.y-zombie.transform.position.y>1.48f ? 150 : 85);
             var cue = zombie || hit.collider is CharacterController || (dummy && dummy.name=="Canlı") ? AxeCue.Target :
                 dummy && dummy.name=="Metal" ? AxeCue.Metal :

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace GraveRobbers.World
 {
@@ -46,7 +46,7 @@ namespace GraveRobbers.World
             if (!_route && TestGrave) { TestGrave.Dig(); return; }
             if (!isActiveAndEnabled || !_route || Ready) return;
             _route.DigFirstGrave(_seed, _section, _slot);
-            if (_route.IsServer) _route.AlertZombies(transform.position, 18f);
+            if (_route.IsServer) _route.AlertZombies(transform.position, 28f);
             if (TestGrave) TestGrave.Refresh();
             else Refresh();
         }

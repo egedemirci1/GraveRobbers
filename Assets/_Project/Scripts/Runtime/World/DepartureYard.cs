@@ -35,6 +35,7 @@ namespace GraveRobbers.World
             landscape.Create(parent, "Son Durak - grounds", palette, false);
             for (int i = first; i < parent.childCount; i++)
                 parent.GetChild(i).localPosition = Vector3.back * 25;
+            Interaction.TraderTerminal.Build(parent, new(2.5f,.35f,-39.4f), palette[(int)Roof]);
         }
 
         void Block(float x, float y, float z, float w, float h, float d, Surface s) =>
