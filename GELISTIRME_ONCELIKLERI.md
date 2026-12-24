@@ -53,6 +53,13 @@ Bu liste [ana yol haritasındaki](YOL_HARITASI.md) ilk iki fazı ayrıntılandı
 - [ ] Sonraki durağa ilerle ve bitişi doğrula.
 - [ ] Yeni oyun, döngüye devam ve kayıt açma işlemlerini ayrı doğrula. Yalnızca yeni oyunda ilerlemeyi sıfırla.
 
+## 6 · Dünya atmosferi
+
+- [ ] Oyun dünyasında sunucu saatine bağlı, tüm oyuncularda eş zamanlı gece-gündüz döngüsü oluştur.
+- [ ] Güneş ışığı, gökyüzü, ortam ışığı ve araç farlarını saatle uyumlu ayarla.
+- [ ] Yağmur, sis ve açık hava gibi hava durumlarını ekle, sahneler arası geçişlerini doğrula.
+- [ ] Havanın görüş mesafesine, yol tutuşuna ve ses ortamına etkisini ekle ve iki oyuncuyla senkronizasyonu test et.
+
 ## Hata kaydı
 
 - [ ] Yakın dövüş eşyasını kılıfa takma animasyonu hatalı. Mevcut gözlem kullanıcı bildirimine dayanıyor; tekrar adımları, eşya türü ve beklenen/gözlenen hareket henüz kaydedilmedi.
