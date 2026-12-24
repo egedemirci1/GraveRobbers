@@ -22,7 +22,7 @@ namespace GraveRobbers.Interaction
 
         public void Build()
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _font = MissionHud.GameFont;
             _root = Rect(transform, "Interaction", 400, 136);
             _group = _root.gameObject.AddComponent<CanvasGroup>();
             _group.blocksRaycasts = false;
@@ -196,8 +196,8 @@ namespace GraveRobbers.Interaction
             var rect = Rect(parent, name, 400, 32);
             var text = rect.gameObject.AddComponent<Text>();
             text.font = _font;
-            text.fontSize = size;
-            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            text.fontSize = size + (bold ? 7 : 6);
+            text.fontStyle = FontStyle.Normal;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = color;
             text.raycastTarget = false;

@@ -120,6 +120,8 @@ namespace GraveRobbers.Interaction
             Refresh();
             var watch = Instantiate(watchPrefab,watchDisplay.position,watchDisplay.rotation);
             watch.GetComponent<Unity.Netcode.NetworkObject>().Spawn(true);
+            if (OnRoute && SeededRoute.Current)
+                SeededRoute.Current.RegisterWatch(Index,watch.GetComponent<Unity.Netcode.NetworkObject>());
             watchDisplay.gameObject.SetActive(false);
         }
         internal GraveSoil Soil;

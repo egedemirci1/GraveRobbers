@@ -14,6 +14,9 @@ namespace GraveRobbers.World
         readonly NetworkVariable<uint> _otherGraveHits = new();
         internal readonly NetworkVariable<ZombieState> Sentry = new();
         internal NetworkList<ZombieState> RoadZombies;
+        readonly NetworkVariable<byte> completedJobs = new();
+        readonly NetworkVariable<NetworkObjectReference> oldWatch = new();
+        readonly NetworkVariable<NetworkObjectReference> silverWatch = new();
         internal int FirstGraveSection => _origin.Value + 1;
         internal int GraveHits(int slot) => slot==0 ? _firstGraveHits.Value :
             (int)(_otherGraveHits.Value >> ((slot-1)*4) & 15);
@@ -39,6 +42,7 @@ namespace GraveRobbers.World
             RoadZombies.Clear();
             int saved = PlayerPrefs.GetInt(SavedSeed, 0);
             bool resume = resumeFromLastStation && saved > 0 && (fixedSeed == 0 || saved == fixedSeed);
+            ResetJobs(resume);
             int region = resume ? Mathf.Clamp(PlayerPrefs.GetInt(SavedRegion, 0), 0, 100000) : 0;
             _origin.Value = region * RouteSection.PerBiome;
             _loop.Value = _origin.Value / RouteSection.PerLoop + 1;
@@ -49,7 +53,10 @@ namespace GraveRobbers.World
         {
             if (!IsServer || !AtStation(out _)) return;
             int region = SectionAt(PickupVehicle.Current.transform.position) / RouteSection.PerBiome + 1;
-            if (PlayerPrefs.GetInt(SavedSeed) == Seed && PlayerPrefs.GetInt(SavedRegion) >= region) return;
+            if (!freshTrip && PlayerPrefs.GetInt(SavedSeed) == Seed)
+                region = Mathf.Max(region,PlayerPrefs.GetInt(SavedRegion));
+            freshTrip = false;
+            PlayerPrefs.SetInt(SavedJobs,completedJobs.Value);
             PlayerPrefs.SetInt(SavedSeed, Seed);
             PlayerPrefs.SetInt(SavedRegion, region);
             PlayerPrefs.Save();

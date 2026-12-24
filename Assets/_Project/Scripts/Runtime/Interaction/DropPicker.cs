@@ -12,7 +12,7 @@ namespace GraveRobbers.Interaction
         static readonly Color Brass = new(1f,.76f,.38f);
         static readonly Color Rest = new(.07f,.066f,.06f,.91f);
         static readonly Color Focus = new(.36f,.215f,.08f,.97f);
-        readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        readonly Font font = MissionHud.GameFont;
 
         internal DropPicker(Transform parent)
         {
@@ -59,8 +59,8 @@ namespace GraveRobbers.Interaction
             var label = Rect(parent,"Etiket",x,y,w,38).gameObject.AddComponent<Text>();
             label.text = text;
             label.font = font;
-            label.fontSize = size;
-            label.fontStyle = FontStyle.Bold;
+            label.fontSize = size + 5;
+            label.fontStyle = FontStyle.Normal;
             label.alignment = TextAnchor.MiddleCenter;
             label.color = color;
             label.raycastTarget = false;

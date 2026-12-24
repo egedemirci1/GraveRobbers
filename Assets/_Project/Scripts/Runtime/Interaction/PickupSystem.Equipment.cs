@@ -94,7 +94,11 @@ namespace GraveRobbers.Interaction
                 PlanEquipment(exchange,ref right,ref left,ref back) != null) return;
 
             double start = NetworkManager.ServerTime.Time;
-            float duration = !exchange && back && _serverHolsteredWeapon ? .94f : EquipTime;
+            bool swordTransfer = !exchange &&
+                ((back && back.TryGetComponent<MeleeSword>(out _)) ||
+                 (_serverHolsteredWeapon && _serverHolsteredWeapon.TryGetComponent<MeleeSword>(out _)));
+            float duration = swordTransfer ? 1.12f :
+                !exchange && back && _serverHolsteredWeapon ? .94f : EquipTime;
             _busyUntil = start + duration;
             _serverHeld = right;
             _serverLeftHeld = left;

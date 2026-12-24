@@ -5,6 +5,21 @@ namespace GraveRobbers.Interaction
 {
     public static class CarryGrip
     {
+        internal static Pose SwordMount(Transform player)
+        {
+            var character = player.Find("Character");
+            var chest = Find(character, "spine.003");
+            var hips = Find(character, "spine");
+            Vector3 up = chest && hips ? (chest.position - hips.position).normalized : player.up;
+            if (up.sqrMagnitude < .5f) up = player.up;
+            Vector3 forward = Vector3.Cross(player.right, up).normalized;
+            Vector3 blade = (-player.right*.48f-up*.62f-forward*.62f).normalized;
+            Quaternion rotation = Quaternion.LookRotation(Vector3.Cross(player.right,blade),blade);
+            Vector3 belt = hips ? hips.position : player.position+up*.96f;
+            Vector3 position = belt-player.right*.19f+forward*.08f+up*.12f;
+            return new Pose(position,rotation);
+        }
+
         public static void ApplyHolstered(Transform player, LootItem loot)
         {
             BoxCollider box = loot.CarryBox;
@@ -22,9 +37,8 @@ namespace GraveRobbers.Interaction
             Vector3 belt = hips ? hips.position : player.position+up*.96f;
             if (loot.TryGetComponent<MeleeSword>(out _))
             {
-                var blade = (-up*.80f-forward*.60f).normalized;
-                rotation = Quaternion.LookRotation(Vector3.Cross(player.right,blade),blade);
-                loot.PlaceAt(belt-player.right*.265f+forward*.13f+up*.09f,rotation);
+                var mount = SwordMount(player);
+                loot.PlaceAt(mount.position,mount.rotation);
                 return;
             }
             if (loot.IsMeleeTool)

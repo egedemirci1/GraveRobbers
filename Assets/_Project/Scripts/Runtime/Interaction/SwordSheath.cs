@@ -9,12 +9,15 @@ namespace GraveRobbers.Interaction
         Mesh mesh;
         LootItem source;
 
-        internal void Update(Transform player, LootItem back)
+        internal void Update(Transform player, LootItem back, LootItem right, LootItem left)
         {
-            if (back && back != source && back.TryGetComponent<MeleeSword>(out _))
+            LootItem sword = back && back.TryGetComponent<MeleeSword>(out _) ? back :
+                right && right.TryGetComponent<MeleeSword>(out _) ? right :
+                left && left.TryGetComponent<MeleeSword>(out _) ? left : null;
+            if (sword && sword != source)
             {
                 Release();
-                var guard = back.transform.Find("Guard and binding");
+                var guard = sword.transform.Find("Guard and binding");
                 if (!guard || !guard.TryGetComponent<MeshRenderer>(out var renderer)) return;
                 var finishes = renderer.sharedMaterials;
                 if (finishes.Length < 3) return;
@@ -32,12 +35,16 @@ namespace GraveRobbers.Interaction
                 root = new GameObject("Sword scabbard").transform;
                 root.SetParent(player,false);
                 mesh = shape.Apply(root);
-                source = back;
+                source = sword;
             }
             if (!root) return;
-            bool visible = back && source == back;
+            bool visible = source && (source == back || source == right || source == left);
             if (root.gameObject.activeSelf != visible) root.gameObject.SetActive(visible);
-            if (visible) root.SetPositionAndRotation(back.transform.position,back.transform.rotation);
+            if (visible)
+            {
+                var mount = CarryGrip.SwordMount(player);
+                root.SetPositionAndRotation(mount.position,mount.rotation);
+            }
         }
 
         internal void Release()

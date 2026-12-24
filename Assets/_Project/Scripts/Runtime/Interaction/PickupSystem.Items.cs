@@ -30,6 +30,7 @@ namespace GraveRobbers.Interaction
             Quaternion rotation = loot.transform.rotation;
             if (!loot.ServerTryBeginHold(holdPoint, OwnerClientId))
                 return;
+            if (World.SeededRoute.Current) World.SeededRoute.Current.CollectWatch(lootNet);
 
             if (plan == HandPlan.MoveRightToLeft)
             {

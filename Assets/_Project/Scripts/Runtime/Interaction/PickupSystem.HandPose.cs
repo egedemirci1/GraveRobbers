@@ -67,6 +67,7 @@ namespace GraveRobbers.Interaction
                 seats[index] && seats[index].IsDriverSeat;
             float r = Curl(right, right == moving ? phase : 1f, right == moving ? drop : -1f);
             float l = Curl(left, left == moving ? phase : 1f, left == moving ? drop : -1f);
+            LootItem fingerRight = right;
             if (left && left == right && (left.IsWeapon || left.IsShovel))
                 l *= 100f / 90f;
             if (!left && right && right.CanFireOneHanded && !IsPlacing) l = r;
@@ -75,6 +76,22 @@ namespace GraveRobbers.Interaction
             {
                 r = l * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.50f, .68f, pass)));
                 l *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.32f, .5f, pass));
+            }
+            double now = NetworkManager && NetworkManager.IsListening ? NetworkManager.ServerTime.Time : 0;
+            if (_transfer.Active(now))
+            {
+                float transition = _transfer.Progress(now);
+                _transfer.FingerItems(0,out var oldRight,out var newRight,out float rightBlend,transition);
+                _transfer.FingerItems(1,out var oldLeft,out var newLeft,out float leftBlend,transition);
+                if (oldRight != newRight && ((oldRight && oldRight.IsMeleeTool) || (newRight && newRight.IsMeleeTool)))
+                {
+                    r = Mathf.Max(oldRight ? Curl(oldRight,1f,-1f)*(1f-rightBlend) : 0f,
+                        newRight ? Curl(newRight,1f,-1f)*rightBlend : 0f);
+                    fingerRight = rightBlend < .5f ? oldRight : newRight;
+                }
+                if (oldLeft != newLeft && ((oldLeft && oldLeft.IsMeleeTool) || (newLeft && newLeft.IsMeleeTool)))
+                    l = Mathf.Max(oldLeft ? Curl(oldLeft,1f,-1f)*(1f-leftBlend) : 0f,
+                        newLeft ? Curl(newLeft,1f,-1f)*leftBlend : 0f);
             }
             bool onShaft = !driving && left && left.IsShovel && _shovelGrip >= 0;
             float tight = onShaft ? 1f : 0f;
@@ -85,7 +102,7 @@ namespace GraveRobbers.Interaction
             _hands.SetBlendShapeWeight(_curlL, driving ? 100f : l * (1f - tight));
             if (_hiltGrip>=0)
             {
-                bool hilt = !driving && right && right.HasHilt;
+                bool hilt = !driving && fingerRight && fingerRight.HasHilt;
                 _hands.SetBlendShapeWeight(_hiltGrip,hilt ? r : 0);
                 if (hilt) r = 0;
             }
@@ -168,7 +185,7 @@ namespace GraveRobbers.Interaction
             if (back && back.IsHeld.Value && back.HeldByClientId.Value == OwnerClientId)
                 CarryGrip.ApplyHolstered(transform, back);
             else back = null;
-            _sheath.Update(transform, back);
+            _sheath.Update(transform, back, right, left);
             FinishSupport(right, left);
             _transfer.Apply(transform, right, left, back, NetworkManager.ServerTime.Time);
         }

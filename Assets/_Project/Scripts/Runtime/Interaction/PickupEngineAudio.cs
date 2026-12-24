@@ -15,6 +15,7 @@ namespace GraveRobbers.Interaction
         float _speed;
         float _cutoff;
         bool _running;
+        internal bool Running => _running;
 
         internal static void SetDriver(PickupSystem player, bool driving)
         {

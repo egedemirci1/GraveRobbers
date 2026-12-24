@@ -43,7 +43,7 @@ namespace GraveRobbers.Interaction
             rect.anchorMin = rect.anchorMax = new Vector2(.5f, .18f);
             rect.anchoredPosition = Vector2.zero;
             rect.sizeDelta = new Vector2(560, 60);
-            _fuelAlert.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _fuelAlert.font = MissionHud.GameFont;
             _fuelAlert.fontSize = 25;
             _fuelAlert.fontStyle = FontStyle.Bold;
             _fuelAlert.alignment = TextAnchor.MiddleCenter;

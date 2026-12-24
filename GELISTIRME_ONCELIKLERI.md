@@ -1,5 +1,7 @@
 # Grave Robbers — Sıradaki geliştirme işleri
 
+[Yedi fazlı oyun planı ve görev sistemi](GELISTIRME_FAZLARI.md)
+
 Bu liste [ana yol haritasındaki](YOL_HARITASI.md) ilk iki fazı ayrıntılandırır. Kodda bulunan işler işaretlendi. Ağ ve oynanış kabul testleri ayrıca takip edilir.
 
 ## 1 · İki oyuncuyla ilk istasyon
@@ -55,10 +57,13 @@ Bu liste [ana yol haritasındaki](YOL_HARITASI.md) ilk iki fazı ayrıntılandı
 
 ## 6 · Dünya atmosferi
 
-- [ ] Oyun dünyasında sunucu saatine bağlı, tüm oyuncularda eş zamanlı gece-gündüz döngüsü oluştur.
-- [ ] Güneş ışığı, gökyüzü, ortam ışığı ve araç farlarını saatle uyumlu ayarla.
-- [ ] Yağmur, sis ve açık hava gibi hava durumlarını ekle, sahneler arası geçişlerini doğrula.
-- [ ] Havanın görüş mesafesine, yol tutuşuna ve ses ortamına etkisini ekle ve iki oyuncuyla senkronizasyonu test et.
+- [x] Gece-gündüz döngüsünü sunucu saatine bağla.
+- [x] Güneş ışığı, gökyüzü, ortam ışığı ve araç farlarını saatle uyumlu ayarla.
+- [x] Yağmur, sis ve açık hava geçişlerini ekle. Görüş mesafesini ve yol tutuşunu havaya göre ayarla.
+- [x] Yağmur ve rüzgâr seslerini hava durumuna bağla.
+- [x] Yerel simülasyonda farların devreye girmesini ve frenlemeyi kontrol et. 12 m/s hızdan 0,4 m/s altına düşene kadar kuru zeminde 6,91 m, yağmurda 7,63 m ölçüldü.
+- [ ] Gece sürüşünde sürücü kamerasından farların aydınlattığı mesafeyi ve kabin içi ses dengesini değerlendir.
+- [ ] İki oyuncuyla saat ve hava eşleşmesini, geç katılımı ve sahne geçişlerini doğrula.
 
 ## Hata kaydı
 

@@ -272,11 +272,14 @@ namespace GraveRobbers.Interaction
             }
 
             float rpm = 0f;
+            var route = World.SeededRoute.Current;
+            float wet = route ? route.Wetness : 0;
             int rpmCount = 0;
             for (int i = 0; i < _wheels.Length; i++)
             {
                 WheelCollider wheel = _wheels[i].Collider;
                 wheel.steerAngle = _wheels[i].Steer ? _steer : 0f;
+                World.RouteAtmosphere.ApplyGrip(wheel,wet);
                 wheel.motorTorque = _wheels[i].Drive ? motor : 0f;
                 wheel.brakeTorque = brake;
                 rpm += wheel.rpm;

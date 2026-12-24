@@ -15,3 +15,8 @@
 2. PlayerController — Movement, Camera, Seating, Visuals, Network.
 3. PlayerWalkAnimation — Avatar, Rig.
 4. MixamoLocomotionSetup — Import, Controller.
+
+## Workflow
+
+- Work solo, including UnityMCP, builds and console checks, unless the user explicitly requests delegation.
+- Keep tool output concise and avoid repeated reads.

@@ -10,6 +10,11 @@ namespace GraveRobbers.World
     {
         [Tooltip("Zero rolls a new seed on the server. Set a positive number to repeat a route.")]
         [SerializeField, Min(0)] int fixedSeed;
+        [SerializeField, Min(1)] float dayMinutes = 20;
+        [SerializeField, Range(0,24)] float startingHour = 15;
+        [SerializeField, Min(30)] float weatherSeconds = 150;
+        RouteAtmosphere atmosphere;
+        internal float Wetness => atmosphere?.Rain ?? 0;
         [SerializeField] Material surfaceTemplate;
         [Tooltip("Static scenery only. Local +Z points towards the road.")]
         [SerializeField] GameObject cemeteryPrefab;
@@ -44,6 +49,7 @@ namespace GraveRobbers.World
         {
             if (!Configured()) return;
             Current = this;
+            atmosphere = new RouteAtmosphere(gameObject.scene);
             if (IsServer)
             {
                 _returning = false;
@@ -61,6 +67,8 @@ namespace GraveRobbers.World
 
         public override void OnNetworkDespawn()
         {
+            atmosphere?.Release();
+            atmosphere = null;
             if (Current == this) Current = null;
             _seed.OnValueChanged -= SeedChanged;
             ClearGenerated();
@@ -68,6 +76,8 @@ namespace GraveRobbers.World
 
         public override void OnDestroy()
         {
+            atmosphere?.Release();
+            atmosphere = null;
 #if UNITY_EDITOR
             ClearPreview();
 #endif
@@ -143,7 +153,9 @@ namespace GraveRobbers.World
 
         void Update()
         {
-            if (!IsSpawned || Seed == 0 || Time.unscaledTime < _refresh) return;
+            if (!IsSpawned || Seed == 0) return;
+            atmosphere?.Tick(NetworkManager.ServerTime.Time, Seed, dayMinutes, startingHour, weatherSeconds);
+            if (Time.unscaledTime < _refresh) return;
             if (Finished)
             {
                 if (!_returning) StartCoroutine(ReturnToMenu());

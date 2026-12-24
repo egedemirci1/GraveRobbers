@@ -27,6 +27,7 @@ namespace GraveRobbers.Interaction
             _prompt = _hudRoot.AddComponent<InteractionPrompt>();
             _prompt.Build();
             _reticle = _hudRoot.AddComponent<InteractionReticle>();
+            _hudRoot.AddComponent<MissionHud>().Bind(this);
         }
 
         void UpdatePrompt()

@@ -18,6 +18,25 @@ namespace GraveRobbers.Interaction
         readonly Pose[] wrists = new Pose[2], initial = new Pose[2];
         double start;
         float duration;
+        internal bool Active(double now) => duration > 0 && now < start + duration;
+        internal float Progress(double now) => duration > 0 ? Mathf.Clamp01((float)((now-start)/duration)) : 1f;
+
+        internal void FingerItems(int side, out LootItem old, out LootItem next, out float blend, float phase)
+        {
+            old = from[side].item;
+            next = target[side].item;
+            bool swap = from[Belt].item && target[Belt].item && from[Belt].item != target[Belt].item;
+            bool stow = old && old == target[Belt].item;
+            bool draw = next && next == from[Belt].item;
+            float release = stow ? (swap ? .44f : .76f) : .47f;
+            float take = draw ? (swap ? .56f : .24f) : .53f;
+            if (stow && next) take = .93f;
+            if (draw && old) release = swap ? .44f : .07f;
+            if (stow && draw) take = .56f;
+            if (!old) release = 0f;
+            if (!next) take = 1f;
+            blend = old == next ? 1f : Ease(Mathf.InverseLerp(Mathf.Max(0f,release-.09f),Mathf.Min(1f,take+.09f),phase));
+        }
 
         internal void Begin(double time, float seconds)
         {
@@ -104,8 +123,35 @@ namespace GraveRobbers.Interaction
                     var mount = stow ? b : a;
                     bool sword = item.TryGetComponent<MeleeSword>(out _);
                     bool high = mount.position.z < -.1f && mount.position.y > chest.y-.12f;
-                    via = sword ? mount.position-mount.rotation*Vector3.up*.41f :
-                        chest+new Vector3(.42f,high ? .33f : -.14f,-.21f);
+                    if (sword)
+                    {
+                        // Align the hilt with the scabbard mouth, then slide the blade
+                        // along its axis before continuing to the hand pose.
+                        float u = Mathf.Clamp01((progress-(stow ? 0f : .24f))/.76f);
+                        if (!stow) u = 1f-u;
+                        var held = stow ? a : b;
+                        var mountPose = CarryGrip.SwordMount(root);
+                        Vector3 entry = root.InverseTransformPoint(mountPose.position-mountPose.rotation*Vector3.up*.75f);
+                        Vector3 swordPosition;
+                        Quaternion swordRotation;
+                        if (u < .5f)
+                        {
+                            float align = Ease(u*2f);
+                            swordPosition = Vector3.Lerp(held.position,entry,align);
+                            swordRotation = Quaternion.Slerp(held.rotation,Quaternion.Inverse(root.rotation)*mountPose.rotation,align);
+                        }
+                        else
+                        {
+                            float slide = Ease(2f*u-1f);
+                            swordPosition = Vector3.Lerp(entry,root.InverseTransformPoint(mountPose.position),slide);
+                            swordRotation = Quaternion.Inverse(root.rotation)*mountPose.rotation;
+                        }
+                        item.PlaceAt(root.TransformPoint(swordPosition),root.rotation*swordRotation);
+                        continue;
+                    }
+                    via =
+                        chest+new Vector3((stow ? old : i)==Left ? -.42f : .42f,
+                            high ? .33f : -.14f,-.21f);
                 }
                 else
                 {
@@ -126,25 +172,22 @@ namespace GraveRobbers.Interaction
                 var wrist = Vector3.Lerp(initial[i].position,end.position,blend);
                 var old = from[i].item;
                 var next = target[i].item;
+                float grip = blend;
+                Vector3 outgoing = old ? Contact(root,old,from[i].pose,initial[i]) : wrist;
+                Vector3 incoming = next ? Contact(root,next,target[i].pose,end) : wrist;
+                Quaternion outgoingRotation = old ? ContactRotation(root,old,from[i].pose,initial[i]) : initial[i].rotation;
+                Quaternion incomingRotation = next ? ContactRotation(root,next,target[i].pose,end) : end.rotation;
                 if (old != next)
                 {
                     bool stow = old && old==target[Belt].item;
                     bool draw = next && next==from[Belt].item;
-                    float release = stow ? (swap ? .44f : .76f) : .47f;
-                    float take = draw ? (swap ? .56f : .24f) : .53f;
-                    var outgoing = old ? Contact(root,old,from[i].pose,initial[i]) : wrist;
-                    var incoming = next ? Contact(root,next,target[i].pose,end) : wrist;
-                    if (stow && next) take = .93f;
-                    if (draw && old) release = swap ? .44f : .07f;
-                    if (stow && draw) take = .56f;
-                    if (!old) release = 0;
-                    if (!next) take = 1;
-                    wrist = Vector3.Lerp(outgoing,incoming,Ease(Mathf.InverseLerp(release-.09f,take+.09f,phase)));
+                    FingerItems(i,out _,out _,out grip,phase);
+                    wrist = Vector3.Lerp(outgoing,incoming,grip);
                 }
                 var upper = hand.parent.parent;
                 var pole = upper.position-root.up*.41f+root.right*(i==Right ? .29f : -.29f);
                 WeaponGrip.SolveTwoBone(upper,hand.parent,hand,root.TransformPoint(wrist),pole);
-                hand.rotation = root.rotation*Quaternion.Slerp(initial[i].rotation,end.rotation,blend);
+                hand.rotation = root.rotation*Quaternion.Slerp(outgoingRotation,incomingRotation,grip);
             }
         }
 
@@ -153,5 +196,8 @@ namespace GraveRobbers.Interaction
             var offset = Quaternion.Inverse(grip.rotation)*(wrist.position-grip.position);
             return root.InverseTransformPoint(item.transform.position+item.transform.rotation*offset);
         }
+
+        static Quaternion ContactRotation(Transform root,LootItem item,Pose grip,Pose wrist) =>
+            Quaternion.Inverse(root.rotation) * item.transform.rotation * Quaternion.Inverse(grip.rotation) * wrist.rotation;
     }
 }

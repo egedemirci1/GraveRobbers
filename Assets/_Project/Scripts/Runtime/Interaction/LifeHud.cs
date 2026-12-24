@@ -9,7 +9,7 @@ namespace GraveRobbers.Interaction
         readonly Image shade;
         readonly RawImage blood;
         readonly Text title, countdown;
-        readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        readonly Font font = MissionHud.GameFont;
         float flash, injury;
         int lastHealth = -1, lastSecond = -1;
 
