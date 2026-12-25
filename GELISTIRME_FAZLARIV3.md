@@ -92,7 +92,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 - [ ] R45 H • Yürüyüş ve koşu animasyonu gerçekleşen yatay mesafeye bağlandı. Oyuncu duvara dayanıp durduğunda animasyon durur, duvar boyunca ilerlediğinde devam eder. Play Mode ve uzak oyuncu görünümü doğrulanacak.
 - [ ] R46 Ö • Kamyonu itme seçeneği ayrı tasarım kararı olarak bekliyor.
 - [ ] R59 H • Zombiler hedef adımın zeminini önce ölçüyor. Çarpışma taraması adımın iniş veya çıkış yönünü izliyor. Takip yolu kapanınca zombi kısa süre aynı taraftan dolaşmayı deniyor. Oyun içi eğim ve engel kontrolü bekliyor.
-- [ ] R30 H • Zombi hareketlerindeki bozukluğu bekleme, takip, saldırı ve hasar geçişlerine ayır. Kanıtlanan geçişleri gerçek hız ve saldırı zamanına bağla.
+- [ ] R30 H • Yürüyüş yatay hızı izliyor. Saldırı ve ilk hasar tepkisinde adımlar yumuşakça duruyor. Saldırı animasyonunun vuruş anı sunucu zamanıyla hizalandı. Play Mode doğrulaması bekliyor.
 - [ ] R29 H • Uzaktaki oyuncunun bacakları görünmüyor. Ağdaki avatarın mesh sınırlarını, kemiklerini ve katmanlarını incele. Yerel baş gizlemeyi yalnız sahibin kamerasında tut.
 
 **Teknik yaklaşım ve etkilenen dosyalar** — PlayerController.Movement.cs:171–213 iki Move çağrısı ve grounded kontrolü içeriyor. PlayerWalkAnimation.Rig.cs, FirstPersonView.cs:77, PlayerController.Visuals.cs, CemeteryZombie.cs:329–340, ZombieBody.cs ve ZombieSkin.cs. Üretilen arazide hazır NavMesh varsayma.

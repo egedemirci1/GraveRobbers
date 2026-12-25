@@ -68,7 +68,11 @@ namespace GraveRobbers.World
         internal void SetVisible(bool visible)
         {
             if (!visible && ragdoll != null) ClearRagdoll();
-            if (model && model.gameObject.activeSelf != visible) model.gameObject.SetActive(visible);
+            if (!model || model.gameObject.activeSelf == visible) return;
+
+            last = transform.position;
+            stride = speed = fall = 0f;
+            model.gameObject.SetActive(visible);
         }
 
         static float Ease(float a,float b,float t) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
@@ -78,17 +82,26 @@ namespace GraveRobbers.World
             if (!dead && ragdoll != null) ClearRagdoll();
             if (ragdoll != null) return;
             skin.SetNight(night);
-            float dt = Time.deltaTime;
-            float distance = Vector3.Distance(last,transform.position);
+            float dt = Mathf.Max(.001f, Time.deltaTime);
+            Vector3 travel = transform.position - last;
+            travel.y = 0f;
             last = transform.position;
+            bool attacking = age >= 0f && age < .93f;
+            bool recoveringFromHit = hurt >= 0f && hurt < .34f;
+            float planarSpeed = travel.magnitude / dt;
+            // Ignore pose corrections after a spawn or a vehicle impact.
+            bool drivingSteps = !dead && !attacking && !recoveringFromHit && planarSpeed < 12f;
+            float targetSpeed = drivingSteps && planarSpeed >= .05f ? planarSpeed : 0f;
+            speed = Mathf.Lerp(speed, targetSpeed, 1f-Mathf.Exp(-(targetSpeed > 0f ? 11f : 22f)*dt));
             float cadence = runner ? 6.8f : brute ? 3.7f : stalker ? 5.8f : 5.15f;
-            stride += distance*cadence*(gaitStyle==3 ? 1.13f : gaitStyle==4 ? .91f : 1f);
-            speed = Mathf.Lerp(speed,distance/Mathf.Max(.001f,dt),1-Mathf.Exp(-9*dt));
-            float walk = Mathf.Clamp01(speed);
+            if (targetSpeed > 0f)
+                stride = Mathf.Repeat(stride + speed*dt*cadence*(gaitStyle==3 ? 1.13f : gaitStyle==4 ? .91f : 1f),
+                    2f*Mathf.PI);
+            float walk = dead ? 0f : Mathf.Clamp01(speed);
             float stagger = Ease(0,.065f,hurt)*(1-Ease(.095f,.49f,hurt));
             skin.Impact(1-Ease(.025f,.17f,hurt));
             float windup = Ease(0,.32f,age)-Ease(.32f,.47f,age);
-            float swipe = Ease(.29f,.49f,age)-Ease(.51f,.92f,age);
+            float swipe = Ease(.32f,.48f,age)-Ease(.50f,.92f,age);
             float wave = Mathf.Sin(stride+offset*.12f)*walk;
             float breath = Mathf.Sin(Time.time*2.3f+offset);
             float down = dead ? Ease(.06f,.79f,hurt) : 0;
