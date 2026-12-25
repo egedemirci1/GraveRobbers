@@ -183,7 +183,7 @@ namespace GraveRobbers.World
             {
                 float dt = Mathf.Clamp((float)(now - nextStep) + .05f, .05f, .12f);
                 nextStep = now + .05;
-                Think(now, dt);
+                if (!ResolveTruckOverlap()) Think(now, dt);
                 state.Position = transform.position;
                 state.Yaw = transform.eulerAngles.y;
                 Publish();
@@ -204,7 +204,10 @@ namespace GraveRobbers.World
                     capsule.enabled = !Dead;
                 }
                 float blend = !wasSpawned ? 1 : 1 - Mathf.Exp(-19 * Time.deltaTime);
-                transform.position = Vector3.Lerp(transform.position, state.Position, blend);
+                Vector3 next = Vector3.Lerp(transform.position, state.Position, blend);
+                if ((Dead && state.TruckLaunch.sqrMagnitude > 0) || InsideTruck(next))
+                    next = state.Position;
+                transform.position = next;
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0,state.Yaw,0), blend);
                 capsule.enabled = !Dead;
             }
@@ -354,7 +357,7 @@ namespace GraveRobbers.World
                     capsule.radius, dir, step + .12f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 Vector3 next = pos + dir * step;
                 if (!Physics.Raycast(next + Vector3.up * .42f, Vector3.down, out var ground,
-                    .85f, ~0, QueryTriggerInteraction.Ignore) || ground.normal.y < .65f) continue;
+                    .85f, ~0, QueryTriggerInteraction.Ignore) || ground.normal.y < .65f || InsideTruck(ground.point)) continue;
                 transform.position = ground.point;
                 return;
             }

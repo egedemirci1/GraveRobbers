@@ -69,6 +69,58 @@ namespace GraveRobbers.World
             return truck && InFootprint(truck.transform.InverseTransformPoint(feet), capsule.radius + .06f);
         }
 
+        static Vector3 TruckNormal(Vector3 point, float radius)
+        {
+            float side = 1.22f + radius - Mathf.Abs(point.x);
+            float end = 3.18f + radius - Mathf.Abs(point.z + .31f);
+            return side < end
+                ? Vector3.right * (point.x >= 0 ? 1 : -1)
+                : Vector3.forward * (point.z >= -.31f ? 1 : -1);
+        }
+
+        void BounceOutsideTruck(Pose truck, Vector3 preferred, float speed)
+        {
+            Vector3 feet = transform.position;
+            Vector3 local = Quaternion.Inverse(truck.rotation)*(feet-truck.position);
+            float radius = capsule.radius + .08f;
+            if (!InFootprint(local,radius)) return;
+
+            float bounce = Mathf.Clamp(.35f + speed*.09f,.35f,1.6f);
+            // Try the impact face first. A curb or wall may require another face.
+            for (int attempt=0; attempt<8; attempt++)
+            {
+                Vector3 normal = Quaternion.Euler(0,(attempt%4)*90f,0)*preferred;
+                float gap = attempt < 4 ? bounce : .04f;
+                Vector3 target = local;
+                if (Mathf.Abs(normal.x) > .5f)
+                    target.x = Mathf.Sign(normal.x)*(1.22f+radius+gap);
+                else
+                    target.z = normal.z > 0 ? 2.87f+radius+gap : -3.49f-radius-gap;
+
+                Vector3 world = truck.position + truck.rotation*target;
+                if (!Physics.Raycast(world+Vector3.up*.8f,Vector3.down,out var ground,
+                    2.2f,~0,QueryTriggerInteraction.Ignore) || ground.rigidbody || ground.normal.y < .65f)
+                    continue;
+
+                Vector3 low = ground.point+Vector3.up*(capsule.radius+.05f);
+                Vector3 high = ground.point+Vector3.up*(capsule.height-capsule.radius);
+                if (Physics.CheckCapsule(low,high,capsule.radius,~0,QueryTriggerInteraction.Ignore))
+                    continue;
+                transform.position = state.Position = ground.point;
+                nextStep = Now + .20f;
+                return;
+            }
+        }
+
+        bool ResolveTruckOverlap()
+        {
+            var truck = PickupVehicle.Current;
+            if (!truck || !InsideTruck(transform.position)) return false;
+            var pose = new Pose(truck.transform.position,truck.transform.rotation);
+            Vector3 local = truck.transform.InverseTransformPoint(transform.position);
+            BounceOutsideTruck(pose,TruckNormal(local,capsule.radius),0f);
+            return InsideTruck(transform.position);
+        }
         int ImpactDamage(float speed) => speed < 5f ? 0 : speed >= 10f ? maxHealth : Mathf.RoundToInt(speed*9f);
 
         internal void TruckContact(Pose from, Pose to, Vector3 velocity, double now)
@@ -84,33 +136,18 @@ namespace GraveRobbers.World
                 Quaternion rot = Quaternion.Slerp(from.rotation,to.rotation,t);
                 Vector3 p = Quaternion.Inverse(rot)*(transform.position-(from.position+delta*t));
                 if (!InFootprint(p,radius)) continue;
-                float side = 1.22f+radius-Mathf.Abs(p.x);
-                float end = 3.18f+radius-Mathf.Abs(p.z+.31f);
-                Vector3 normal = side < end ? Vector3.right*Mathf.Sign(p.x) : Vector3.forward*Mathf.Sign(p.z+.31f);
+                Vector3 normal = TruckNormal(p,radius);
                 float closing = Vector3.Dot(velocity,rot*normal);
+                BounceOutsideTruck(to, normal, closing);
                 int damage = ImpactDamage(closing);
                 if (damage > 0 && now >= nextTruckHit)
                 {
                     nextTruckHit = now+.8;
                     if (state.Damage + damage >= maxHealth)
-                    {
-                        Vector3 direction = Vector3.ProjectOnPlane(velocity, Vector3.up).normalized;
-                        state.TruckLaunch = direction * Mathf.Clamp(closing * .85f, 5f, 16f) + Vector3.up * 3.8f;
-                    }
+                        state.TruckLaunch = to.rotation*normal * Mathf.Clamp(closing*.85f,5f,16f)
+                            + Vector3.up*3.8f;
                     TakeHit(from.position, damage);
-                    if (Dead) return;
                 }
-                var relative = Quaternion.Inverse(to.rotation)*(transform.position-to.position);
-                if (!InFootprint(relative,radius)) return;
-                // Keep living targets outside the truck without applying any force to it.
-                Vector3 push = to.rotation*normal;
-                float distance = Mathf.Min(3f,Mathf.Min(side,end)+.12f+Mathf.Max(0,Vector3.Dot(delta,push))*(1-t));
-                Vector3 feet = transform.position;
-                if (Physics.SphereCast(feet+Vector3.up*.85f,radius,push,out var obstacle,distance,
-                    ~0,QueryTriggerInteraction.Ignore) && !obstacle.collider.GetComponentInParent<PickupVehicle>()) return;
-                if (!Physics.Raycast(feet+push*distance+Vector3.up*.5f, Vector3.down,out var ground,
-                    1.2f,~0,QueryTriggerInteraction.Ignore) || ground.rigidbody || ground.normal.y < .65f) return;
-                transform.position = state.Position = ground.point;
                 Publish();
                 return;
             }
