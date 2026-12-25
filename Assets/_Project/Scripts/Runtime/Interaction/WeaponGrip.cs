@@ -136,19 +136,22 @@ namespace GraveRobbers.Interaction
         }
 
         internal static void TriggerHand(Transform hand, Vector3 trigger, Quaternion frame,
-            Vector3 side, Vector3 guide, float weight)
+            Vector3 side, Vector3 guide, float weight, float maxTurn = 180f, float maxReach = float.PositiveInfinity)
         {
             if (!hand || weight <= 0f) return;
             var end = hand.Find(hand.name + "_end");
-            if (!end) return;
+            if (!end || !hand.parent || !hand.parent.parent) return;
             var lower = hand.parent;
             var upper = lower.parent;
             // Index pad measured on the curled mesh, relative to the hand-to-end length.
             float length = Vector3.Distance(hand.position, end.position);
             Vector3 pad = frame * new Vector3(-.2475f, .1545f, .894f) * length;
             Quaternion desired = frame * Quaternion.LookRotation(Vector3.up, Vector3.forward);
-            Quaternion target = Quaternion.Slerp(hand.rotation, desired, weight);
-            Vector3 wrist = Vector3.Lerp(hand.position, trigger - pad, weight);
+            Quaternion target = Quaternion.RotateTowards(hand.rotation, desired,
+                Mathf.Min(Quaternion.Angle(hand.rotation, desired) * weight, maxTurn * weight));
+            Vector3 currentPad = target * (Quaternion.Inverse(desired) * pad);
+            Vector3 correction = trigger - currentPad - hand.position;
+            Vector3 wrist = hand.position + Vector3.ClampMagnitude(correction, maxReach) * weight;
             SolveTwoBone(upper, lower, hand, wrist, upper.position + side * .24f + guide * .42f);
             HeirloomGrip.AlignArm(hand, target * Vector3.right, weight);
             hand.rotation = target;

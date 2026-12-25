@@ -368,13 +368,13 @@ namespace GraveRobbers.Interaction
                     // elbows down here points the fingers back up through the trigger guard.
                     Vector3 firingGuide = Vector3.Lerp(bend, right * .42f + Vector3.up * .24f, downLook);
                     bool hasTrigger = benelli || IsM107(loot);
-                    if (!hasTrigger || reload > 0f || !rightHand || !rightHand.Find("hand.R_end"))
-                        WeaponGrip.Plant(rightHand, anchor, rotation * Vector3.right, aim, right, firingGuide);
+                    WeaponGrip.Plant(rightHand, anchor, rotation * Vector3.right, aim, right, firingGuide);
                     if (hasTrigger && reload < 1f)
                     {
                         var trigger = new Vector3(0f, -.055f, benelli ? .137f : .128f);
                         WeaponGrip.TriggerHand(rightHand, loot.transform.TransformPoint(trigger),
-                            rotation, right, firingGuide, 1f - reload);
+                            rotation, right, firingGuide, 1f - reload,
+                            benelli ? 26f : 30f, benelli ? .035f : .045f);
                     }
                     return;
                 }
