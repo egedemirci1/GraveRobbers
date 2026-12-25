@@ -88,6 +88,8 @@ namespace GraveRobbers.Interaction
 
         public void SetLocalDriver(bool driving)
         {
+            if (driving) _tippedTime = 0f;
+            else _releaseTime = Time.fixedTime;
             Ignition = false;
             if (!driving && !_authority) return;
             if (driving && _remote) SnapToRemote();
@@ -127,6 +129,7 @@ namespace GraveRobbers.Interaction
             if (_authority)
                 return;
 
+            bool recovered = _remote && IsTipped(_remoteRot) && (rotation * Vector3.up).y > .85f;
             _remote = true;
             _remotePos = position;
             _remoteRot = rotation;
@@ -134,6 +137,7 @@ namespace GraveRobbers.Interaction
             _spin = spin;
             _body.isKinematic = true;
             SetWheelsEnabled(false);
+            if (recovered) SnapToRemote();
         }
 
         void Build(Transform truck, List<Transform> tires, Transform steering)
@@ -223,6 +227,7 @@ namespace GraveRobbers.Interaction
                 return;
 
             _body.isKinematic = false;
+            if (TryRecoverRollover()) return;
             Vector3 velocity = _body.linearVelocity;
             float forwardSpeed = Vector3.Dot(velocity, transform.forward);
             float speed = velocity.magnitude;
@@ -293,7 +298,7 @@ namespace GraveRobbers.Interaction
             if (rpmCount > 0)
                 _spin += rpm / rpmCount * 6f * Time.fixedDeltaTime;
 
-            if (_released && speed < 0.4f && _body.angularVelocity.magnitude < 0.35f)
+            if (_released && CanPark(speed))
             {
                 _body.linearVelocity = Vector3.zero;
                 _body.angularVelocity = Vector3.zero;
