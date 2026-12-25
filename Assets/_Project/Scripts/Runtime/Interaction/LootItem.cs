@@ -219,7 +219,7 @@ namespace GraveRobbers.Interaction
                 }
                 _body.interpolation = RigidbodyInterpolation.None;
                 _body.useGravity = false;
-                _body.detectCollisions = true;
+                _body.detectCollisions = false;
                 if (_networkRigidbody != null)
                 {
                     _networkRigidbody.AutoUpdateKinematicState = false;
