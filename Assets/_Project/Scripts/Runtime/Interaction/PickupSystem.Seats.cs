@@ -114,7 +114,7 @@ namespace GraveRobbers.Interaction
                     else
                     {
                         UseDoor(door, true, false, delay: approach.Duration);
-                        start = _doorUntil;
+                        start = _doorUntil - SeatedPose.EntryDoorOverlap;
                     }
                 }
                 _busyUntil = start + SeatedPose.EnterTime;
@@ -145,8 +145,10 @@ namespace GraveRobbers.Interaction
                 var entryDoor = DoorFor(seat);
                 // Cover the gap before the server announces the actual closing stroke.
                 _entryLookUntil = _busyUntil + (entryDoor ? SeatedPose.InsideCloseTime : 0f);
-                _pose.BeginTransition(seat, false, start, IsOwner ? transform.position : outside,
-                    IsOwner ? transform.rotation : facing, entryDoor: entryDoor);
+                bool openingForEntry = entryDoor &&
+                    System.Math.Abs(_doorUntil - start - SeatedPose.EntryDoorOverlap) < .005d;
+                _pose.BeginTransition(seat, false, start, outside, facing, entryDoor: entryDoor,
+                    openingForEntry: openingForEntry);
             }
             else _entryLookUntil = 0;
             if (!IsOwner) return;

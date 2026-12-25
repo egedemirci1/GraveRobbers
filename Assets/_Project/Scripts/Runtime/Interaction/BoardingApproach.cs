@@ -34,7 +34,7 @@ namespace GraveRobbers.Interaction
         static float StepTime(Vector3 from, Vector3 to)
         {
             float metres = Vector3.Distance(from, to);
-            return metres < .01f ? 0f : Mathf.Max(.22f, metres / 2.25f);
+            return metres < .01f ? 0f : Mathf.Max(.18f, metres / 2.65f);
         }
 
         internal Vector3 Position(float remaining, Vector3 fallback, int foot = 0)

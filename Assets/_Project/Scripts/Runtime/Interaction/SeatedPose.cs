@@ -9,9 +9,10 @@ namespace GraveRobbers.Interaction
         PickupSystem _pickup;
         Animator _animator;
         GraveRobbers.Player.PlayerController _player;
-        public const float EnterTime = 1.05f, ExitTime = .68f;
+        public const float EnterTime = .84f, ExitTime = .68f;
         internal const float ExitDoorTime = .86f, ExitOverlap = .26f, CloseTime = .88f;
-        internal const float EntryDoorTime = .84f, InsideCloseTime = .78f;
+        internal const float EntryDoorTime = .70f, EntryDoorOverlap = .10f, InsideCloseTime = .65f;
+        internal const float EntryOpeningLead = EntryDoorTime - EntryDoorOverlap;
         BoardingApproach _approach;
         float _openingTime;
         [System.Serializable]
@@ -56,7 +57,7 @@ namespace GraveRobbers.Interaction
         }
 
         public void BeginTransition(VehicleSeat seat, bool exiting, double start, Vector3 outside, Quaternion facing,
-            bool openingForExit = false, VehicleDoor entryDoor = null)
+            bool openingForExit = false, VehicleDoor entryDoor = null, bool openingForEntry = false)
         {
             if (_tracks == null)
                 _tracks = JsonUtility.FromJson<Tracks>(Resources.Load<TextAsset>("PickupBoarding").text);
@@ -67,7 +68,7 @@ namespace GraveRobbers.Interaction
                 _player.BeginExitLook(start - (openingForExit ? ExitDoorTime - ExitOverlap : 0), start + ExitTime);
             _start = start;
             _outside = seat.Truck.InverseTransformPoint(outside);
-            _openingTime = entryDoor && entryDoor.Moving ? EntryDoorTime : 0f;
+            _openingTime = openingForEntry ? EntryOpeningLead : 0f;
             _approach = entryDoor ? new BoardingApproach(seat, entryDoor, outside, _openingTime == 0f) : default;
             _facing = Quaternion.Inverse(seat.Truck.rotation) * facing;
         }
