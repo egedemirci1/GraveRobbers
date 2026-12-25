@@ -7,6 +7,47 @@ namespace GraveRobbers.World
     {
         PickupVehicle ignoredTruck;
         double nextTruckHit;
+        bool swingingAtTruck;
+
+        bool CabinTarget(out Vector3 target)
+        {
+            target = default;
+            var truck = PickupVehicle.Current;
+            if (!truck || !VehicleSeatRig.Occupied) return false;
+            var p = truck.transform.InverseTransformPoint(transform.position);
+            if (Mathf.Abs(p.y) > 1.4f || p.sqrMagnitude > 49f) return false;
+            target = truck.transform.TransformPoint(Mathf.Sign(p.x)*1.08f,0,Mathf.Clamp(p.z,-.9f,.55f));
+            target.y = transform.position.y;
+            return true;
+        }
+
+        bool ApproachCabin(double now, double age, float dt)
+        {
+            if (!CabinTarget(out var target)) return false;
+            Vector3 delta = target-transform.position;
+            if (delta.sqrMagnitude < .001f || (now >= alertUntil && delta.sqrMagnitude > 9f)) return false;
+            Vector3 eye = transform.position + Vector3.up*1.2f;
+            if (Physics.Linecast(eye,target+Vector3.up*1.2f,out var hit,~0,QueryTriggerInteraction.Ignore)
+                && !hit.collider.GetComponentInParent<PickupVehicle>()) return false;
+            Vector3 dir = delta.normalized;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),230f*dt);
+            if (delta.sqrMagnitude > 1.2f*1.2f)
+            {
+                // Follow the outside of the hood or bed to reach the near door.
+                var truck = PickupVehicle.Current.transform;
+                var local = truck.InverseTransformPoint(transform.position);
+                if (Mathf.Abs(local.x) < 1.8f && (local.z > 2.8f || local.z < -3.4f))
+                    dir = truck.right * Mathf.Sign(local.x);
+                Walk(dir,dt*1.55f);
+            }
+            else if (age >= Recovery && Vector3.Dot(transform.forward,dir) > .8f)
+            {
+                victim = null;
+                swingingAtTruck = true;
+                state.Swing = now;
+            }
+            return true;
+        }
 
         void FilterTruckContacts()
         {
@@ -51,6 +92,11 @@ namespace GraveRobbers.World
                 if (damage > 0 && now >= nextTruckHit)
                 {
                     nextTruckHit = now+.8;
+                    if (state.Damage + damage >= maxHealth)
+                    {
+                        Vector3 direction = Vector3.ProjectOnPlane(velocity, Vector3.up).normalized;
+                        state.TruckLaunch = direction * Mathf.Clamp(closing * .85f, 5f, 16f) + Vector3.up * 3.8f;
+                    }
                     TakeHit(from.position, damage);
                     if (Dead) return;
                 }

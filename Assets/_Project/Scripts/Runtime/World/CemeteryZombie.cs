@@ -15,10 +15,11 @@ namespace GraveRobbers.World
         public float Recoil;
         public byte Archetype;
         public bool Spawned;
+        public Vector3 TruckLaunch;
 
         public bool Equals(ZombieState other) => Position.Equals(other.Position) && Yaw == other.Yaw &&
             Swing == other.Swing && Damage == other.Damage && Spawned == other.Spawned &&
-            Hurt == other.Hurt && Recoil == other.Recoil && Archetype == other.Archetype;
+            TruckLaunch.Equals(other.TruckLaunch) && Hurt == other.Hurt && Recoil == other.Recoil && Archetype == other.Archetype;
     }
 
     internal sealed partial class CemeteryZombie : MonoBehaviour
@@ -139,6 +140,7 @@ namespace GraveRobbers.World
             state.Damage = (byte)Mathf.Min(maxHealth,state.Damage+damage);
             victim = null;
             state.Swing = -10;
+            swingingAtTruck = false;
             if (Dead) capsule.enabled = false;
             Publish();
         }
@@ -167,6 +169,7 @@ namespace GraveRobbers.World
                     state.Damage = 0;
                     state.Position = home;
                     state.Swing = -10;
+                    swingingAtTruck = false;
                     visible = victim = null;
                     alertUntil = 0;
                     capsule.enabled = false;
@@ -206,6 +209,8 @@ namespace GraveRobbers.World
                 capsule.enabled = !Dead;
             }
             FilterTruckContacts();
+            if (Dead && state.TruckLaunch.sqrMagnitude > 0 && now-state.Hurt < 1)
+                body.LaunchRagdoll(state.TruckLaunch);
             body.Pose((float)(now-state.Swing),Dead,state.Damage == 0 ? 10 : (float)(now-state.Hurt),
                 state.Recoil,route.NightStrength);
         }
@@ -241,6 +246,12 @@ namespace GraveRobbers.World
         void Think(double now, float dt)
         {
             double age = now - state.Swing;
+            if (swingingAtTruck && age >= Impact)
+            {
+                swingingAtTruck = false;
+                if (CabinTarget(out var target) && (target-transform.position).sqrMagnitude <= Reach*Reach)
+                    route.HitCabin(target);
+            }
             if (victim && age >= Impact)
             {
                 if (CanSee(victim, Reach) && Vector3.Dot(transform.forward,
@@ -258,6 +269,7 @@ namespace GraveRobbers.World
                 visible = FindPlayer(now < alertUntil);
             }
             if (visible && (!visible.IsSpawned || visible.IsDead || visible.SeatedIndex >= 0)) visible = null;
+            if (!visible && ApproachCabin(now, age, dt)) return;
             if (visible)
             {
                 investigate = visible.transform.position;

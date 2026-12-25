@@ -99,6 +99,47 @@ namespace GraveRobbers.Interaction
             if (_source.volume == 0 && _cutoff <= 0 && _source.isPlaying) _source.Stop();
         }
 
+        AudioSource _impact;
+        float _hitTime = -1f, _hitSide;
+
+        internal void CabinStrike(Vector3 point)
+        {
+            if (Time.time - _hitTime < .09f) return;
+            if (!_impact)
+            {
+                _impact = gameObject.AddComponent<AudioSource>();
+                _impact.playOnAwake = false;
+                _impact.spatialBlend = 1;
+                _impact.dopplerLevel = 0;
+                _impact.minDistance = 2;
+                _impact.maxDistance = 16;
+                _impact.volume = .42f;
+                _impact.clip = CabinThump();
+            }
+            _hitSide = Mathf.Sign(transform.InverseTransformPoint(point).x);
+            _hitTime = Time.time;
+            _impact.pitch = 1f + .06f*Mathf.Sin(_hitTime*13f);
+            _impact.Play();
+        }
+
+        static AudioClip CabinThump()
+        {
+            const int rate = 24000;
+            var samples = new float[rate/3];
+            var rng = new System.Random(513);
+            for (int i=0; i<samples.Length; i++)
+            {
+                float t = i/(float)rate;
+                float noise = (float)rng.NextDouble()*2-1;
+                samples[i] = .48f*Mathf.Sin(530*t)*Mathf.Exp(-19*t)
+                    + .21f*Mathf.Sin(1740*t)*Mathf.Exp(-31*t)
+                    + .28f*noise*Mathf.Exp(-95*t);
+            }
+            var clip = AudioClip.Create("Cabin strike",samples.Length,1,rate,false);
+            clip.SetData(samples,0);
+            return clip;
+        }
+
         void UpdateVibration(float dt, float revs)
         {
             _phase = Mathf.Repeat(_phase + (8.5f + 6f * revs) * dt, 1f);
@@ -107,6 +148,9 @@ namespace GraveRobbers.Interaction
             float angle = _phase * 2f * Mathf.PI;
             float amplitude = .00085f * _vibration + .002f * _kick;
             SeatOffset = new Vector3(.42f * Mathf.Cos(angle), Mathf.Sin(angle), 0) * amplitude;
+            float age = Time.time - _hitTime;
+            if (age < .25f)
+                SeatOffset += Vector3.left * (_hitSide * .023f * Mathf.Sin(65f*age) * Mathf.Exp(-16f*age));
         }
 
         static AudioClip CreateSwitch(bool starting)
@@ -174,6 +218,7 @@ namespace GraveRobbers.Interaction
         void OnDestroy()
         {
             if (_source && _source.clip) Destroy(_source.clip);
+            if (_impact && _impact.clip) Destroy(_impact.clip);
             if (_start) Destroy(_start);
             if (_stop) Destroy(_stop);
         }

@@ -1,9 +1,9 @@
-﻿using GraveRobbers.Interaction;
+using GraveRobbers.Interaction;
 using UnityEngine;
 
 namespace GraveRobbers.World
 {
-    internal sealed class ZombieBody : MonoBehaviour
+    internal sealed partial class ZombieBody : MonoBehaviour
     {
         Transform model, hips, chest, neck, head;
         Transform[] bones;
@@ -67,6 +67,7 @@ namespace GraveRobbers.World
 
         internal void SetVisible(bool visible)
         {
+            if (!visible && ragdoll != null) ClearRagdoll();
             if (model && model.gameObject.activeSelf != visible) model.gameObject.SetActive(visible);
         }
 
@@ -74,6 +75,8 @@ namespace GraveRobbers.World
 
         internal void Pose(float age,bool dead,float hurt,float recoil,float night)
         {
+            if (!dead && ragdoll != null) ClearRagdoll();
+            if (ragdoll != null) return;
             skin.SetNight(night);
             float dt = Time.deltaTime;
             float distance = Vector3.Distance(last,transform.position);
@@ -134,6 +137,10 @@ namespace GraveRobbers.World
             }
         }
 
-        void OnDestroy() => skin?.Dispose();
+        void OnDestroy()
+        {
+            if (bloodMaterial) Destroy(bloodMaterial);
+            skin?.Dispose();
+        }
     }
 }

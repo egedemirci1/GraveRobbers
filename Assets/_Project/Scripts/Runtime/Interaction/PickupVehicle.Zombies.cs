@@ -7,7 +7,7 @@ namespace GraveRobbers.Interaction
         double _lastContactTime = -1;
         Collider[] _truckSolids;
 
-        internal void IgnoreZombie(CapsuleCollider zombie)
+        internal void IgnoreZombie(Collider zombie)
         {
             _truckSolids ??= GetComponentsInChildren<Collider>(true);
             foreach (var part in _truckSolids)

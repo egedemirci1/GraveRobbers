@@ -102,6 +102,17 @@ namespace GraveRobbers.Interaction
             }
         }
 
+        internal static bool Occupied
+        {
+            get
+            {
+                if (_occupant != null)
+                    foreach (long id in _occupant)
+                        if (id >= 0) return true;
+                return false;
+            }
+        }
+
         public static bool TryClaim(int index, ulong clientId)
         {
             Ensure();

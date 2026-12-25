@@ -29,6 +29,21 @@ namespace GraveRobbers.World
                 if (zombie && zombie.isActiveAndEnabled) zombie.Hear(source,range);
         }
 
+        internal void HitCabin(Vector3 point)
+        {
+            if (IsServer && IsSpawned) CabinHitClientRpc(point);
+        }
+
+        [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+        void CabinHitClientRpc(Vector3 point)
+        {
+            var truck = Interaction.PickupVehicle.Current;
+            if (!truck) return;
+            if (!truck.TryGetComponent(out Interaction.PickupEngineAudio audio))
+                audio = truck.gameObject.AddComponent<Interaction.PickupEngineAudio>();
+            audio.CabinStrike(point);
+        }
+
         void PopulateRoad(RouteBuilder builder, Transform chunk, int section)
         {
             if (section == FirstGraveSection)
