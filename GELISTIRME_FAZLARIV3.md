@@ -183,7 +183,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 
 - [ ] R07/R18 H • Gez, arpacık ve M107 dürbünü silahla birlikte oluşturuluyor. Destekler namlu ve gövdeye doğru uzatıldı. Dokuz silah prefabında montaj ölçüsü kontrol edildi. Unity görsel hizalama testi bekliyor.
 - [ ] R11 H • Benelli ve M107 tetik tutuşunda önce avuç gövdeye oturuyor. İşaret parmağı hedefi için bilek dönüşü ve uzanma miktarı silah bazında sınırlandırıldı. Sekiz sınır hesabı geçti. Unity görsel kontrolü bekliyor.
-- [ ] R12/R19 H • Şarjör ve destek eli sunucu zamanına göre çıkarma, elde taşıma ve takma evrelerini izliyor. Ayrı şarjör parçası olan modellerde takılı parça geçici gizleniyor. İptalde görünüm geri geliyor. Sekiz zamanlama kontrolü geçti. Unity görsel/ağ doğrulaması ve ses bekliyor.
+- [ ] R12/R19 H • Şarjör görünmüyor ve değiştirme hareketi bozuk. Çıkarma, elde taşıma ve takmayı mevcut ağ zamanından üret. İptalde görseli geri yükle. Ses Faz 8'de.
 - [ ] R08 Ö • Ekran nişangâhı talebine karar kaydet. Mevcut kural altında fiziksel hizayı test et.
 - [ ] R37 K • Kılıçla koşuyu karşılaştır, animasyonu koru.
 
