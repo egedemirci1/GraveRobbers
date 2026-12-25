@@ -245,8 +245,6 @@ namespace GraveRobbers.Interaction
                 }
                 if (loot.IsWeapon)
                 {
-                    if (!loot.TryGetComponent<WeaponSight>(out _))
-                        loot.gameObject.AddComponent<WeaponSight>().Build(loot);
                     if (loot.IsLauncher)
                     {
                         LauncherPose.Apply(player, loot, rightHand, singleHandWeapon ? null : left, axis,

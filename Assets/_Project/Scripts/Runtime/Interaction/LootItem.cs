@@ -135,6 +135,8 @@ namespace GraveRobbers.Interaction
             _networkRigidbody = GetComponent<NetworkRigidbody>();
             if (_body != null)
                 _freeInterpolation = _body.interpolation;
+            if (IsWeapon && CarryBox && !TryGetComponent<WeaponSight>(out _))
+                gameObject.AddComponent<WeaponSight>().Build(this);
             if (meshRenderer != null)
                 _renderers = new[] { meshRenderer };
             else
