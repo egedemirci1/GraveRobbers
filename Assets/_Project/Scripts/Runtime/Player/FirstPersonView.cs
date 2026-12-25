@@ -11,7 +11,6 @@ namespace GraveRobbers.Player
         Mesh _arms;
         Mesh _body;
         Mesh _head;
-        Mesh _legs;
         SkinnedMeshRenderer _torso;
         bool _lookingDown;
 
@@ -27,7 +26,6 @@ namespace GraveRobbers.Player
             var headBone = new bool[bones.Length];
             var armBone = new bool[bones.Length];
             var shoulderBone = new bool[bones.Length];
-            var legBone = new bool[bones.Length];
             for (int i = 0; i < bones.Length; i++)
             {
                 if (!bones[i]) continue;
@@ -35,18 +33,12 @@ namespace GraveRobbers.Player
                 headBone[i] = bone is "spine.005" or "spine.006" or "spine.006_end" or "Head";
                 armBone[i] = bone.StartsWith("upper_arm.") || bone.StartsWith("forearm.") || bone.StartsWith("hand.");
                 shoulderBone[i] = bone.StartsWith("shoulder.");
-                legBone[i] = bone.StartsWith("thigh.") || bone.StartsWith("shin.") ||
-                             bone.StartsWith("foot.") || bone.StartsWith("toe.") ||
-                             bone is "LeftUpperLeg" or "RightUpperLeg" or "LeftLowerLeg" or "RightLowerLeg"
-                                 or "LeftFoot" or "RightFoot" or "LeftToes" or "RightToes";
             }
 
             _arms = Instantiate(original);
             _arms.name = "First person arms";
             _body = Instantiate(original);
             _head = Instantiate(original);
-            _legs = Instantiate(original);
-            _legs.name = "Local legs shadow";
             _body.name = "First person body";
             _head.name = "Head shadow";
             for (int sub = 0; sub < original.subMeshCount; sub++)
@@ -55,7 +47,6 @@ namespace GraveRobbers.Player
                 var arms = new List<int>();
                 var body = new List<int>(indices.Length);
                 var head = new List<int>();
-                var legs = new List<int>();
                 for (int i = 0; i < indices.Length; i += 3)
                 {
                     bool hidden = headBone[weights[indices[i]].boneIndex0] ||
@@ -67,13 +58,7 @@ namespace GraveRobbers.Player
                     float wb = Influence(weights[indices[i + 1]], armBone, shoulderBone);
                     float wc = Influence(weights[indices[i + 2]], armBone, shoulderBone);
                     bool arm = Mathf.Max(wa, Mathf.Max(wb, wc)) >= .55f && wa + wb + wc >= 1.35f;
-                    int legVertices = 0;
-                    for (int corner = 0; corner < 3; corner++)
-                    {
-                        BoneWeight weight = weights[indices[i + corner]];
-                        if (Influence(weight, legBone, legBone) >= .5f) legVertices++;
-                    }
-                    var part = hidden ? head : arm ? arms : legVertices >= 2 ? legs : body;
+                    var part = hidden ? head : arm ? arms : body;
                     part.Add(indices[i]);
                     part.Add(indices[i + 1]);
                     part.Add(indices[i + 2]);
@@ -81,7 +66,6 @@ namespace GraveRobbers.Player
                 _arms.SetTriangles(arms, sub, false);
                 _body.SetTriangles(body, sub, false);
                 _head.SetTriangles(head, sub, false);
-                _legs.SetTriangles(legs, sub, false);
             }
 
             CloseNeck(original.vertices);
@@ -99,8 +83,6 @@ namespace GraveRobbers.Player
                 caster.gameObject.layer = skin.gameObject.layer;
             }
             _torso = CreateSection(skin, _body);
-            // Bind runs on the owning client. Other clients keep the original mesh.
-            CreateSection(skin, _legs);
             skin.sharedMesh = _arms;
             skin.updateWhenOffscreen = true;
         }
@@ -184,7 +166,6 @@ namespace GraveRobbers.Player
             if (_arms) Destroy(_arms);
             if (_body) Destroy(_body);
             if (_head) Destroy(_head);
-            if (_legs) Destroy(_legs);
         }
     }
 }
