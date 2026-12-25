@@ -14,7 +14,8 @@ namespace GraveRobbers.Interaction
     public partial class LootItem : NetworkBehaviour
     {
         [SerializeField] CarryType carryType;
-        public bool OneHanded => carryType == CarryType.OneHanded;
+        public bool OneHanded => carryType == CarryType.OneHanded || _antiseptic;
+        bool _antiseptic;
 
         public bool CanFireOneHanded => IsWeapon &&
             (name.IndexOf("M1911", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -127,6 +128,7 @@ namespace GraveRobbers.Interaction
 
         void Awake()
         {
+            _antiseptic = TryGetComponent<AntisepticBottle>(out _);
             _body = GetComponent<Rigidbody>();
             CarryBox = GetComponent<BoxCollider>();
             _networkTransform = GetComponent<NetworkTransform>();

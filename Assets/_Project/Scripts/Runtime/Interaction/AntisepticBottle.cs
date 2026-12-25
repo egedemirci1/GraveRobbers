@@ -37,6 +37,26 @@ namespace GraveRobbers.Interaction
 
         internal static float Focus(float time) => Mathf.SmoothStep(0,1,Mathf.Min(time/.5f,(Duration-time)/.42f));
 
+        internal void Carry(Transform player, Transform hand, float shoulderHeight, bool offHand)
+        {
+            if (!hand || !hand.parent || !hand.parent.parent) return;
+            Vector3 side = player.right * (offHand ? -1f : 1f);
+            Vector3 grip = player.position + player.forward * .33f + side * .22f;
+            grip.y = shoulderHeight - .46f;
+            Quaternion upright = Quaternion.LookRotation(player.forward, player.up);
+            GripBottle(hand, grip, player.forward, -side, side, upright, 1f);
+        }
+
+        void GripBottle(Transform hand, Vector3 grip, Vector3 fingers, Vector3 palm, Vector3 side,
+            Quaternion rotation, float blend)
+        {
+            Vector3 wrist = grip + WeaponGrip.WristOffset(hand, fingers, palm);
+            Guide(hand, wrist, fingers, palm, side, blend);
+            Vector3 bodyCenter = rotation * Vector3.Scale(Vector3.up * .115f, transform.lossyScale);
+            item.PlaceAt(Vector3.Lerp(transform.position, grip - bodyCenter, blend),
+                Quaternion.Slerp(transform.rotation, rotation, blend));
+        }
+
         internal void Apply(Transform player,float time)
         {
             if (!left || !right || !left.IsChildOf(player))
@@ -56,9 +76,8 @@ namespace GraveRobbers.Interaction
             Vector3 fingers = (forward*.8f+side*.2f).normalized;
             Vector3 palm = Vector3.ProjectOnPlane(-Vector3.up,fingers).normalized;
             Vector3 target = wrist + side*.13f + forward*.025f;
-            Guide(right,target,fingers,palm,-side,blend);
             Quaternion tilt = Quaternion.LookRotation(-Vector3.up,forward) * Quaternion.Euler(0,0,Mathf.Sin(time*2.1f)*7f);
-            item.PlaceAt(Vector3.Lerp(transform.position,target,blend),Quaternion.Slerp(transform.rotation,tilt,blend));
+            GripBottle(right,target,fingers,palm,side,tilt,blend);
             lastPose = Time.frameCount;
         }
 

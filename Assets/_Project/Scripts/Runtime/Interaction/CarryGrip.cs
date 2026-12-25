@@ -133,6 +133,11 @@ namespace GraveRobbers.Interaction
                 GrenadePose.Carry(loot, rightHand, left, axis, shoulders, rotation);
                 return;
             }
+            if (loot.TryGetComponent(out AntisepticBottle antiseptic))
+            {
+                antiseptic.Carry(player, leftHand ? left : rightHand, shoulders, leftHand);
+                return;
+            }
             if (loot.OneHanded)
             {
                 Vector3 hip = axis;
