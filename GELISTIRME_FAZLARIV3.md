@@ -360,3 +360,8 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 - [ ] Kayıt açma, eşya sayıları, ilk satış, yenilgi ve iki final kontrol edildi. V2 çıkış şartı için son 10 tam turda ilerleme kilidi aranıp sonuç yazıldı.
 - [ ] Aynı donanım ve rota tohumunda gündüz, yağmurlu gece ve yoğun zombi sahnelerinde kare süresi, bellek, GC ve ağ trafiği karşılaştırıldı. Hedef bütçe belirsizse sonuç onay bekliyor olarak işaretlendi.
 - [ ] R01–R62 sonuçları, ertelenen kararlar, çözülemeyen sorunlar ve yapılamayan testler ayrı listelendi. Hash ve push kayıtları uzak dalla karşılaştırıldı. Güncel Markdown teslim edildi.
+
+### Kamera ve elde taşıma — oyun içi test bekliyor
+- [ ] e85e40d (main'e gönderildi) • Görüş +4°, göz yüksekliği sabit. Yaya 2,5 cm, kabinde 4 cm geri. Aşağı bakarken mesafe azalır.
+- [ ] Dönüş gecikmesi kaldırıldı. Tutuş bakışı takip ederken kol erişimi ve gövde mesafesi sınırlandırıldı. Harita kendi pozunu kullanır.
+- Derleme ve sayısal konum kontrolleri geçti. Host ve istemcide çömelme, koşu, dik bakış, iki elle taşıma, nişan, şarjör, araca giriş ve arkaya bakışta baş, yaka, eşya ve kabin kesişmelerini kontrol et.

@@ -30,6 +30,7 @@ namespace GraveRobbers.Interaction
                 ? pickup.RifleTarget(item, look * Vector3.forward) : anchor + look * Vector3.forward * 100f;
             PickupSystem.SwingWeapon(player,ref anchor,ref facing,1f,
                 .55f*(1-reload)*(1-Mathf.Clamp01(kick)),true);
+            if (pickup) anchor = pickup.ReadyGrip(anchor, look, new Vector3(.19f, -.14f, .235f - .035f * kick), 1f - rest);
             Quaternion aim = look;
             for (int i = 0; i < 3; i++)
             {

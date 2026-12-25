@@ -335,6 +335,12 @@ namespace GraveRobbers.Interaction
                     _pickupAnimationItem = null;
                 }
             }
+            if (carrying && playerController && pickupPhase >= 1f && !HandsBusy && !IsReloading &&
+                !InspectingMap && BandageFocus <= 0f)
+            {
+                FollowCarriedItem(rightItem, true, rightItem == leftItem);
+                if (leftItem != rightItem) FollowCarriedItem(leftItem, false, true);
+            }
             FinishWeaponPose(rightItem, leftItem, holstered);
             AnimateThrow();
             PoseAxeRelease();

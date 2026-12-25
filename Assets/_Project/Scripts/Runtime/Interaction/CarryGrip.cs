@@ -333,6 +333,10 @@ namespace GraveRobbers.Interaction
                             Vector3 raised = shoulder - right * .09f + forward * .39f - Vector3.up * .085f;
                             anchor = Vector3.Lerp(anchor, raised, overhead);
                         }
+                        Vector3 readyOffset = new Vector3(Mathf.Lerp(lateral, .235f, longPose),
+                            -.16f - .035f * longPose, Mathf.Max(.18f, distance - .075f) - .045f * kick);
+                        anchor = pickup.ReadyGrip(anchor, look, readyOffset, (1f - reload) * (1f - lowered));
+                        anchor = WeaponGrip.ReachableContact(rightHand, anchor);
                         Quaternion aligned = AlignBarrel(look, anchor, muzzle, target) * recoil;
                         if (!singleHandWeapon)
                         {
