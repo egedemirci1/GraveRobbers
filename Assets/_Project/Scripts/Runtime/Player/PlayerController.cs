@@ -278,7 +278,6 @@ namespace GraveRobbers.Player
             if (_controller) _controller.enabled = false;
             _velocity = Vector3.zero;
             _jumpQueued = _sprinting = false;
-            MoveAxes = Vector2.zero;
             if (IsOwner)
             {
                 _crouching.Value = false;

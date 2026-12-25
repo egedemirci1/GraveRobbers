@@ -41,7 +41,6 @@ namespace GraveRobbers.Interaction
         Transform _steering;
         Quaternion _steeringRest;
         Vector3 _steeringAxis;
-        Vector2 _input;
         float _steer;
         float _spin;
         bool _authority;
@@ -88,7 +87,8 @@ namespace GraveRobbers.Interaction
 
         public void SetLocalDriver(bool driving)
         {
-            if (driving) _tippedTime = 0f;
+            ClearDriveInput();
+            if (driving) _steer = _tippedTime = 0f;
             else _releaseTime = Time.fixedTime;
             Ignition = false;
             if (!driving && !_authority) return;
@@ -104,14 +104,6 @@ namespace GraveRobbers.Interaction
             _body.angularVelocity = Vector3.zero;
             _body.WakeUp();
             SetWheelsEnabled(true);
-        }
-
-        public void SetInput(Vector2 move)
-        {
-            if (_released)
-                return;
-
-            _input = Vector2.ClampMagnitude(move, 1f);
         }
 
         public void ReadState(out Vector3 position, out Quaternion rotation, out Vector3 velocity, out Vector3 angular, out float steer, out float spin)
@@ -231,10 +223,9 @@ namespace GraveRobbers.Interaction
             Vector3 velocity = _body.linearVelocity;
             float forwardSpeed = Vector3.Dot(velocity, transform.forward);
             float speed = velocity.magnitude;
-            float throttle = Mathf.Clamp(_input.y, -1f, 1f);
-            float steerInput = Mathf.Clamp(_input.x, -1f, 1f);
-            if (_released)
-                throttle = 0f;
+            Vector2 input = CurrentDriveInput();
+            float throttle = input.y;
+            float steerInput = input.x;
 
             float steerLimit = Mathf.Lerp(14f, 32f, Mathf.InverseLerp(18f, 3f, speed));
             float steerTarget = steerInput * steerLimit;

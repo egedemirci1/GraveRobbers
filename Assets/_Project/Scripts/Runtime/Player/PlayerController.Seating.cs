@@ -8,7 +8,10 @@ namespace GraveRobbers.Player
     public partial class PlayerController
     {
         public bool IsSeated { get; private set; }
-        public Vector2 MoveAxes { get; private set; }
+        // Read at the point of use, independent of the two components' Update order.
+        public Vector2 MoveAxes => _localReady && CanPublishMovement && IsSeated &&
+            isActiveAndEnabled && !(_pickup && _pickup.IsDead) && _moveAction is { enabled: true }
+                ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
 
         double _exitLookStart, _exitLookEnd;
         float _exitLookYaw;

@@ -61,7 +61,6 @@ namespace GraveRobbers.Player
             // Esc bakışı kapatmaz; cursor oyun sırasında kilitli kalır.
             _wantCursorLock = lockCursor;
             ApplyCursorState();
-            MoveAxes = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             HandleLook();
             if (IsSeated)
             {
