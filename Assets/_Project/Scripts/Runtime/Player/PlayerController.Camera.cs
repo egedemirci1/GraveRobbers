@@ -141,7 +141,7 @@ namespace GraveRobbers.Player
         float _pickupSide;
 
         // FollowEyes establishes the neutral eye position before this late-frame offset.
-        internal void ApplyGroundPickupCamera(float phase, Vector3 target, float size)
+        internal void ApplyGroundPickupCamera(float phase, Vector3 target, float size, bool dropping = false)
         {
             if (!IsOwner || !_localReady || IsSeated || cameraTransform == null) return;
             bool active = phase >= 0f && phase < 1f;
@@ -161,9 +161,10 @@ namespace GraveRobbers.Player
             float bulk = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.35f, .85f, size));
             // Follow only the displacement added by pickup IK, without locomotion bob.
             Vector3 offset = new Vector3(.035f * side, -.12f, .055f) * bend;
-            float focusPitch = Mathf.Lerp(72f, 54f, Mathf.Sqrt(bulk));
-            if (active && _headBone && _pickupChest && _pickup && _pickup.TryGetPickupGrip(out Vector3 grip))
+            if (active && !dropping && _headBone && _pickupChest && _pickup &&
+                _pickup.TryGetPickupGrip(out Vector3 grip))
             {
+                target = grip;
                 // Measure only the bend added after locomotion. The chest moves less
                 // than the head, so it provides a stable base for the eye trajectory.
                 Vector3 chestDelta = _pickupChest.position - _chestBeforePickup;
@@ -177,9 +178,6 @@ namespace GraveRobbers.Player
                 posed.y = Mathf.Max(posed.y, Mathf.Max(chest.y + .22f, head.y + .065f));
                 posed.z = Mathf.Max(posed.z, Mathf.Max(chest.z + .24f, head.z + .14f));
                 offset = (posed - eye) * follow;
-                Vector3 toGrip = transform.InverseTransformPoint(grip) - (eye + offset);
-                float horizontal = new Vector2(toGrip.x, toGrip.z).magnitude;
-                focusPitch = Mathf.Clamp(Mathf.Atan2(-toGrip.y, horizontal) * Mathf.Rad2Deg - 7f, 0f, 81f);
             }
             else if (active && _headBone)
             {
@@ -200,12 +198,23 @@ namespace GraveRobbers.Player
             }
             cameraTransform.position += transform.TransformDirection(offset);
 
-            float tilt = Mathf.Clamp(Mathf.Min(focusPitch, DownLimit) - _pitch, 0f, 26f) * bend;
+            Vector3 localTarget = transform.InverseTransformDirection(target - cameraTransform.position);
+            Vector2 assist = PickupViewAssist(localTarget, _pitch, DownLimit, bend);
             float roll = -2f * side * bend * (1f - _weaponView);
             if (_camera != null && _camera.transform != cameraTransform)
-                _camera.transform.localRotation = Quaternion.Euler(tilt, 0f, roll);
+                _camera.transform.rotation = transform.rotation * Quaternion.Euler(_pitch + assist.x, assist.y, roll);
             else
-                cameraTransform.localRotation = Quaternion.Euler(_pitch + tilt, 0f, roll);
+                cameraTransform.localRotation = Quaternion.Euler(_pitch + assist.x, assist.y, roll);
+        }
+
+        static Vector2 PickupViewAssist(Vector3 target, float pitch, float downLimit, float weight)
+        {
+            if (weight <= 0f || target.sqrMagnitude < .0025f) return Vector2.zero;
+            float horizontal = Mathf.Sqrt(target.x * target.x + target.z * target.z);
+            float desiredPitch = Mathf.Atan2(-target.y, horizontal) * Mathf.Rad2Deg - 5f;
+            float desiredYaw = Mathf.Atan2(target.x, Mathf.Max(.12f, target.z)) * Mathf.Rad2Deg;
+            float pitchDelta = Mathf.Clamp(Mathf.Min(desiredPitch, downLimit) - pitch, -20f, 30f);
+            return new Vector2(pitchDelta, Mathf.Clamp(desiredYaw, -40f, 40f)) * weight;
         }
 
         // Called after shovel IK every frame, including recovery after the stroke.

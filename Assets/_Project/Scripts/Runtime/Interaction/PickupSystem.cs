@@ -348,7 +348,13 @@ namespace GraveRobbers.Interaction
                 float size = carrying && loot.CarryBox != null
                     ? loot.CarryBox.size.y * loot.transform.lossyScale.y : 0f;
                 if (dropPhase >= 0)
-                    playerController.ApplyGroundPickupCamera(dropPhase, _placement.position, _placementSize);
+                {
+                    Vector3 center = _placing && _placing.CarryBox
+                        ? _placement.position + _placement.rotation *
+                            Vector3.Scale(_placing.CarryBox.center, _placing.transform.lossyScale)
+                        : _placement.position;
+                    playerController.ApplyGroundPickupCamera(dropPhase, center, _placementSize, dropping: true);
+                }
                 else
                     playerController.ApplyGroundPickupCamera(cameraPhase, _pickupPosition, size);
             }

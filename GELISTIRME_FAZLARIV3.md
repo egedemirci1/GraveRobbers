@@ -147,7 +147,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 
 ### Mevcut sorunlar ve yapılacak işlemler
 
-- [ ] R14 H • Alma ve bırakmada kamera ters yöne dönüyor veya gövde araya giriyor. Eylem hedefi ve kamera dönüşünü aynı uzayda çöz, iptalde eski bakışı geri ver.
+- [ ] R14 H • Kamera alma sırasında kavrama noktasına, bırakırken eşyanın yerleşim noktasına yatay ve dikey yöneliyor. Dönüş sınırları, iptal ve yakın hedef için sekiz hesap kontrolü geçti. Unity sahnesinde kadraj ve gövde kontrolü bekliyor.
 - [ ] R15 H • Bandaj sararken kol kadraj dışında. Sarma evresinde kol hedefi ve bakış ağırlığını birlikte ayarla.
 - [ ] R20 H • Antiseptikte iki el hatalı konumlanıyor. Ana kavrama noktasını düzelt, destek elini yalnız kullanım evresinde gerekiyorsa bağla.
 - [ ] R06 H • Sis bombasında eller sağa kayıyor. Yerel tutuş ofsetinin iki kez uygulanıp uygulanmadığını ölç.
