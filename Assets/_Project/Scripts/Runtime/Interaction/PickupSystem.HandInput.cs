@@ -9,6 +9,7 @@ namespace GraveRobbers.Interaction
         const float SelectDelay = .24f;
         float _dropPressed = -1, _pointer;
         LootItem _dropLeft, _dropRight;
+        bool _dropTowardBed;
         string _leftLabel, _rightLabel;
         DropPicker _picker;
         internal bool ChoosingDrop => _dropPressed >= 0 && _dropLeft && _dropRight &&
@@ -18,6 +19,7 @@ namespace GraveRobbers.Interaction
         {
             _dropPressed = -1;
             _dropLeft = _dropRight = null;
+            _dropTowardBed = false;
             _picker?.Hide();
         }
 
@@ -41,6 +43,7 @@ namespace GraveRobbers.Interaction
                 if (!drop.wasPressedThisFrame || !IsHolding) return false;
                 _dropRight = RightHeldItem;
                 _dropLeft = LeftHeldItem;
+                _dropTowardBed = _lookBed || _cargoBlocked;
                 _leftLabel = _dropLeft ? ItemName(_dropLeft) : "";
                 _rightLabel = _dropRight ? ItemName(_dropRight) : "";
                 _pointer = 0;
@@ -65,8 +68,16 @@ namespace GraveRobbers.Interaction
             {
                 var chosen = ChoosingDrop ? _pointer < -12 ? _dropLeft : _pointer > 12 ? _dropRight : null
                     : _dropRight ? _dropRight : _dropLeft;
+                bool towardBed = _dropTowardBed || _lookBed || _cargoBlocked;
                 CancelDropChoice();
-                if (chosen) DropSelectedServerRpc(chosen.NetworkObject);
+                if (chosen)
+                {
+                    if (!towardBed)
+                        DropSelectedServerRpc(chosen.NetworkObject);
+                    else if (_lookBed && !_cargoBlocked && PickupVehicle.Current is { } truck && truck &&
+                             FindBedPose(truck.transform, chosen, _bedAim, out _))
+                        RequestLoadServerRpc(chosen.NetworkObject, _bedAim);
+                }
             }
             else if (!drop.isPressed) CancelDropChoice();
             return true;

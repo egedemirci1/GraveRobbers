@@ -107,12 +107,6 @@ namespace GraveRobbers.Interaction
                 }
                 if (!_lookTarget && TryUseMeleeGrave()) return;
                 if (!_lookBed && !_lookDoor && !_lookSeat && TryRecallAxe()) return;
-                if (_lookBed)
-                {
-                    if (_bedSpace && DropItem is LootItem cargoItem)
-                        RequestLoadServerRpc(cargoItem.NetworkObject, _bedAim);
-                    return;
-                }
                 if (_lookDoor != null && !_doorReachable)
                     return;
                 if (_lookDoor != null && _doorReachable)

@@ -118,8 +118,8 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 
 ### Mevcut sorunlar ve yapılacak işlemler
 
-- [ ] R28 E • Sırtta ne olduğu anlaşılmıyor. Mevcut seçim sırasında kısa eşya adı veya omuz üzerinden görünüm öner. Kalıcı panel ekleme.
-- [ ] R21/R27 Ö • Uzun G el seçimi ve kasada E, yerde G ayrımı zorlayıcı. Onaylanan kontrol şemasını tek ve çift elde dene. Kapı etkileşimini tüketme.
+- [ ] R28 E • Sırttaki eşya göstergesi oyuncu isteğiyle ertelendi.
+- [ ] R21/R27 Ö • A uygulandı. G yere ve kasaya bırakır. Uzun G ile el seçimi devam eder. Kasa hedefi geçersizse eşya elde kalır. Tek ve çift elle Play Mode doğrulaması bekliyor.
 - [ ] R44 Ö • Yerdeki sabit eşyalar itilemiyor. Kinematik ağ kopyası ile uyuyan sunucu gövdesini ayır. Onaylanırsa yalnız temas edilen serbest eşyayı sunucuda uyandır.
 - [ ] R47 Ö • Kasa yönü otomatik. Onay verilirse araç yerel uzayında dönen çarpışmasız silüet göster. Sunucuda aynı sınır, erişim ve boşluk kontrolünü tekrar et.
 - [ ] R53 E • Fırlayan yük fark edilmiyor. Kasa sınırından kalıcı çıkışta sürücüye tek düşme sesi ver. Bilinçli almayı ve kısa sekmeleri dışla.

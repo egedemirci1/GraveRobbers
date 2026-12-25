@@ -81,8 +81,8 @@ namespace GraveRobbers.Interaction
             }
             if (_lookBed)
             {
-                if (_bedSpace) _prompt.Show("KAMYONET KASASI", "E", "Kasaya bırak");
-                else _prompt.Show("KAMYONET KASASI", null, "Yakında boş yer yok");
+                if (_bedSpace) _prompt.Show("KAMYONET KASASI", "G", "Kasaya bırak");
+                else _prompt.Show("KAMYONET KASASI", null, "Bu eşya için boş yer yok");
                 return;
             }
             if (_lookFiller)
