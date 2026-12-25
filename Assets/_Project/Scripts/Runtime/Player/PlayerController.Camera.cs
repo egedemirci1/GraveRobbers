@@ -84,6 +84,16 @@ namespace GraveRobbers.Player
 
         bool _watchingBandage;
 
+        internal void FrameBandageWrap(Vector3 target, float weight)
+        {
+            if (!IsOwner || !_localReady || IsSeated || !cameraTransform || weight <= 0f) return;
+
+            Vector3 local = transform.InverseTransformDirection(target - cameraTransform.position);
+            Vector2 assist = PickupViewAssist(local, _pitch, DownLimit, weight);
+            cameraTransform.localRotation = Quaternion.Euler(_pitch + assist.x, assist.y, 0f);
+            _watchingBandage = true;
+        }
+
         void FollowEyes()
         {
             if (cameraTransform == null)

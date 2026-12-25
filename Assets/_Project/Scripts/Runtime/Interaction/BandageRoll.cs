@@ -75,6 +75,14 @@ namespace GraveRobbers.Interaction
         internal static float Focus(float time) =>
             Mathf.SmoothStep(0,1,Mathf.Min(time/.55f,(Duration-time)/.52f));
 
+        internal bool TryGetWrapFocus(out Vector3 point)
+        {
+            point = default;
+            if (lastPose != Time.frameCount || !wrap) return false;
+            point = wrap.position + wrap.up * .045f;
+            return true;
+        }
+
         internal void Wrap(Transform player, float time)
         {
             if (!left || !right || !left.IsChildOf(player))

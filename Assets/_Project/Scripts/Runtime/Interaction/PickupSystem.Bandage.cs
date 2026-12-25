@@ -59,7 +59,13 @@ namespace GraveRobbers.Interaction
         void PoseBandage(LootItem held)
         {
             if (!Treating || !held || !held.IsHeld.Value || held.HeldByClientId.Value != OwnerClientId) return;
-            if (held.TryGetComponent<BandageRoll>(out var roll)) roll.Wrap(transform,TreatmentTime);
+            if (held.TryGetComponent<BandageRoll>(out var roll))
+            {
+                float time = TreatmentTime;
+                roll.Wrap(transform,time);
+                if (IsOwner && playerController && roll.TryGetWrapFocus(out var point))
+                    playerController.FrameBandageWrap(point, BandageRoll.Focus(time));
+            }
             else if (held.TryGetComponent<AntisepticBottle>(out var antiseptic)) antiseptic.Apply(transform,TreatmentTime);
             else if (held.TryGetComponent<SutureKit>(out var kit)) kit.Stitch(transform,TreatmentTime);
             else if (held.TryGetComponent<Injector>(out var injector)) injector.Inject(transform,TreatmentTime);
@@ -70,6 +76,6 @@ namespace GraveRobbers.Interaction
             ? Painkiller.Focus(TreatmentTime) : RightHeldItem && RightHeldItem.TryGetComponent<Injector>(out _)
                 ? Injector.Focus(TreatmentTime) : RightHeldItem && RightHeldItem.TryGetComponent<SutureKit>(out _)
                 ? SutureKit.Focus(TreatmentTime) : RightHeldItem && RightHeldItem.TryGetComponent<AntisepticBottle>(out _)
-                    ? AntisepticBottle.Focus(TreatmentTime) : BandageRoll.Focus(TreatmentTime);
+                    ? AntisepticBottle.Focus(TreatmentTime) : 0f;
     }
 }
