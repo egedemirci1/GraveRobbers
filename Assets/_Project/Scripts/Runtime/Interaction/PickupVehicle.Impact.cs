@@ -37,6 +37,11 @@ namespace GraveRobbers.Interaction
             float addedSpeed = Mathf.Max(0f, rebound - Vector3.Dot(_body.linearVelocity, away));
             _body.linearVelocity += away * addedSpeed;
 
+            // Lift only on hard hits, ramping up with the speed into the obstacle.
+            float lift = Mathf.Clamp((strongest - 8f) * .38f, 0f, 4.8f);
+            if (lift > 0f)
+                _body.linearVelocity += Vector3.up * Mathf.Max(0f, lift - _body.linearVelocity.y);
+
             // A centered hit rebounds straight. An off-center hit also twists the truck.
             Vector3 lever = Vector3.ClampMagnitude(strike - _body.worldCenterOfMass, 3f);
             Vector3 twist = Vector3.Cross(lever, away) * (rebound * .24f);
