@@ -319,7 +319,7 @@ namespace GraveRobbers.World
             float pace = visible ? (Brute ? 1.22f : NightHunter ? 2.3f : Runner ? 2.72f : Stalker ? 2.02f : 1.68f) :
                 (Brute ? .78f : NightHunter ? 1.5f : Runner ? 1.55f : Stalker ? 1.4f : 1.1f);
             pace *= difficulty * (1f + route.NightStrength*.25f);
-            Walk(delta.normalized, dt * pace);
+            Walk(delta.normalized, dt * pace, visible || alerted);
         }
 
         float RandomRange(float min, float max) => Mathf.Lerp(min, max, (float)roamRandom.NextDouble());
@@ -345,22 +345,52 @@ namespace GraveRobbers.World
         }
 
         // Probe the generated terrain and try the sides of headstones without a baked NavMesh.
-        static readonly int[] Turns = { 0, 38, -38, 75, -75 };
-        void Walk(Vector3 forward, float step)
+        static readonly int[] Turns = { 38, -38, 75, -75 };
+        static readonly int[] AroundCorner = { 75, 38, -38, -75 };
+        float detourUntil;
+        int detourSide = 1;
+
+        void Walk(Vector3 forward, float step, bool pursuing = false)
         {
-            Vector3 pos = transform.position;
-            foreach (int angle in Turns)
+            bool detouring = pursuing && Time.time < detourUntil;
+            if (!detouring && TryGroundStep(forward, step)) return;
+
+            foreach (int angle in detouring ? AroundCorner : Turns)
             {
-                Vector3 dir = Quaternion.Euler(0,angle,0) * forward;
-                if (InsideTruck(pos + dir * step)) continue;
-                if (Physics.CapsuleCast(pos + Vector3.up * .48f, pos + Vector3.up * 1.45f,
-                    capsule.radius, dir, step + .12f, ~0, QueryTriggerInteraction.Ignore)) continue;
-                Vector3 next = pos + dir * step;
-                if (!Physics.Raycast(next + Vector3.up * .42f, Vector3.down, out var ground,
-                    .85f, ~0, QueryTriggerInteraction.Ignore) || ground.normal.y < .65f || InsideTruck(ground.point)) continue;
-                transform.position = ground.point;
+                var direction = Quaternion.AngleAxis(angle * detourSide, Vector3.up) * forward;
+                if (!TryGroundStep(direction, step)) continue;
+                if (pursuing && !detouring)
+                {
+                    detourSide *= System.Math.Sign(angle);
+                    detourUntil = Time.time + .45f;
+                }
                 return;
             }
+
+            if (detouring && TryGroundStep(forward, step)) detourUntil = 0f;
+        }
+
+        bool TryGroundStep(Vector3 direction, float step)
+        {
+            Vector3 feet = transform.position;
+            Vector3 target = feet + direction * step;
+            float rise = Mathf.Clamp(step * 1.2f + .10f, .18f, .36f);
+            float drop = Mathf.Clamp(step * 1.2f + .14f, .22f, .42f);
+            if (!Physics.Raycast(target + Vector3.up * rise, Vector3.down, out var ground,
+                    rise + drop, ~0, QueryTriggerInteraction.Ignore) ||
+                ground.normal.y < .65f || InsideTruck(ground.point)) return false;
+
+            Vector3 travel = ground.point - feet;
+            float distance = travel.magnitude;
+            if (distance < .001f) return false;
+            float radius = capsule.radius;
+            Vector3 low = feet + Vector3.up * (radius + .14f);
+            Vector3 high = feet + Vector3.up * (capsule.height - radius);
+            if (Physics.CapsuleCast(low, high, radius, travel / distance, distance + .08f,
+                    ~0, QueryTriggerInteraction.Ignore)) return false;
+
+            transform.position = ground.point;
+            return true;
         }
 
         void OnDestroy()

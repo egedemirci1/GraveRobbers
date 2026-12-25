@@ -91,7 +91,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 - [ ] R60/R61 H • A uygulandı. Hareket ve yerçekimi tek adımda işleniyor. Yürünebilir inişlerde zemin izleniyor ve kısa temas kaybında zıplama kabul ediliyor. Unity Play Mode doğrulaması bekliyor.
 - [ ] R45 H • Yürüyüş ve koşu animasyonu gerçekleşen yatay mesafeye bağlandı. Oyuncu duvara dayanıp durduğunda animasyon durur, duvar boyunca ilerlediğinde devam eder. Play Mode ve uzak oyuncu görünümü doğrulanacak.
 - [ ] R46 Ö • Kamyonu itme seçeneği ayrı tasarım kararı olarak bekliyor.
-- [ ] R59 H • Zombiler eğimde oyuncuyu bulamıyor. Hedef seçimi ile yol tıkanmasını ayrı kaydet. Mevcut zemin taramasını adım yüksekliğine göre ayarla, ilerleme durunca sınırlı yan yol dene.
+- [ ] R59 H • Zombiler hedef adımın zeminini önce ölçüyor. Çarpışma taraması adımın iniş veya çıkış yönünü izliyor. Takip yolu kapanınca zombi kısa süre aynı taraftan dolaşmayı deniyor. Oyun içi eğim ve engel kontrolü bekliyor.
 - [ ] R30 H • Zombi hareketlerindeki bozukluğu bekleme, takip, saldırı ve hasar geçişlerine ayır. Kanıtlanan geçişleri gerçek hız ve saldırı zamanına bağla.
 - [ ] R29 H • Uzaktaki oyuncunun bacakları görünmüyor. Ağdaki avatarın mesh sınırlarını, kemiklerini ve katmanlarını incele. Yerel baş gizlemeyi yalnız sahibin kamerasında tut.
 
