@@ -209,7 +209,9 @@ namespace GraveRobbers.Player
                 step.y = Mathf.Min(step.y, DownhillStep(step));
 
             Vector3 before = transform.position;
+            _canNudgeLoot = wantsSprint && grounded && !jumped;
             CollisionFlags collision = _controller.Move(step);
+            _canNudgeLoot = false;
             if ((collision & CollisionFlags.Above) != 0 && _velocity.y > 0f)
                 _velocity.y = 0f;
             Vector3 travel = transform.position - before;
