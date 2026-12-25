@@ -10,6 +10,7 @@ namespace GraveRobbers.Interaction
         AudioClip _start, _stop;
         float _phase, _vibration, _kick;
         internal Vector3 SeatOffset { get; private set; }
+        internal float CabinRoll { get; private set; }
         PickupSystem _driver;
         Vector3 _lastPosition;
         float _speed;
@@ -118,6 +119,8 @@ namespace GraveRobbers.Interaction
             }
             _hitSide = Mathf.Sign(transform.InverseTransformPoint(point).x);
             _hitTime = Time.time;
+            if (TryGetComponent(out PickupVehicle truck))
+                truck.ReactToCabinStrike(point, _hitSide);
             _impact.pitch = 1f + .06f*Mathf.Sin(_hitTime*13f);
             _impact.Play();
         }
@@ -149,8 +152,18 @@ namespace GraveRobbers.Interaction
             float amplitude = .00085f * _vibration + .002f * _kick;
             SeatOffset = new Vector3(.42f * Mathf.Cos(angle), Mathf.Sin(angle), 0) * amplitude;
             float age = Time.time - _hitTime;
-            if (age < .25f)
-                SeatOffset += Vector3.left * (_hitSide * .023f * Mathf.Sin(65f*age) * Mathf.Exp(-16f*age));
+            float impact = CabinDeflection(age);
+            SeatOffset += Vector3.left * (_hitSide * .008f * impact);
+            CabinRoll = _hitSide * .65f * impact;
+        }
+
+        static float CabinDeflection(float age)
+        {
+            const float pushTime = .06f, settleTime = .24f;
+            if (age < 0f || age >= pushTime + settleTime) return 0f;
+            return age < pushTime
+                ? Mathf.SmoothStep(0f, 1f, age / pushTime)
+                : Mathf.SmoothStep(1f, 0f, (age - pushTime) / settleTime);
         }
 
         static AudioClip CreateSwitch(bool starting)

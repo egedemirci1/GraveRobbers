@@ -34,7 +34,11 @@ namespace GraveRobbers.Player
             FollowEyes();
             BlendSeatCamera(outside, facing, seatedWeight, exiting, closing, approach);
             if (_seatTruck && _seatTruck.TryGetComponent<GraveRobbers.Interaction.PickupEngineAudio>(out var engine))
+            {
                 cameraTransform.position += _seatTruck.TransformDirection(engine.SeatOffset) * seatedWeight;
+                cameraTransform.rotation = Quaternion.AngleAxis(engine.CabinRoll * seatedWeight, _seatTruck.forward) *
+                    cameraTransform.rotation;
+            }
         }
 
         void BlendSeatCamera(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting,

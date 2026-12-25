@@ -6,6 +6,18 @@ namespace GraveRobbers.Interaction
     {
         const float MinimumImpactSpeed = 5f;
         float _nextImpactTime;
+        float _nextCabinStrike;
+
+        internal void ReactToCabinStrike(Vector3 point, float side)
+        {
+            if (!_authority || !_body || _body.isKinematic || _released ||
+                Time.time < _nextCabinStrike) return;
+
+            _nextCabinStrike = Time.time + .24f;
+            float along = Mathf.Clamp(Vector3.Dot(point - _body.worldCenterOfMass, transform.forward), -.8f, .8f);
+            Vector3 contact = _body.worldCenterOfMass + transform.up * .55f + transform.forward * along;
+            _body.AddForceAtPosition(-transform.right * (side * _body.mass * .085f), contact, ForceMode.Impulse);
+        }
 
         static float ReboundSpeed(float approachSpeed) =>
             Mathf.Clamp((approachSpeed - MinimumImpactSpeed) * .43f, 0f, 7.5f);
