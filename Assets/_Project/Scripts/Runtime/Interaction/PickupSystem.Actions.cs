@@ -237,17 +237,16 @@ namespace GraveRobbers.Interaction
 
         void TickReload()
         {
-            if (!_reloadItem || _reloadStart.Value < 0 ||
-                NetworkManager.ServerTime.Time < _reloadStart.Value + ReloadDuration)
-                return;
-
+            if (_reloadStart.Value < 0) return;
             LootItem weapon = _reloadItem;
+            bool valid = !IsDead && weapon && _serverHeld == weapon && weapon.IsSpawned &&
+                weapon.IsHeld.Value && weapon.HeldByClientId.Value == OwnerClientId &&
+                (!_serverLeftHeld || _serverLeftHeld == weapon);
+            if (valid && NetworkManager.ServerTime.Time < _reloadStart.Value + ReloadDuration) return;
             _reloadItem = null;
             _reloadStart.Value = -1d;
             _busyUntil = NetworkManager.ServerTime.Time;
-            if (_serverHeld == weapon && weapon.IsHeld.Value && weapon.HeldByClientId.Value == OwnerClientId &&
-                (!_serverLeftHeld || _serverLeftHeld == weapon))
-                weapon.ServerReloadMagazine();
+            if (valid) weapon.ServerReloadMagazine();
         }
 
     }

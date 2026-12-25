@@ -356,13 +356,19 @@ namespace GraveRobbers.Interaction
                         Vector3 support = origin + rotation * l;
                         // Seat the palm against the narrower handguards without shifting the muzzle.
                         if (wrapGrip && !IsM107(loot)) support -= down * (benelli ? .018f : .014f);
-                        // Draw the support hand down, seat the magazine, then return to the fore-end.
-                        float pull = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.2f, .68f, reloadPhase));
-                        Vector3 magazine = anchor + aim * .055f + down * (.105f + .18f * pull) - right * (.045f + .09f * pull);
+                        Vector3 magazine = support;
+                        float reloadGrip = 0f;
+                        if (reloadPhase > 0f && reloadPhase < 1f)
+                        {
+                            if (!loot.TryGetComponent(out ReloadMagazine visual))
+                                visual = loot.gameObject.AddComponent<ReloadMagazine>();
+                            magazine = visual.Pose(reloadPhase, out reloadGrip);
+                        }
                         // Wrap across the fore-end instead of laying the fingers along the barrel.
                         Vector3 wrap = Vector3.Slerp(aim, rotation * Vector3.right, (wrapGrip ? .88f : .72f) * (1f - reload));
-                        WeaponGrip.Plant(left, Vector3.Lerp(support, magazine, reload), down, wrap, -right, bend,
-                            wrapGrip ? 1f - reload : 0f);
+                        WeaponGrip.Plant(left, Vector3.Lerp(support, magazine, reloadGrip),
+                            Vector3.Slerp(down, rotation * Vector3.left, reloadGrip), wrap, -right, bend,
+                            wrapGrip ? 1f - reloadGrip : 0f);
                     }
                     // Let the firing elbow swing out as the muzzle drops. Keeping both
                     // elbows down here points the fingers back up through the trigger guard.
