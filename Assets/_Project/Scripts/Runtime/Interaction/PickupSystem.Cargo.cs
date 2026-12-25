@@ -10,6 +10,7 @@ namespace GraveRobbers.Interaction
         readonly Collider[] _cargoHits = new Collider[16];
         bool _lookBed, _bedSpace;
         Vector3 _bedAim;
+        Pose _bedPreviewPose;
         Pose _bedLocalPose;
         CargoReach _bedReach;
         bool _loadingBed;
@@ -26,8 +27,8 @@ namespace GraveRobbers.Interaction
         {
             _lookBed = false;
             var vehicle = PickupVehicle.Current;
-            if (!vehicle || !rayOrigin || SeatedIndex >= 0 || _lookFiller || _lookDoor || _lookSeat || _lookTarget ||
-                !(DropItem is LootItem loot) ||
+            if (!vehicle || !rayOrigin || SeatedIndex >= 0 || _lookFiller || _lookDoor || _lookSeat ||
+                !(BedPreviewItem is LootItem loot) ||
                 !loot.IsHeld.Value || !NearBed(vehicle.transform, transform.position)) return;
 
             var truck = vehicle.transform;
@@ -40,7 +41,7 @@ namespace GraveRobbers.Interaction
             {
                 // A box or can already standing in the bed may extend above the rails.
                 var cargo = hit.collider.GetComponentInParent<LootItem>();
-                if (!cargo || cargo.IsHeld.Value || !bed.Contains(truck.InverseTransformPoint(cargo.transform.position)))
+                if (!cargo || cargo.IsHeld.Value || !CargoBed.Contains(cargo.CarryBox ? cargo.CarryBox.bounds.center : cargo.transform.position))
                     return;
             }
 
@@ -50,10 +51,13 @@ namespace GraveRobbers.Interaction
             float depth = direction.y < -.01f
                 ? Mathf.Clamp((CargoBed.Height(entry.z) - entry.y) / direction.y, 0, 1.2f) : .8f;
             _bedAim = entry + direction * depth;
-            _bedAim.x = Mathf.Clamp(_bedAim.x, -.42f, .42f);
-            _bedAim.z = Mathf.Clamp(_bedAim.z, BedBack + .65f, BedFront - .35f);
+            _bedAim.x = Mathf.Clamp(_bedAim.x, -BedSide, BedSide);
+            _bedAim.z = Mathf.Clamp(_bedAim.z, BedBack, BedFront);
             _lookBed = true;
-            _bedSpace = FindBedPose(truck, loot, _bedAim, out _);
+            // Preserve the load RPC signature by using the aim vector height for yaw.
+            Vector3 facing = Vector3.ProjectOnPlane(truck.InverseTransformDirection(transform.forward), Vector3.up);
+            _bedAim.y = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
+            _bedSpace = FindBedPose(truck, loot, _bedAim, out _bedPreviewPose);
         }
 
         bool FindBedPose(Transform truck, LootItem loot, Vector3 aim, out Pose pose)
@@ -63,44 +67,27 @@ namespace GraveRobbers.Interaction
             if (!box) return false;
             Vector3 scale = loot.transform.lossyScale;
             Vector3 half = Vector3.Scale(box.size, scale) * .5f;
-            Vector3 feet = truck.InverseTransformPoint(transform.position);
-            // Lay long tools along the truck. Keep the fuel can upright.
-            Quaternion local = Quaternion.identity;
-            if (!loot.fuelCan && half.y > Mathf.Max(half.x, half.z))
-                local = Quaternion.Euler(90, 0, 0);
-            else if (half.x > half.z)
-                local = Quaternion.Euler(0, 90, 0);
-            // Keep the shaft parallel to the edge the player is reaching over.
-            if (loot.IsShovel && feet.z < -3.49f && Mathf.Abs(feet.x) < 1.16f)
-                local = Quaternion.Euler(0, 90, 0) * local;
-            Vector3 ext = local * half;
-            float xLimit = BedSide - Mathf.Abs(ext.x) - .035f;
-            float back = BedBack + Mathf.Abs(ext.z) + .035f;
-            float front = BedFront - Mathf.Abs(ext.z) - .035f;
-            if (xLimit < 0 || front < back) return false;
+            // Long upright props lie flat. All props follow the player's yaw.
+            Quaternion lay = !loot.fuelCan && half.y > Mathf.Max(half.x, half.z)
+                ? Quaternion.Euler(90, 0, 0) : Quaternion.identity;
+            Quaternion local = Quaternion.Euler(0, aim.y, 0) * lay;
+            Vector3 x = local * new Vector3(half.x, 0, 0);
+            Vector3 y = local * new Vector3(0, half.y, 0);
+            Vector3 z = local * new Vector3(0, 0, half.z);
+            float width = Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x);
+            float length = Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z);
+            float height = Mathf.Abs(x.y) + Mathf.Abs(y.y) + Mathf.Abs(z.y);
             Quaternion rotation = truck.rotation * CargoBed.Tilt * local;
-            Vector3 pivot = rotation * Vector3.Scale(box.center, scale);
-            float height = Mathf.Abs(ext.y) + .02f;
-            float best = float.PositiveInfinity;
-            feet.y = aim.y = 0;
-            // Prefer the aimed point, then the nearest clear alternative. Actual
-            // colliders exclude wheel arches, other players and previous loads.
-            for (int i = -1; i < 49; i++)
-            {
-                Vector3 center = i < 0
-                    ? new Vector3(Mathf.Clamp(aim.x, -xLimit, xLimit), 0, Mathf.Clamp(aim.z, back, front))
-                    : new Vector3(Mathf.Lerp(-xLimit, xLimit, i % 7 / 6f), 0, Mathf.Lerp(back, front, i / 7 / 6f));
-                float score = (aim - center).sqrMagnitude;
-                if (score >= best || (feet - center).sqrMagnitude > CargoReach.MaxSpan * CargoReach.MaxSpan) continue;
-                center.y = CargoBed.Height(center.z) + height;
-                Vector3 world = truck.TransformPoint(center);
-                var reach = new CargoReach(truck, transform.position, world);
-                if ((reach.Active && !reach.Reachable) || !ClearBedDrop(truck, loot, world, rotation, half)) continue;
-                pose = new Pose(world - pivot, rotation);
-                best = score;
-                if (i < 0) return true;
-            }
-            return best < float.PositiveInfinity;
+            Vector3 center = new Vector3(aim.x, CargoBed.Height(aim.z) + height + .025f, aim.z);
+            Vector3 world = truck.TransformPoint(center);
+            pose = new Pose(world - rotation * Vector3.Scale(box.center, scale), rotation);
+            if (Mathf.Abs(center.x) + width > BedSide - .02f ||
+                center.z - length < BedBack + .02f || center.z + length > BedFront - .02f) return false;
+
+            Vector3 span = Vector3.ProjectOnPlane(world - transform.position, truck.up);
+            if (span.sqrMagnitude > CargoReach.MaxSpan * CargoReach.MaxSpan) return false;
+            var reach = new CargoReach(truck, transform.position, world);
+            return (!reach.Active || reach.Reachable) && ClearBedDrop(truck, loot, world, rotation, half);
         }
 
         [ServerRpc]
@@ -109,9 +96,9 @@ namespace GraveRobbers.Interaction
             var truck = PickupVehicle.Current;
             if (!expected.TryGet(out NetworkObject item) || !item.TryGetComponent(out LootItem loot) ||
                 !truck || !IsServerHolding(loot) || !loot.IsHeld.Value || loot.HeldByClientId.Value != OwnerClientId ||
-                InTransit || SeatedIndex >= 0 || IsPouring || DigPhase is >= 0 and < 1 ||
+                HandsBusy || DigPhase is >= 0 and < 1 ||
                 NetworkManager.ServerTime.Time < _doorUntil || !NearBed(truck.transform, transform.position) ||
-                !(Mathf.Abs(aim.x) <= 1.16f && aim.z >= -3.51f && aim.z <= -1.05f) ||
+                !(Mathf.Abs(aim.x) <= 1.16f && Mathf.Abs(aim.y) <= 180f && aim.z >= -3.51f && aim.z <= -1.05f) ||
                 !FindBedPose(truck.transform, loot, aim, out Pose pose)) return;
 
             double start = NetworkManager.ServerTime.Time;

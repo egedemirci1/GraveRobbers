@@ -123,8 +123,9 @@ namespace GraveRobbers.Interaction
             _lookDoor = nextDoor;
             _doorReachable = reachable;
             _lookSeat = nextSeat;
-            if (_cargoBlocked) _lookBed = false;
-            else UpdateBedTarget(hit);
+            UpdateBedTarget(hit);
+            if (_lookBed) _cargoBlocked = false;
+            UpdateCargoPreview();
         }
 
         static void HighlightTarget(LootItem item, bool active)

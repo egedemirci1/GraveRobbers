@@ -192,6 +192,7 @@ namespace GraveRobbers.Interaction
 
         public override void OnNetworkDespawn()
         {
+            DestroyCargoPreview();
             ResetSight();
             PickupEngineAudio.SetDriver(this, false);
             EndLife();
@@ -364,6 +365,7 @@ namespace GraveRobbers.Interaction
         {
             if (!CanResolveItems || TickLife())
             {
+                HideCargoPreview();
                 ResetSight();
                 return;
             }
@@ -384,6 +386,7 @@ namespace GraveRobbers.Interaction
             AdvancePickupStep();
             if (InspectingMap)
             {
+                HideCargoPreview();
                 UpdatePrompt();
                 var heldMap = RightHeldItem;
                 if (!heldMap || !heldMap.TryGetComponent(out RouteMapProp map))
