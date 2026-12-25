@@ -196,6 +196,7 @@ namespace GraveRobbers.Interaction
             grip = Vector3.Lerp(grip,end,strike)+Vector3.up*(.057f*bounce);
             var rotation = player.rotation*Quaternion.Euler(19+down*38*(1-lift-strike)-73*lift+(quake ? 124 : 76)*strike-9*bounce,
                 -9*strike,-11-25*lift+12*strike);
+            PickupSystem.SwingWeapon(player,ref grip,ref rotation,1,1-lift-strike);
             if (quake && strike>0)
             {
                 var body = player.Find("Character");
@@ -208,6 +209,7 @@ namespace GraveRobbers.Interaction
 
         void OnGUI()
         {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GameScenes.Gameplay) return;
             if (!IsSpawned || !item.InActiveHand) return;
             string special = !Unlocked ? "Kilitli  ·  Yaldızlı sandık" : Now<ready ?
                 $"Yer Sarsıntısı  ·  {ready-Now:0.0} sn" : "Sol tuşu basılı tut  ·  Yer Sarsıntısı";

@@ -11,7 +11,6 @@ namespace GraveRobbers.Interaction
         string _itemName;
         int _lastTank = -1, _lastCan = -1;
         string _fuelReading;
-        InteractionReticle _reticle;
 
         void EnsureHud()
         {
@@ -26,15 +25,29 @@ namespace GraveRobbers.Interaction
             scaler.matchWidthOrHeight = .8f;
             _prompt = _hudRoot.AddComponent<InteractionPrompt>();
             _prompt.Build();
-            _reticle = _hudRoot.AddComponent<InteractionReticle>();
             _hudRoot.AddComponent<MissionHud>().Bind(this);
         }
 
         void UpdatePrompt()
         {
             EnsureHud();
-            _reticle.Set(AimCue.Hidden);
+            if (SightRaised)
+            {
+                _prompt.SetExitHint(false);
+                _prompt.Hide();
+                return;
+            }
             _prompt.SetExitHint(_lookingAtExit && !InTransit && _leaving < 0 && !IsPouring);
+            if (InspectingMap)
+            {
+                _prompt.Show("ROTA HARİTASI", "E", "İncelemeyi bitir");
+                return;
+            }
+            if (CanInspectRouteMap)
+            {
+                _prompt.Show("ROTA HARİTASI", "E", "Yakından incele");
+                return;
+            }
             if (Time.unscaledTime < _equipmentUntil)
             {
                 _prompt.Show("EKİPMAN",null,_equipmentMessage);
@@ -45,7 +58,6 @@ namespace GraveRobbers.Interaction
             {
                 var tank = FuelFiller.Current;
                 bool empty = !EngineRunning && tank && tank.Empty;
-                _reticle.Set(empty ? AimCue.Blocked : AimCue.Use);
                 if (empty) _prompt.Show("DEPO BOŞ", null, "Yakıt ekle");
                 else _prompt.Show("KONTAK", "E", EngineRunning ? "Motoru durdur" : "Motoru çalıştır");
                 return;
@@ -57,21 +69,13 @@ namespace GraveRobbers.Interaction
             }
             if (Time.unscaledTime < _noRoomUntil && IsHolding)
             {
-                _reticle.Set(AimCue.Blocked);
                 _prompt.Show("EŞYA BIRAKILAMADI", null, "Önünde boş bir yer bul");
                 return;
             }
-            if (ShowRouteInfo())
-            {
-                if (!_driving && SeatedIndex >= 0 && _leaving < 0)
-                    _reticle.Set(AimCue.Dot);
-                return;
-            }
-            UpdateReticle();
+            if (ShowRouteInfo()) return;
             if (ShowTrader() || ShowYardChest() || ShowGravePrompt()) return;
             if (_cargoBlocked)
             {
-                _reticle.Set(AimCue.Blocked);
                 _prompt.Show("ULAŞILAMIYOR", null, "Kasanın diğer tarafından dene");
                 return;
             }
@@ -118,6 +122,11 @@ namespace GraveRobbers.Interaction
                 return;
             }
             LootItem weapon = RightHeldItem;
+            if (weapon && (weapon.IsWeapon || weapon.IsMeleeTool || weapon.IsGrenade))
+            {
+                _prompt.Hide();
+                return;
+            }
             if (Time.unscaledTime < _heldHintUntil && weapon && LeftHeldItem && weapon != LeftHeldItem)
             {
                 string hint = LightGrip(weapon) && LightGrip(LeftHeldItem)
@@ -142,46 +151,11 @@ namespace GraveRobbers.Interaction
                 else _prompt.Show(title,"G","Bırak",painkiller ? "Ağrıyı bastır" : suture ? "Yarayı dik" : injector ? "Enjektör kullan" : antiseptic ? "Yarayı temizle" : "Kolunu sar");
                 return;
             }
-            if (weapon && weapon.IsGrenade)
-            {
-                _prompt.Show(ItemName(weapon), "G", "Bırak", "Fırlat");
-                return;
-            }
-            bool armed = weapon && weapon.IsWeapon;
-            bool occupied = armed && IsSingleHandWeapon(weapon);
-            if (occupied && !weapon.CanShootWithLeftOccupied)
-            {
-                _prompt.Show(ItemName(weapon), "G", "Basılı tut · Sol elini boşalt");
-                return;
-            }
-            if (armed && weapon.MagazineAmmo.Value == 0)
-            {
-                if (weapon.ReserveAmmo.Value == 0)
-                    _prompt.Show(ItemName(weapon), "G", "Mermi bitti · Silahı bırak");
-                else if (occupied)
-                    _prompt.Show("ŞARJÖR BOŞ", "G", "Basılı tut · Sol elini boşalt");
-                else
-                    _prompt.Show("ŞARJÖR BOŞ", "R", $"Doldur · Yedek {weapon.ReserveAmmo.Value}");
-                return;
-            }
             if (Time.unscaledTime < _heldHintUntil && DropItem is LootItem item)
             {
-                string use = item.IsShovel ? "Kaz" : armed ? "Ateş et" : null;
+                string use = item.IsShovel ? "Kaz" : null;
                 string action = Stowable(item) ? HolsteredWeapon ? "Bırak    H · Silah değiştir" : "Bırak    H · Kılıfa tak" : "Bırak";
                 _prompt.Show(ItemName(item), "G", action, use);
-                return;
-            }
-            if (!weapon && HolsteredWeapon && Time.unscaledTime < _heldHintUntil)
-            {
-                _prompt.Show(ItemName(HolsteredWeapon),"H","Silahı çek");
-                return;
-            }
-            if (armed)
-            {
-                bool canReload = !occupied && weapon.MagazineAmmo.Value < weapon.MagazineCapacity && weapon.ReserveAmmo.Value > 0;
-                string action = canReload ? $"Doldur {weapon.MagazineAmmo.Value}/{weapon.ReserveAmmo.Value}" :
-                    $"Şarjör {weapon.MagazineAmmo.Value}/{weapon.MagazineCapacity}";
-                _prompt.Show(ItemName(weapon), canReload ? "R" : null, action, "Ateş et");
                 return;
             }
             _prompt.Hide();
@@ -194,7 +168,6 @@ namespace GraveRobbers.Interaction
             var heirloom = loot && loot.TryGetComponent(out Heirloom item) ? item : null;
             var route = World.SeededRoute.Current;
             bool ready = heirloom && _lookTrader.CanReach(this) && !InTransit;
-            _reticle.Set(ready ? AimCue.Use : AimCue.Blocked);
             string budget = route ? $"  ·  KASA {route.TeamFunds}" : "";
             var weapon = RightHeldItem && RightHeldItem.IsWeapon ? RightHeldItem :
                 LeftHeldItem && LeftHeldItem.IsWeapon ? LeftHeldItem : null;
@@ -204,32 +177,6 @@ namespace GraveRobbers.Interaction
                 ready ? $"Sat {heirloom.Title} +{heirloom.SaleValue} · 1-9 Al" : "1-9 Alışveriş",
                 $"Yakıt {FuelCanPrice} · mermi {ammo} · bandaj {BandagePrice} · antiseptik 45 · dikiş 75 · enjektör 110 · ağrı kesici 35 · motor {World.SeededRoute.EngineUpgradeCost} · depo {World.SeededRoute.TankUpgradeCost} · {upgrades}");
             return true;
-        }
-
-        void UpdateReticle()
-        {
-            if (_driving || _leaving >= 0 || IsPouring) return;
-
-            var item = RightHeldItem;
-            if (_lookBed)
-                _reticle.Set(_bedSpace ? AimCue.Use : AimCue.Blocked);
-            else if (_lookFiller)
-                _reticle.Set(_lookFiller.Moving || _lookFiller.Pourer ||
-                    (!HasFreeHand && !(item && item.fuelCan)) ? AimCue.Blocked : AimCue.Use);
-            else if (_lookDoor)
-                _reticle.Set(_doorReachable && !_lookDoor.Moving && CanOccupy(SeatForDoor(_lookDoor), item)
-                    ? AimCue.Use : AimCue.Blocked);
-            else if (_lookSeat)
-                _reticle.Set(CanOccupy(_lookSeat, item) ? AimCue.Use : AimCue.Blocked);
-            else if (_lookTarget)
-                _reticle.Set(AimCue.Use);
-            else if (SeatedIndex < 0 && item && item.IsWeapon)
-                _reticle.Set(item.MagazineAmmo.Value == 0 || (IsSingleHandWeapon(item) && !item.CanShootWithLeftOccupied)
-                    ? AimCue.Dot : AimCue.Weapon, item.Kick);
-            else if (SeatedIndex < 0 && item && item.IsShovel && _nearGround)
-                _reticle.Set(AimCue.Ground);
-            else
-                _reticle.Set(AimCue.Dot);
         }
 
         void ShowSeatRestriction(string title)

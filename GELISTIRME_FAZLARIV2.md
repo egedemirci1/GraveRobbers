@@ -74,7 +74,7 @@ Bu liste kod ve proje belgelerinin incelemesine dayanıyor. Bu turda oyun çalı
 - [x] **19 · Kod** — [MissionRadio](Assets/_Project/Scripts/Runtime/Interaction/MissionRadio.cs) Rauf etiketini ayrı gösterir. İlerleme varsa açılış atlanır. Görev değişince bekleyen açılış çağrısı iptal edilir.
 - [x] **20 · Kod** — Yan görev çağrısı ana saat repliğini bekler. Gümüş saat önce alınırsa kararmış saate yönlendirme yapılır.
 - [ ] **19–20 · Kontrol** — Her iki görev sırasını, ilerlemiş kaydı ve kazı sırasında geç katılımı iki ekranda kontrol et.
-- [ ] **21 · Kontrol** — İlk kez oynayan ekip küreği, M haritasını, E ile kasa yüklemeyi ve tüccarı yardımsız bulsun. Dokuz ürünün fiyatı, tuşu ve satın alınamama nedeni okunabilsin.
+- [ ] **21 · Kontrol** — İlk kez oynayan ekip küreği, fiziksel haritayı, E ile harita incelemeyi, kasa yüklemeyi ve tüccarı yardımsız bulsun. Dokuz ürünün fiyatı, tuşu ve satın alınamama nedeni okunabilsin.
 - [ ] **22 · Kontrol** — Menü ve oyun içi dil tutarlılığını, Türkçe karakterleri, küçük çözünürlükte uzun final satırlarını, altyazı ve etkileşim çakışmalarını düzelt. Ayarlarda ses, fare hassasiyeti ve görüntü seçeneklerinin kalıcılığını kontrol et.
 
 ## Faz 5 — Animasyon, çevre ve ses rötuşları · P2
@@ -84,6 +84,71 @@ Bu liste kod ve proje belgelerinin incelemesine dayanıyor. Bu turda oyun çalı
 - [ ] **25 · Bildirim** — Önceki Blender sahnesindeki sorunları Unity'deki kullanılan mezarlık modellerinde yeniden kontrol et. Kamyonet kapıdan yol izine hizalı geçsin. Eşik, tel, lamba ve mezar yolu kesmesin. Yan duvar taşları kesişmesin, yatay demirler kopmasın. Baş taşları ortalansın, mezar toprağı ve taş malzemeleri ayırt edilsin.
 - [ ] **26 · Kontrol** — Gece Avcısı ve Takipçi uzaktan ayırt edilsin. Ayak sürüme, saldırı, sendeleme ve ölüm pozlarında zemine gömülme veya kayma olmasın.
 - [ ] **27 · Eksik** — Motor, yağmur, rüzgâr, kazı ve saldırı seslerini kabin içinden ve dışından dengele. Gece farları, sis ve biyom geçişlerini sürücü görüşünden incele. Düşman yaklaşması gürültü içinde de anlaşılabilsin.
+
+## Faz 5A — İstasyona ilk yolculuk
+
+Yeni işleri birer birer uygula. Her fazın oyun içi kontrolünü ve açık sorunlarını kaydet.
+
+- [x] **31 · Kod** — Yeni oyun istasyonun arkasındaki orman yolunda başlar. Yakıt pompası tabelaları ve giriş feneri avluya yönlendirir. Kayıttan dönüş istasyon doğma noktalarını kullanır. Geç katılımda ekip yakınında boş zemin aranır.
+- [ ] **Kontrol** — Tek oyuncu ve dört kişilik ekip ekran oku olmadan istasyonu bulabilsin. Kayıttan devam edenler açılışa geri dönmesin. Geç katılan oyuncu ekipten kopmasın.
+
+## Faz 5B — Koşarken silah taşıma
+
+- [x] **32 · Kod** — Yakın dövüş silahları ve ateşli silahlarda kol salınımı ayakların konumuna, hıza ve dönüşe bağlı. Silah türüne göre salınım genişliği ve gecikme değişiyor.
+- [ ] **Kontrol** — Balta, tabanca ve tüfekle uzun koşu, ani duruş ve yön değişimini hem oyuncu hem takım arkadaşı açısından incele. Kısa döngü hissi, bilek kayması ve gövdeye girme olmasın.
+
+## Faz 5C — Daha geniş dünya ve tohuma bağlı yol ağı
+
+- [ ] **33 · Ölçek** — Yürüyüş ve sürüş sürelerini ölç. Gezilebilir alanı ve farklı hedef sayısını artır. Fiziksel haritada yakın çevre ile genel rotanın okunabilirliğini ayrı değerlendir.
+- [x] **33a · Kod** — Her dört bölümde en az iki yol ayrımı var. Uzun kol atölye veya orman kulübesi önünden geçip ana yola dönüyor. Yol, yapı ve ağaçlar bölüm tohumundan ayrı rastgele sayı dizileri kullanıyor.
+- [x] **33b · Kod** — Mevcut eğim, dönüş, yakıt ve yeniden üretim kontrollerine giriş düzlüğü ve yapı sınırları eklendi. Harita ve ağ imzası aynı yapı verisini kullanıyor.
+- **Kayıt geçişi** — Bölüm uzunluğu 540 m ve istasyon indeksleri korunur. Eski kayıtta tohum, istasyon ilerlemesi ve ekipman okunur. Yol ayrımları yeni kurallarla yeniden oluşur. Ekip aynı oyun sürümünü kullanmalı.
+- [ ] **Kontrol** — Aynı tohum ve üretim sürümüyle sunucu, misafir ve kayıt dönüşünde aynı yollar oluşsun. Farklı tohumlarda kavşak ve yapı dağılımı değişsin. Eski kayıtlar için sürüm geçişini belirle.
+
+## Faz 5D — Nişan alma animasyonu
+
+- [x] **34 · Kod** — Sağ tık basılıyken silah göz hizasına yükselir. M107 için fiziksel dürbün gövdesi ve 4× kamera yakınlaştırması, diğer silahlar için mekanik nişangâh ve daha düşük büyütme kullanılır. Fare hassasiyeti büyütmeye göre azalır. Nişan durumu takım arkadaşlarına iletilir.
+- [ ] **Kontrol** — Yakın ve uzak hedeflerde fiziksel gez ve arpacık ile isabeti karşılaştır. Diğer oyuncu silahın omza kalktığını görsün.
+
+## Faz 5E — Minimum arayüz
+
+- [x] **35 · Tasarım kuralı** — [AGENTS.md](AGENTS.md) içine minimum arayüz ilkesi eklendi.
+- [x] **35a · Kod** — Oyun sahnesinde ekran nişangâhı, silah komutları ve mühimmat sayaçları kaldırıldı. Boş tetikte oyuncu kısa bir mekanizma sesi duyar ve silah hafifçe hareket eder. Çevre etkileşimlerinin kısa komutları korunur.
+- [ ] **Kontrol** — Silahı alırken, koşarken, nişan alırken, ateş ederken ve mermi bittiğinde savaş arayüzü çıkmasın. Gerekli çevre etkileşimleri kullanılabilsin.
+
+## Faz 5F — Menü ve takım lobisi
+
+- [x] **36 · Join Game kodu** — IPv4 ve port doğrulaması, son adresi hatırlama, Tab ile alan değiştirme, bağlantı durumu ve yeniden deneme eklendi.
+- [x] **36a · Settings kodu** — Ses, fare hassasiyeti, tam ekran ve V-Sync tercihleri kaydediliyor.
+- [x] **36b · Host Game kodu** — Ana menüde dört kişilik bekleme odası açılır. Ev sahibi tek başına veya ekiple başlatabilir. Oda TCP 7777, oyun UDP 7777 kullanır. Oyun sahnesi başlatma kararından sonra yüklenir.
+- [ ] **36a · Kontrol** — Ayarların yeniden açılışta kalıcılığını, oyun içi hassasiyeti ve pencere geçişini oyuncu derlemesinde kontrol et.
+- [ ] **Kontrol** — Tek kişi ve 2–4 kişilik ekiplerle bekleme, ayrılma, ev sahibinin odayı kapatması ve birlikte oyuna geçişi dene. Başlatılmadan oyun süresi ve görevler ilerlemesin.
+
+## Faz 5G — Oyuncu kimliği ve profil · P1
+
+- [x] **37 · Kod** — İlk açılışta 1–16 karakterlik görünen ad alınır, yerel profilde saklanır ve Settings üzerinden düzenlenir. Türkçe harfler kabul edilir.
+- [x] **37a · Kod** — Bekleme odası adları üyelere iletir. Oyun sunucusu adı doğrulayıp ilgili ağ oyuncusuna kaydeder. Aynı adlı oyuncuların ağ kimlikleri ayrıdır.
+- [x] **37b · Kod** — Yakındaki oyuncuya bakarken kısa süreli ad, açılış telsizinde hitap, ölüm ve yeniden doğma bildirimleri, başarılı tur sonunda ekip listesi eklendi.
+- [ ] **37c · Kontrol** — Türkçe ve aynı isimli iki oyuncuyla ilk giriş, yeniden açılış, ad değiştirme, lobi, geç katılım, ölüm ve tur sonunu iki ekranda doğrula. Ayrı bir kurtarma mekaniği eklenirse bildirimini oyuncu adına bağla.
+
+## Faz 5H — Oturum ve doğma hataları · P0
+
+Bu fazı 5G’den önce ele al. Önce yeniden oda kurmayı, ardından çok oyunculu başlangıcı düzelt.
+
+- [x] **38 · Kod** — TCP odası sunucu durduğunda ve menüye dönüşte kapatılıyor. Bağlantı hatası ve normal çıkış aynı kapanış akışını kullanıyor. Ağ yöneticisi kapanmadan menü yüklenmiyor.
+- [x] **39 · Kod** — Doğma yeri kayıtları sunucu başlamadan önce sıfırlanıyor. Ev sahibinin yerini ikinci oyuncuya tahsis edebilen geç sıfırlama kaldırıldı. Sunucu karakter kapsülüyle boş yer arıyor.
+- [x] **40 · Kod** — Oyuncu kendi ağ nesnesi hazır olduğunda konum istiyor. Hareket, yerel zemin algılanıp kapsül tabanı hizalandığında açılıyor. Unity derlemesi başarılı. Aşağıdaki bildirimler oyun içi doğrulamaya kadar açık.
+
+- [ ] **38 · Bildirim — Yeni oda açılamıyor.** Önceki oturumdan sonra port meşgul kalıyor. Lobi için TCP 7777 ve oyun için UDP 7777 sahipliğini ayrı izle. Oda kapatma, başarısız bağlantı, oyun sonu ve menüye dönüşte dinleyicilerin ve ağ oturumunun kapanmasını denetle.
+- [ ] **38a · Kontrol** — Uygulamayı yeniden başlatmadan aynı portta art arda üç kez oda kur, misafir bağla, oyunu başlat ve menüye dön. Bekleme odasından doğrudan çıkışı da dene. Başka bir uygulamanın kullandığı port için anlaşılır hata göster.
+- [ ] **39 · Bildirim — Karakterler üst üste doğuyor.** Sunucunun oyunculara ayırdığı noktaları ve sahne yüklenirken yapılan konum güncellemelerini karşılaştır. Eşzamanlı katılımda her oyuncuya ayrı, karakterin sığdığı bir alan ayır.
+- [ ] **40 · Bildirim — İkinci oyuncunun ayakları zeminin altında.** Arazi çarpışmasının hazır olma zamanını, karakter kapsülünün tabanını ve görsel modelin ayak hizasını hem ev sahibi hem misafir ekranında incele.
+- [ ] **39–40 · Kontrol** — İki ve dört oyuncuyla yeni oyun, kayıttan devam, geç katılım ve yeniden doğmayı dene. İlk karede ve ağ eşitlemesinden sonra karakterler çakışmasın, ayaklar zemine bassın ve hareket başlayınca konum sıçramasın.
+
+## Faz 5I — Aydınlatma ve gölgeler · P2
+
+- [ ] **41 · Bildirim** — Aydınlatma yapay görünüyor. Gölge eksikliği olası nedenlerden biri. Ana ışığın gölgelerini, kalite profillerini, gölge mesafesini, modellerin gölge oluşturma ve alma ayarlarını, ortam ışığını ve pozlamayı incele.
+- [ ] **41a · Kontrol** — Orman yolu, istasyon ve mezarlıkta gündüz ve gece aynı kamera açılarından önce ve sonra görüntü al. Karakterlerin, araçların ve yapıların zeminle teması okunmalı. Karanlıkta yol seçilebilmeli. Farklı kalite ayarlarında kare süresini karşılaştır.
 
 ## Faz 6 — Sürüm adayı ve kapalı test
 

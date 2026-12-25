@@ -218,11 +218,13 @@ namespace GraveRobbers.Interaction
             var idle = Quaternion.Euler(31+42*down,0,-9);
             var swing = Quaternion.Euler(0,Mathf.Lerp(67,-70,cut),0)*Quaternion.Euler(83,0,-55);
             var rotation = player.rotation*Quaternion.Slerp(idle,swing,weight);
+            PickupSystem.SwingWeapon(player,ref point,ref rotation,.46f,1-weight);
             AxeGrip.Hilt(hand,player,item,point,rotation,weight);
         }
 
         void OnGUI()
         {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GameScenes.Gameplay) return;
             if (!IsSpawned || !item.InActiveHand) return;
             string skill = !Unlocked ? "Kilitli  ·  Demir sandık" : Now<ready ?
                 $"Atılma Kesisi  ·  {ready-Now:0.0} sn" : "Sol tuşu basılı tut  ·  Atılma Kesisi";

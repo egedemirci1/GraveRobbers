@@ -61,6 +61,8 @@ namespace GraveRobbers.Interaction
                 }
             }
 
+            ObserveMember(didHit && hit.distance<3.5f && SeatedIndex<0 ?
+                hit.collider.GetComponentInParent<PickupSystem>() : null);
             _yardChest = didHit && SeatedIndex < 0 ? hit.collider.GetComponentInParent<YardChest>() : null;
             _lookTrader = didHit && SeatedIndex < 0 ? hit.collider.GetComponentInParent<TraderTerminal>() : null;
             _lookGrave = didHit && SeatedIndex < 0 && hit.normal.y > .7f

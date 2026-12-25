@@ -1,12 +1,11 @@
 using GraveRobbers.World;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Step = GraveRobbers.World.SeededRoute.Step;
 
 namespace GraveRobbers.Interaction
 {
-    // Text only. The route sketch appears while M is held.
+    // Objective and letter text. The route sketch is printed on a physical map prop.
     internal sealed class MissionHud : MonoBehaviour
     {
         static Font font;
@@ -17,8 +16,7 @@ namespace GraveRobbers.Interaction
         static readonly Color Paper = new(1,.96f,.85f);
         PickupSystem player;
         RectTransform root;
-        Text title, action, secondary, marker, destination, here;
-        MissionMap map;
+        Text title, action, secondary, marker;
         MissionRadio radio;
         Text stationNotice;
         GameObject letterPanel;
@@ -43,15 +41,8 @@ namespace GraveRobbers.Interaction
             Corner(secondary,128);
             marker = Label(root,"Mezar işareti",30,Gold);
             marker.alignment = TextAnchor.MiddleCenter;
-            var drawing = Rect(root,"Rota",new(260,480),new(198,-416));
-            drawing.anchorMin = drawing.anchorMax = new(0,1);
-            map = drawing.gameObject.AddComponent<MissionMap>();
-            map.raycastTarget = false;
-            destination = Label(drawing,"Varış",28,Gold);
-            here = Label(drawing,"Konum",26,Paper);
-            map.gameObject.SetActive(false);
             radio = gameObject.AddComponent<MissionRadio>();
-            radio.Bind(root);
+            radio.Bind(root,owner);
             stationNotice = Label(root,"İstasyon kaydı",28,Gold);
             stationNotice.alignment = TextAnchor.MiddleCenter;
             stationNotice.rectTransform.anchorMin = stationNotice.rectTransform.anchorMax = new Vector2(.5f,1);
@@ -127,8 +118,10 @@ namespace GraveRobbers.Interaction
                 route.Seed!=0 && !route.Failed;
             if (root.gameObject.activeSelf!=visible) root.gameObject.SetActive(visible);
             if (!visible) return;
-            stationNotice.enabled = !route.Finished && Time.unscaledTime < route.StationNoticeUntil;
-            if (stationNotice.enabled) stationNotice.text = route.StationNotice;
+            string notice = !route.Finished && Time.unscaledTime < route.StationNoticeUntil ?
+                route.StationNotice : player.CrewNotice(route.Finished);
+            stationNotice.enabled = !string.IsNullOrEmpty(notice);
+            if (stationNotice.enabled) stationNotice.text = notice;
             if (route.Finished)
             {
                 title.text = route.EndingTitle;
@@ -136,11 +129,9 @@ namespace GraveRobbers.Interaction
                 secondary.text = route.EndingDetails;
                 title.enabled = action.enabled = secondary.enabled = true;
                 marker.enabled = false;
-                map.gameObject.SetActive(false);
                 letterPanel.SetActive(false);
                 return;
             }
-            bool held = Keyboard.current?.mKey.isPressed == true;
             var pos = player.transform.position;
             UpdateLetterView();
             bool side = route.Done(false);
@@ -163,7 +154,7 @@ namespace GraveRobbers.Interaction
                 sideDone = route.Done(true);
                 next = Time.unscaledTime+.25f;
                 title.text = sideDone && side ? "GÖREVLER TAMAMLANDI" :
-                    side ? "YAN GÖREV   /   GÜMÜŞ İZ" : "KAYIP SAAT     [M] Rota";
+                    side ? "YAN GÖREV   /   GÜMÜŞ İZ" : "KAYIP SAAT";
                 string watch = side ? "Gümüş saati" : "Kararmış saati";
                 action.text = step switch
                 {
@@ -178,36 +169,19 @@ namespace GraveRobbers.Interaction
                 secondary.text = side ? "Kayıp Saat tamamlandı" :
                     sideDone ? "Gümüş İz tamamlandı" : "İsteğe bağlı   /   Gümüş saati bul";
                 if (backtrack)
-                    action.text = (step == Step.Collect ? "Saate" : "İlk mezarlığa") + $" geri dön   {distance} m   [M]";
+                    action.text = (step == Step.Collect ? "Saate" : "İlk mezarlığa") + $" geri dön   {distance} m";
                 else if (step==Step.Travel && !side && localPlayer.z<0 && hits==0)
                     action.text = $"İlk mezarlığa kürekle git   {distance} m";
             }
             bool atEnd = route.AtStation(out bool final) && final && player.SeatedIndex >= 0;
-            bool show = held || atEnd || Time.unscaledTime<until || (step!=Step.Done && distance<36);
-            if (side && atEnd && !held)
+            bool show = atEnd || Time.unscaledTime<until || (step!=Step.Done && distance<36);
+            if (side && atEnd)
                 secondary.text = "İki saati kasaya koyun veya araca 6 m yakınken elinizde tutun.";
             else if (side)
                 secondary.text = "Kayıp Saat tamamlandı";
             title.enabled = action.enabled = secondary.enabled = show;
-            bool draw = held && step!=Step.Done;
-            if (map.gameObject.activeSelf!=draw) map.gameObject.SetActive(draw);
-            if (draw)
-            {
-                float start = map.Bind(route,pos,goal);
-                localPlayer.z -= start;
-                localGoal.z -= start;
-                string targetName = side ? "Gümüş İz" : "Kayıp Saat";
-                if (localGoal.z < 0 || localGoal.z > 2*RouteLayout.End)
-                {
-                    bool behind = localGoal.z < 0;
-                    localGoal.x = 0;
-                    targetName = (behind ? "v  Geri   " : "^  İleri   ") + targetName;
-                }
-                MapLabel(destination,localGoal,targetName,18);
-                MapLabel(here,localPlayer,"Sen",-16);
-            }
             marker.enabled = false;
-            if (step==Step.Done || distance>50 || distance<2 || held) return;
+            if (player.InspectingMap || step==Step.Done || distance>50 || distance<2) return;
             var camera = Camera.main;
             if (!camera) return;
             var v = camera.WorldToViewportPoint(goal+Vector3.up*.85f);
@@ -219,7 +193,7 @@ namespace GraveRobbers.Interaction
 
         void UpdateLetterView()
         {
-            if (Keyboard.current?.mKey.isPressed == true || !Camera.main)
+            if (player.InspectingMap || !Camera.main)
             {
                 letterPanel.SetActive(false);
                 return;
@@ -234,25 +208,20 @@ namespace GraveRobbers.Interaction
             letterBody.text = letter.Body;
         }
 
-        static void MapLabel(Text label,Vector3 p,string name,float offset)
-        {
-            label.rectTransform.pivot = new(0,.5f);
-            label.rectTransform.anchoredPosition = MissionMap.Project(p.x,p.z)+new Vector2(-6,offset);
-            label.text = "+ "+name;
-        }
     }
 
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class MissionMap : MaskableGraphic
     {
         RouteLayout first, second;
+        internal RouteLayout Section(int index) => index == 0 ? first : second;
 
         internal float Bind(SeededRoute route,Vector3 player,Vector3 goal)
         {
             int current = route.SectionAt(player);
             int origin = route.FirstGraveSection - 1;
             int offset = Mathf.Max(0,current-origin-(route.SectionAt(goal)<current ? 1 : 0));
-            if (origin+offset+1 >= route.Loop*RouteSection.PerLoop) offset--;
+            if (origin+offset+1 >= route.Loop*RouteSection.PerLoop && offset>0) offset--;
             var a = route.MapSection(offset);
             var b = route.MapSection(offset+1);
             if (a!=first || b!=second)
@@ -265,16 +234,16 @@ namespace GraveRobbers.Interaction
         }
 
         internal static Vector2 Project(float x,float z) =>
-            new(Mathf.Clamp(x*1.5f,-125,125),Mathf.Clamp(z*.38f-205,-205,205));
+            new(Mathf.Clamp(x*1.5f,-125,125),Mathf.Clamp(z/RouteLayout.End-1,-1,1)*180);
 
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
-            if (first==null || second==null) return;
             for (int pass=0;pass<2;pass++)
             for (int section=0;section<2;section++)
             {
                 var layout = section==0 ? first : second;
+                if (layout==null) continue;
                 for (int lane=-1;lane<=1;lane+=2)
                 {
                     if (lane==1 && !layout.Section.Fork) continue;

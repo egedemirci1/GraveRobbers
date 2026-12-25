@@ -186,11 +186,13 @@ namespace GraveRobbers.Interaction
             var end = new Vector3(axis.x,shoulders,axis.z)+player.right*.11f+aim*Vector3.forward*.62f;
             var idle = player.rotation*Quaternion.Euler(28+down*40,0,-10);
             var strike = aim*Quaternion.Euler(90,0,-8);
+            PickupSystem.SwingWeapon(player,ref grip,ref idle,.12f,1-push);
             AxeGrip.Hilt(hand,player,item,Vector3.Lerp(grip,end,push),Quaternion.Slerp(idle,strike,push),push);
         }
 
         void OnGUI()
         {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GameScenes.Gameplay) return;
             if (!IsSpawned || !Range || !Range.Session) return;
             if (Sealed)
             {

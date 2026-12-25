@@ -22,6 +22,8 @@ namespace GraveRobbers.World
             Salvage();
             Perimeter();
             PowerLine();
+            Approach(parent);
+            YardLighting(parent);
             RackLights(parent);
             Block(7.5f,.58f,4.8f,2.12f,.1f,.78f,Bark);
             Trim(7.5f,.58f,4.405f,2.12f,.026f,.012f,Gold);
@@ -116,7 +118,8 @@ namespace GraveRobbers.World
         {
             Fence(-14,1,18,true);
             Fence(26,1,18,true);
-            Fence(6,-21.5f,16,false);
+            Fence(-12.75f,-21.5f,1,false);
+            Fence(10.75f,-21.5f,12,false);
             Fence(-9,23.5f,4,false);
             Fence(15.5f,23.5f,9,false);
             for (int i = 0; i < 160; i++)
@@ -126,11 +129,12 @@ namespace GraveRobbers.World
                 else if (i < 130) z = Range(-31,-22);
                 else { z = Range(21.5f,24); if (x > -6 && x < 6) continue; }
                 float h = Range(5,16);
+                if (z < -20 && Mathf.Abs(x+8)<5) continue;
                 landscape.Pine(new(x,0,z), h, h*.21f, i%3 == 0 ? Fir : Pine);
             }
             Bank(new(-14,0,25), Vector3.back, 13);
             Bank(new(26,0,-27), Vector3.forward, 13);
-            Bank(new(-20,0,-22), Vector3.right, 13);
+            Bank(new(-4,0,-22), Vector3.right, 9);
             for (int i = 0; i < 190; i++)
             {
                 float x = Range(-13,25), z = Range(-20,22);

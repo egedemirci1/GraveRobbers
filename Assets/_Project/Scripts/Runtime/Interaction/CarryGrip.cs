@@ -87,10 +87,18 @@ namespace GraveRobbers.Interaction
             float shoulders = left != null && rightHand != null
                 ? (left.parent.parent.position.y + rightHand.parent.parent.position.y) * .5f
                 : player.position.y + 1.46f;
+            if (loot.TryGetComponent<RouteMapProp>(out var routeMap))
+            {
+                routeMap.Carry(player, left, rightHand, body, shoulders);
+                return;
+            }
             Vector3 rear = axis + forward * near;
 
             if (leftHand && (loot.IsMeleeTool || loot.CanFireOneHanded))
             {
+                float before = axis.y;
+                PickupSystem.SwingWeapon(player,ref axis,ref rotation,.45f,1,loot.IsWeapon,true);
+                shoulders += axis.y-before;
                 EquipmentPose.OffHand(loot,left,axis,shoulders,rotation);
                 return;
             }
@@ -232,6 +240,8 @@ namespace GraveRobbers.Interaction
                 }
                 if (loot.IsWeapon)
                 {
+                    if (!loot.TryGetComponent<WeaponSight>(out _))
+                        loot.gameObject.AddComponent<WeaponSight>().Build(loot);
                     if (loot.IsLauncher)
                     {
                         LauncherPose.Apply(player, loot, rightHand, singleHandWeapon ? null : left, axis,
@@ -276,6 +286,8 @@ namespace GraveRobbers.Interaction
                     Vector3 lowReady = axis + right * .255f + forward * (.44f * Mathf.Cos(view));
                     lowReady.y = shoulders - .06f - .44f * Mathf.Sin(view);
                     anchor = Vector3.Lerp(anchor, lowReady - aim * (.045f * kick), lowered);
+                    PickupSystem.SwingWeapon(player,ref anchor,ref rotation,longPose,
+                        (1-reload)*(1-Mathf.Clamp01(kick)),true);
                     float steep = Mathf.SmoothStep(0, 1, Mathf.Abs(posePitch) / 55f);
                     float clearance = Mathf.Lerp(.14f, .23f, steep);
                     anchor += forward * Mathf.Max(0f, clearance - Vector3.Dot(anchor - shoulder, forward));
@@ -328,6 +340,7 @@ namespace GraveRobbers.Interaction
                             aligned = AlignBarrel(look, anchor, muzzle, target) * recoil;
                         }
                         rotation = Quaternion.Slerp(aligned, rotation, reload);
+                        pickup.AlignSight(loot,look,muzzle,kick,ref anchor,ref rotation);
                         aim = rotation * Vector3.forward;
                         down = rotation * Vector3.down;
                     }

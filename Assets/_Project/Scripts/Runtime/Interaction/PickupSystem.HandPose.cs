@@ -20,7 +20,9 @@ namespace GraveRobbers.Interaction
 
             bool pair = right && left && right != left && right.OneHanded && left.OneHanded &&
                 !right.IsWeapon && !left.IsWeapon && !IsGroundPickingUp && !IsPlacing && SeatedIndex < 0;
-            if (pair && (!_leftFoot || !_rightFoot))
+            bool armed = (right && (right.IsWeapon || right.IsMeleeTool)) ||
+                (left && (left.IsWeapon || left.IsMeleeTool));
+            if ((pair || armed) && (!_leftFoot || !_rightFoot))
             {
                 var character = transform.Find("Character");
                 var animator = character ? character.GetComponentInChildren<Animator>(true) : null;
@@ -31,12 +33,13 @@ namespace GraveRobbers.Interaction
                 }
             }
             // Opposite arm follows the leading foot, including changes in playback speed.
-            float step = pair && _leftFoot && _rightFoot
+            float step = (pair || armed) && _leftFoot && _rightFoot
                 ? Mathf.Clamp(Vector3.Dot(_leftFoot.position - _rightFoot.position, transform.forward) / .65f, -1f, 1f)
                 : 0f;
             float damping = 1f - Mathf.Exp(-15f * Time.deltaTime);
             // Keep hand velocity continuous through heel strikes and changes of direction.
-            _stride = Mathf.SmoothDamp(_stride, step, ref _stepVelocity, .085f);
+            _stride = Mathf.SmoothDamp(_stride, pair ? step : 0, ref _stepVelocity, .085f);
+            UpdateWeaponMotion(armed,step);
             _gait = Mathf.Lerp(_gait, pair ? 1f : 0f, damping);
         }
 

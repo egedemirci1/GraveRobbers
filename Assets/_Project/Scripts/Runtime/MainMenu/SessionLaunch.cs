@@ -26,6 +26,7 @@ namespace GraveRobbers.MainMenu
         internal static bool? ResumeChoice => active ? active.resume : null;
         NetworkManager manager;
         bool connected;
+        CrewRoom waitingRoom;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetSession()
@@ -66,9 +67,16 @@ namespace GraveRobbers.MainMenu
 
         IEnumerator CloseDisconnected(NetworkManager network)
         {
+            CrewRoom.CloseHostedRoom();
             if (network && network.IsListening && !network.ShutdownInProgress)
                 network.Shutdown();
+            yield return null;
             while (network && network.ShutdownInProgress) yield return null;
+            if (network)
+            {
+                Destroy(network.gameObject);
+                yield return null;
+            }
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene(MenuScene);
@@ -78,16 +86,13 @@ namespace GraveRobbers.MainMenu
         IEnumerator CloseTrip(NetworkManager network, float delay)
         {
             yield return new WaitForSecondsRealtime(delay);
-            if (network && network.IsListening && !network.ShutdownInProgress) network.Shutdown();
-            yield return null;
-            while (network && network.ShutdownInProgress) yield return null;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            SceneManager.LoadScene(MenuScene);
-            Destroy(gameObject);
+            yield return CloseDisconnected(network);
         }
 
         public static void Begin(bool host, string address, ushort port, bool resume = false)
+            => Begin(host,address,port,resume,null);
+
+        internal static void Begin(bool host,string address,ushort port,bool resume,CrewRoom room)
         {
             if (active != null) return;
             returning = false;
@@ -95,6 +100,7 @@ namespace GraveRobbers.MainMenu
             DontDestroyOnLoad(go);
             active = go.AddComponent<SessionLaunch>();
             active.resume = resume;
+            active.waitingRoom = room;
             active.StartCoroutine(active.Launch(host, address, port));
         }
 
@@ -126,11 +132,13 @@ namespace GraveRobbers.MainMenu
             float deadline = Time.realtimeSinceStartup + 20;
             while (!connected && !failed && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            if (!connected)
+            if (!connected || failed)
             {
                 Fail(string.IsNullOrEmpty(failureReason) ? "Connection timed out." : failureReason);
                 yield break;
             }
+            if (waitingRoom) waitingRoom.Release(true);
+            waitingRoom = null;
             Unsubscribe();
             Destroy(gameObject);
         }
@@ -155,11 +163,12 @@ namespace GraveRobbers.MainMenu
 
         void Fail(string reason)
         {
+            if (waitingRoom) waitingRoom.Release(false);
+            waitingRoom = null;
             Unsubscribe();
-            if (manager != null && manager.IsListening) manager.Shutdown();
             Message = reason;
-            SceneManager.LoadScene(MenuScene);
-            Destroy(gameObject);
+            returning = true;
+            StartCoroutine(CloseDisconnected(manager));
         }
 
         void Unsubscribe()
@@ -172,6 +181,7 @@ namespace GraveRobbers.MainMenu
 
         void OnDestroy()
         {
+            if (waitingRoom) waitingRoom.Release(false);
             Unsubscribe();
             if (active == this) active = null;
         }

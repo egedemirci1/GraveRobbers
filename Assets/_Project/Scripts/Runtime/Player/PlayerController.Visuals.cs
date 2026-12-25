@@ -40,6 +40,13 @@ namespace GraveRobbers.Player
                 capsule.gameObject.SetActive(false);
 
             int index = (int)(OwnerClientId % (ulong)characterPrefabs.Length);
+            // The second avatar uses the same capsule dimensions on the owner and peers.
+            _secondAvatar = index == 1;
+            if (_secondAvatar)
+            {
+                _controller.skinWidth = .035f;
+                Physics.IgnoreCollision(_controller,_blocker,true);
+            }
             GameObject prefab = characterPrefabs[index];
             if (prefab == null)
                 return;
@@ -130,6 +137,7 @@ namespace GraveRobbers.Player
             if (_visual == null || _headBone == null)
                 return;
 
+            RemoveFootCorrection();
             Vector3 forward = FlatForward();
             Vector3 head = _headBone.position - _visual.position;
             float excess = Vector3.Dot(head, forward) - _restHeadForward;
@@ -143,11 +151,12 @@ namespace GraveRobbers.Player
             if (hold && excess > 0.02f)
                 pull = excess + 0.06f * Mathf.Clamp01(excess / 0.1f);
 
-            bool holdHeight = airborne || Mathf.Abs(local.y) > 0.001f;
+            bool holdHeight = airborne;
             local.x = 0f;
             local.y = holdHeight ? -rise : 0f;
             local.z = -pull;
             _visual.localPosition = local;
+            AlignVisualFeet();
         }
 
         Vector3 FlatForward()

@@ -35,6 +35,7 @@ namespace GraveRobbers.Player
 
         [Header("Look")]
         [SerializeField] float lookSensitivity = 0.15f;
+        float _lookScale = 1;
         [SerializeField] float minPitch = -85f;
         [SerializeField] float maxPitch = 85f;
         [SerializeField, Range(0, 120)] float seatYawLimit = 95f;
@@ -64,6 +65,9 @@ namespace GraveRobbers.Player
 
         CharacterController _controller;
         GraveRobbers.Interaction.PickupSystem _pickup;
+        internal float WeaponPace => _animGrounded.Value
+            ? Mathf.Clamp01(_animSpeed.Value / (_animSprint.Value ? 5f : 3f)) *
+              (_animSprint.Value ? 1f : .38f) : 0f;
         PlayerStamina _stamina;
         PlayerWalkAnimation _walkAnimation;
         Camera _camera;
@@ -81,6 +85,8 @@ namespace GraveRobbers.Player
         readonly NetworkVariable<bool> _crouching = new(
             false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         float _pitch;
+        float _mapReturnPitch;
+        bool _mapInspectionActive;
         public float LookPitch => _pitch;
         bool _jumpQueued;
         bool _localReady;
@@ -104,6 +110,7 @@ namespace GraveRobbers.Player
         void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            _lookScale = Mathf.Clamp(PlayerPrefs.GetFloat("LookScale",1),.25f,2.5f);
             _pickup = GetComponent<GraveRobbers.Interaction.PickupSystem>();
             _stamina = GetComponent<PlayerStamina>();
             _walkAnimation = GetComponent<PlayerWalkAnimation>();
@@ -133,6 +140,8 @@ namespace GraveRobbers.Player
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            _arrivalPlaced = false;
+            _arrivalRequested = false;
             _pitch = Mathf.Clamp(_lookPitch.Value * .1f, minPitch, maxPitch);
 
             _spawnIndex.OnValueChanged += OnSpawnIndexChanged;
@@ -152,7 +161,7 @@ namespace GraveRobbers.Player
                     ApplySpawnTransform(point.transform);
                 }
             }
-            else if (_spawnIndex.Value >= 0)
+            else if (IsOwner && _spawnIndex.Value >= 0)
             {
                 ApplySpawnByIndex(_spawnIndex.Value);
             }
@@ -161,7 +170,8 @@ namespace GraveRobbers.Player
             {
                 SetLocalGearActive(true);
                 EnableInput();
-                _localReady = true;
+                _localReady = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != GameScenes.Gameplay;
+                if (!_localReady) StartCoroutine(RequestArrival());
 
                 _wantCursorLock = lockCursor;
                 ApplyCursorState();
@@ -176,6 +186,7 @@ namespace GraveRobbers.Player
 
         public override void OnNetworkDespawn()
         {
+            StopAllCoroutines();
             SetCrouchAmount(0f);
             _spawnIndex.OnValueChanged -= OnSpawnIndexChanged;
             _animSpeed.OnValueChanged -= OnAnimStateChanged;
@@ -199,7 +210,7 @@ namespace GraveRobbers.Player
 
         void OnSpawnIndexChanged(int previous, int current)
         {
-            if (current >= 0)
+            if (current >= 0 && !_arrivalPlaced)
                 ApplySpawnByIndex(current);
         }
 
@@ -234,6 +245,8 @@ namespace GraveRobbers.Player
                 transform.SetPositionAndRotation(_seatTruck.TransformPoint(_seatLocalPos), look);
             }
 
+            if (IsSpawned && !IsOwner && _animGrounded.Value && !IsSeated)
+                GroundRemoteBody();
             KeepHeadBehindCamera();
             if (IsSpawned && _walkAnimation)
                 _walkAnimation.ApplyStandingTurn(IsSeated || (_pickup && _pickup.SeatedIndex >= 0), CrouchAmount);

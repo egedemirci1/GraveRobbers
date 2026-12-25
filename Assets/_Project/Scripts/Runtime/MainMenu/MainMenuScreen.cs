@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace GraveRobbers.MainMenu
 {
-    public sealed class MainMenuScreen : MonoBehaviour
+    public sealed partial class MainMenuScreen : MonoBehaviour
     {
         [SerializeField] MenuBackdrop backdrop;
         RectTransform frame, panel;
@@ -24,8 +24,10 @@ namespace GraveRobbers.MainMenu
 
         void Awake()
         {
+            CrewRoom.CloseHostedRoom();
             Application.runInBackground = true;
             AudioListener.volume = PlayerPrefs.GetFloat("MasterVolume", 1);
+            ApplyDisplay();
         }
 
         void Start()
@@ -56,6 +58,7 @@ namespace GraveRobbers.MainMenu
             panel.sizeDelta = new Vector2(800, 366);
             panel.anchoredPosition = Vector2.zero;
             var result = SessionLaunch.TakeReturnPage();
+            if (CrewProfile.Name.Length==0) { ProfilePage(true); return; }
             if (result == SessionLaunch.ReturnPage.Main) ShowMain();
             else ShowDefeat(result);
         }
@@ -69,11 +72,11 @@ namespace GraveRobbers.MainMenu
             else
             {
                 if (result == SessionLaunch.ReturnPage.Station && World.SeededRoute.HasStationSave)
-                    Label("RETRY FROM STATION", .52f, .75f, () => SessionLaunch.Begin(true, "", 7777, true));
+                    Label("RETRY FROM STATION", .52f, .75f, () => OpenRoom(true));
                 Label("NEW GAME", .28f, .50f, () =>
                 {
                     if (World.SeededRoute.HasStationSave) ConfirmNewGame();
-                    else SessionLaunch.Begin(true, "", 7777);
+                    else OpenRoom(false);
                 });
             }
             Label("MAIN MENU", .03f, .25f, ShowMain);
@@ -130,6 +133,12 @@ namespace GraveRobbers.MainMenu
 
         void Update()
         {
+            if (profileOpen)
+            {
+                if (!firstProfile && Keyboard.current?.escapeKey.wasPressedThisFrame==true) ShowSettings();
+                return;
+            }
+            if (UpdateRoomPage()) return;
             if (!home)
             {
                 if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) ShowMain();
@@ -155,56 +164,17 @@ namespace GraveRobbers.MainMenu
             if (lettering != null) Destroy(lettering);
         }
 
-        void ShowJoin()
-        {
-            ResetPage();
-            TextAt("JOIN GAME", page.transform, 0, .78f, 1, .98f, 27);
-            FieldLabel("IP", .53f, .74f);
-            FieldLabel("PORT", .29f, .50f);
-            var address = Input("127.0.0.1", .53f, .74f);
-            address.Select();
-            var port = Input("7777", .29f, .50f);
-            Label("CONNECT", .12f, .27f, () =>
-            {
-                if (string.IsNullOrWhiteSpace(address.text) || !ushort.TryParse(port.text, out ushort p) || p == 0)
-                {
-                    port.text = "7777";
-                    return;
-                }
-                SessionLaunch.Begin(false, address.text.Trim(), p);
-            });
-            Label("BACK", .01f, .11f, ShowMain);
-        }
-
-        void ShowSettings()
-        {
-            ResetPage();
-            TextAt("SETTINGS", page.transform, 0, .78f, 1, .98f, 27);
-            float volume = PlayerPrefs.GetFloat("MasterVolume", 1);
-            var label = TextAt("VOLUME  " + Mathf.RoundToInt(volume * 100) + "%", page.transform, 0, .58f, 1, .76f, 22);
-            Label("-", .30f, .52f, () => { volume = Mathf.Clamp01(volume - .1f); SaveVolume(volume, label); }, .12f, .45f);
-            Label("+", .30f, .52f, () => { volume = Mathf.Clamp01(volume + .1f); SaveVolume(volume, label); }, .55f, .88f);
-            Label("BACK", .01f, .14f, ShowMain);
-        }
-
-        void SaveVolume(float volume, Text label)
-        {
-            AudioListener.volume = volume;
-            PlayerPrefs.SetFloat("MasterVolume", volume);
-            PlayerPrefs.Save();
-            label.text = "VOLUME  " + Mathf.RoundToInt(volume * 100) + "%";
-        }
 
         void ShowHost()
         {
             if (!World.SeededRoute.HasStationSave)
             {
-                SessionLaunch.Begin(true, "", 7777);
+                OpenRoom(false);
                 return;
             }
             ResetPage();
             TextAt("HOST GAME", page.transform, 0, .78f, 1, .98f, 27);
-            Label("CONTINUE FROM STATION", .52f, .75f, () => SessionLaunch.Begin(true, "", 7777, true));
+            Label("CONTINUE FROM STATION", .52f, .75f, () => OpenRoom(true));
             Label("NEW GAME", .28f, .50f, ConfirmNewGame);
             Label("BACK", .03f, .25f, ShowMain);
         }
@@ -213,7 +183,7 @@ namespace GraveRobbers.MainMenu
         {
             ResetPage();
             TextAt("FIRST STATION SAVE WILL REPLACE YOUR SAVE", page.transform, 0, .62f, 1, .95f, 24);
-            Label("START NEW GAME", .34f, .58f, () => SessionLaunch.Begin(true, "", 7777));
+            Label("CREATE ROOM", .34f, .58f, () => OpenRoom(false));
             Label("BACK", .05f, .30f, ShowHost);
         }
 
@@ -227,6 +197,7 @@ namespace GraveRobbers.MainMenu
 
         void ResetPage()
         {
+            profileOpen = false;
             EventSystem.current.SetSelectedGameObject(null);
             home = false;
             velocity = 0;

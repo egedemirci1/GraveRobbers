@@ -86,7 +86,6 @@ namespace GraveRobbers.Interaction
             {
                 var grave = site.TestGrave;
                 if (grave.Started>0) return false;
-                _reticle.Set(AimCue.Use);
                 _prompt.Show(grave.name, "E", grave.Opened==0 ? "Tabutu aç" : "Sandığı aç");
                 return true;
             }
@@ -101,7 +100,6 @@ namespace GraveRobbers.Interaction
             bool mayDig = shovel && reachable && !site.Ready && !digging;
             string message = site.Ready ? "Tabut hazır" : !shovel ? "Kürek gerekli" :
                 !reachable ? "Mezarın kenarına yaklaş" : digging ? "Kazılıyor…" : "Toprak";
-            _reticle.Set(mayDig ? AimCue.Ground : AimCue.Dot);
             _prompt.Show("MEZAR", null, message, mayDig ? "Kaz" : null,
                 _digReading, site.Hits / (float)DigSite.RequiredHits);
             return true;

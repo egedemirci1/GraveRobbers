@@ -33,8 +33,10 @@ namespace GraveRobbers.Interaction
         string pending;
         bool started, primaryDone, sideDone;
 
-        internal void Bind(RectTransform root)
+        PickupSystem listener;
+        internal void Bind(RectTransform root,PickupSystem owner)
         {
+            listener = owner;
             var rect = new GameObject("Telsiz altyazısı",typeof(RectTransform)).GetComponent<RectTransform>();
             rect.SetParent(root,false);
             rect.anchorMin = new Vector2(.5f,0);
@@ -97,7 +99,8 @@ namespace GraveRobbers.Interaction
         void Play(string key)
         {
             if (!played.Add(key) || !Lines.TryGetValue(key,out var line)) return;
-            caption.text = key=="opening" ? line : "NÖBETÇİ 6  •  " + line;
+            caption.text = key=="opening" ? line.Replace("Son Durak.",listener.CrewName+", Son Durak.") :
+                "NÖBETÇİ 6  •  " + line;
             caption.enabled = true;
             until = Time.unscaledTime+6f;
         }

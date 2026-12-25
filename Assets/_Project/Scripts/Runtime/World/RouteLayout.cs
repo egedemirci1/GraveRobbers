@@ -24,11 +24,20 @@ namespace GraveRobbers.World
 
         public RouteSection Section => _section;
         readonly float _rise;
+        internal const int SiteZ = 208;
+        internal int SiteSide => _side > 0 ? 1 : -1;
+        internal float SiteX => Lane(SiteZ,SiteSide) + SiteSide*15;
+        internal readonly bool Workshop;
+
+        internal bool InYard(float x,float z) => _section.Fork &&
+            Mathf.Abs(z-SiteZ)<17 && Mathf.Abs(x-SiteX)<15;
 
         public RouteLayout(RouteSection section, int attempt)
         {
             _section = section;
-            var rng = new Stream(section.Seed);
+            var rng = new Stream(section.Seed ^ 0x51C193);
+            var buildings = new Stream(section.Seed ^ 0x2B87F1);
+            Workshop = buildings.Range(0,1) < .5f;
             float difficulty = Mathf.Min(1.2f, 1 + (section.Loop - 1) * .05f);
             bool safe = attempt == RouteGraph.Fallback;
             float factor = Mathf.Pow(.88f, attempt);
@@ -36,7 +45,7 @@ namespace GraveRobbers.World
             _sweep = safe ? 7 : rng.Range(8, 17) * section.Biome.curves * factor;
             _crest = safe ? 2 : rng.Range(3, 6) * section.Biome.grades * factor;
             _side = rng.Range(0, 1) < .5f ? -1 : 1;
-            _longWay = safe ? 32 : rng.Range(43, 60) * Mathf.Max(.72f, factor);
+            _longWay = safe ? 32 : rng.Range(48, 60) * Mathf.Max(.75f, factor);
             _exit = section.HasStation || safe ? 0 : rng.Range(-18, 18);
             _rise = safe ? 2 : Mathf.Min(4.45f, 4.1f * section.Biome.grades) * factor;
         }
@@ -56,8 +65,8 @@ namespace GraveRobbers.World
                 Exit = Ease(z, 396, 458) - Ease(z, 458, 535);
                 Solo = Ease(z, 140, 218) - Ease(z, 218, 285);
                 Crest = Ease(z, 14, 100) - Ease(z, 255, 344);
-                Split = Ease(z, 116, 204) * (1 - Ease(z, 211, 299));
-                Rise = Ease(z, 147, 205) * (1 - Ease(z, 211, 268));
+                Split = Ease(z, 110, 197) * (1 - Ease(z, 219, 306));
+                Rise = Ease(z, 147, 197) * (1 - Ease(z, 219, 269));
             }
         }
 
@@ -89,6 +98,8 @@ namespace GraveRobbers.World
 
         public float Apron(float z, int side)
         {
+            if (_section.Fork && side==SiteSide && z>=180 && z<=236)
+                return 8*Ease(z,180,198)*(1-Ease(z,218,236));
             if (side < 0)
                 return _section.HasCemetery ? 11 * Ease(z, 339, 355) * (1 - Ease(z, 385, 401)) : 0;
             return _section.HasStation ? 18 * Ease(z, 450, 467) * (1 - Ease(z, 506, 535)) : 0;
@@ -109,6 +120,8 @@ namespace GraveRobbers.World
             if (_section.Biome.kind == BiomeKind.Highlands)
                 hills = x * _side > 0 ? hills * 3.6f + 9 : -12 + hills;
             if (_section.Biome.kind == BiomeKind.Farmland) hills *= .16f;
+            if (_section.Fork && (x-Spine(z))*SiteSide>0)
+                hills *= Ease(Mathf.Abs(z-SiteZ),12,30);
             return y + Ease(clear, 3, 37) * hills * Ease(z, 0, 32) * Ease(z, End, End - 32)
                 * Ease(pad, 18, 38);
         }

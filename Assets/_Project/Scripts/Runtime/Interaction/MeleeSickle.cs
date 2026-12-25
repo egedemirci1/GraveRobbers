@@ -199,11 +199,13 @@ namespace GraveRobbers.Interaction
             grip.y = shoulders-.25f-.19f*down+weight*(.16f+.065f*side);
             var rest = Quaternion.Euler(27+down*39,-10,-14);
             var cut = Quaternion.Euler(0,side*52,0)*Quaternion.Euler(72+down*30,0,reverse ? 54 : -54);
+            PickupSystem.SwingWeapon(player,ref grip,ref rest,.32f,1-weight);
             AxeGrip.Hilt(hand,player,item,grip,player.rotation*Quaternion.Slerp(rest,cut,weight),weight);
         }
 
         void OnGUI()
         {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GameScenes.Gameplay) return;
             if (!IsSpawned || !item.InActiveHand) return;
             var player = NetworkManager.LocalClient.PlayerObject;
             if (!player) return;

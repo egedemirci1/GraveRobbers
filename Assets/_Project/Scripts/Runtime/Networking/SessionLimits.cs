@@ -19,6 +19,8 @@ namespace GraveRobbers.Networking
         void Awake()
         {
             _nm = GetComponent<NetworkManager>();
+            // StartHost can allocate the host player before OnServerStarted.
+            SpawnPoint.ServerResetAll();
 
             // Must match on every peer BEFORE StartHost/StartClient (config hash).
             // ForceSamePrefabs=false avoids MPPM/runtime prefab-list hash mismatches.
@@ -46,7 +48,6 @@ namespace GraveRobbers.Networking
 
         void OnServerStarted()
         {
-            SpawnPoint.ServerResetAll();
             VehicleSeatRig.ResetSession();
             VehicleDoorRig.ResetSession();
         }

@@ -91,6 +91,16 @@ namespace GraveRobbers.Interaction
         InteractionPrompt _prompt;
         bool _driving;
         float _driveSend;
+        bool _mapInspection;
+        internal bool InspectingMap => _mapInspection;
+        internal Transform MapView => rayOrigin;
+
+        internal void SetMapInspection(bool inspecting)
+        {
+            if (!IsOwner) return;
+            _mapInspection = inspecting;
+            if (playerController) playerController.SetMapInspection(inspecting);
+        }
 
         // Animation can still tick after the session has released its spawn manager.
         bool CanResolveItems => IsSpawned && NetworkManager && NetworkManager.IsListening &&
@@ -131,6 +141,7 @@ namespace GraveRobbers.Interaction
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            BeginIdentity();
             if (GetComponent<SeatedPose>() == null)
                 gameObject.AddComponent<SeatedPose>();
             _pose = GetComponent<SeatedPose>();
@@ -181,6 +192,7 @@ namespace GraveRobbers.Interaction
 
         public override void OnNetworkDespawn()
         {
+            ResetSight();
             PickupEngineAudio.SetDriver(this, false);
             EndLife();
             ClearDigStroke();
@@ -199,6 +211,7 @@ namespace GraveRobbers.Interaction
 
             if (IsOwner)
             {
+                SetMapInspection(false);
                 ClearHighlight();
                 if (_fuelChime && _fuelChime.clip) Destroy(_fuelChime.clip);
                 _lastFuelAlert = 0;
@@ -349,7 +362,12 @@ namespace GraveRobbers.Interaction
 
         void Update()
         {
-            if (!CanResolveItems || TickLife()) return;
+            if (!CanResolveItems || TickLife())
+            {
+                ResetSight();
+                return;
+            }
+            if (IsSpawned) UpdateSight();
             if (IsSpawned) TickPour();
             if (IsSpawned && IsServer)
             {
@@ -364,6 +382,16 @@ namespace GraveRobbers.Interaction
                 return;
 
             AdvancePickupStep();
+            if (InspectingMap)
+            {
+                UpdatePrompt();
+                var heldMap = RightHeldItem;
+                if (!heldMap || !heldMap.TryGetComponent(out RouteMapProp map))
+                    SetMapInspection(false);
+                else if (Keyboard.current?.eKey.wasPressedThisFrame == true)
+                    map.ToggleInspection(this);
+                return;
+            }
             UpdateLookTarget();
             TickDrive();
             bool exiting = HandleSeatExit();
@@ -389,6 +417,9 @@ namespace GraveRobbers.Interaction
         readonly NetworkVariable<byte> _health = new(MaxHealth);
         readonly NetworkVariable<double> _respawnAt = new(-1);
         readonly NetworkVariable<double> _bandageStart = new(-1);
+        readonly NetworkVariable<bool> _sighting = new(false,NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner);
+        readonly NetworkVariable<Unity.Collections.FixedString64Bytes> _crewName = new();
 
     }
 }

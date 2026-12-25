@@ -28,6 +28,8 @@ namespace GraveRobbers.Interaction
             Vector3 separation = Model * Vector3.Scale(ForeEnd - Trigger, scale);
             Vector3 target = player.TryGetComponent(out PickupSystem pickup)
                 ? pickup.RifleTarget(item, look * Vector3.forward) : anchor + look * Vector3.forward * 100f;
+            PickupSystem.SwingWeapon(player,ref anchor,ref facing,1f,
+                .55f*(1-reload)*(1-Mathf.Clamp01(kick)),true);
             Quaternion aim = look;
             for (int i = 0; i < 3; i++)
             {
@@ -37,6 +39,7 @@ namespace GraveRobbers.Interaction
                 Vector3 support = anchor + aim * separation;
                 anchor += WeaponGrip.ReachableContact(left, support, side) - support;
             }
+            if (pickup) pickup.AlignSight(item,look,muzzle,kick,ref anchor,ref aim);
             Quaternion rotation = aim * Model;
             item.PlaceAt(anchor - rotation * Vector3.Scale(Trigger, scale), rotation);
             Vector3 guide = Vector3.down + forward * (.32f * steep);

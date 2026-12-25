@@ -43,6 +43,8 @@ namespace GraveRobbers.World
             Seed = Mix(seed, index);
             int local = index % PerBiome;
             int mask = 1 + Mix(seed, index - local) % 15;
+            // Each region opens with a detour and has at least one more before refuelling.
+            mask |= 1 | (1 << (1 + Mix(seed, index-local+71)%3));
             Fork = (mask & (1 << local)) != 0;
             if (attempt != 0) Seed = Mix(Seed, attempt);
             int loop = index / PerLoop;

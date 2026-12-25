@@ -8,6 +8,7 @@ namespace GraveRobbers.World
     {
         const string SavedJobs = "GraveRobbers.Route.v1.Jobs";
         bool freshTrip;
+        internal bool StartsOnFoot => freshTrip;
 
         internal enum Step { Travel, Dig, Coffin, Chest, Opening, Collect, Done }
 

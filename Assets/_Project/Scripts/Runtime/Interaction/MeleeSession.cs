@@ -229,6 +229,7 @@ namespace GraveRobbers.Interaction
 
         void OnGUI()
         {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GameScenes.Gameplay) return;
             if (Time.time<harvestNoticeUntil)
                 GUI.Box(new Rect(Screen.width/2-200,189,400,28),"Kan Hasadı ekibe açıldı  ·  Sağ tık");
             if (Time.time<sealNoticeUntil)

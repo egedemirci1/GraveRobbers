@@ -1,3 +1,8 @@
+# Gameplay design
+
+- Minimize HUD and prioritize immersion. Communicate through physical objects, sights, animation and sound.
+- Never display aiming, firing, reload instructions, crosshairs, magazine or reserve ammo counts in gameplay UI. Keep contextual interaction prompts brief.
+
 # Code rules
 
 - Maximum 499 lines per handwritten source file. Aim for 150–300.

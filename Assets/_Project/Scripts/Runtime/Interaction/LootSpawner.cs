@@ -61,6 +61,14 @@ namespace GraveRobbers.Interaction
                 DepartureYard.StockEquipment(route.transform);
                 foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
                 {
+                    if (!entry.Prefab || !entry.Prefab.TryGetComponent<RouteMapProp>(out _)) continue;
+                    var map = Instantiate(entry.Prefab);
+                    DepartureYard.StockMap(route.transform, map.GetComponent<LootItem>());
+                    map.GetComponent<NetworkObject>().Spawn(true);
+                    break;
+                }
+                foreach (var entry in _nm.NetworkConfig.Prefabs.Prefabs)
+                {
                     if (!entry.Prefab || !entry.Prefab.TryGetComponent<BandageRoll>(out _)) continue;
                     for (int i = 0; i < 4; i++)
                     {

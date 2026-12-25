@@ -102,7 +102,7 @@ namespace GraveRobbers.Player
 
         void HandleLook()
         {
-            if (cameraTransform == null || (_pickup && _pickup.ChoosingDrop))
+            if (_mapInspectionActive || cameraTransform == null || (_pickup && _pickup.ChoosingDrop))
                 return;
 
             UpdateWeaponView();
@@ -130,8 +130,9 @@ namespace GraveRobbers.Player
             if (look.sqrMagnitude < 0.0001f && _pitch <= DownLimit)
                 return;
 
-            float yaw = look.x * lookSensitivity;
-            float pitchDelta = look.y * lookSensitivity;
+            float sensitivity = lookSensitivity * _lookScale * (_pickup ? _pickup.SightSensitivity : 1f);
+            float yaw = look.x * sensitivity;
+            float pitchDelta = look.y * sensitivity;
             ApplyLookDelta(yaw, pitchDelta);
         }
 
@@ -154,6 +155,17 @@ namespace GraveRobbers.Player
                 _lookPitch.Value = (short)Mathf.RoundToInt(_pitch * 10f);
         }
 
+        internal void SetMapInspection(bool inspecting)
+        {
+            if (!IsOwner || (inspecting && _pickup && _pickup.SeatedIndex >= 0)) return;
+            if (_mapInspectionActive == inspecting) return;
+            _mapInspectionActive = inspecting;
+            if (inspecting) _mapReturnPitch = _pitch;
+            _pitch = inspecting ? Mathf.Clamp(32f, minPitch, DownLimit) : _mapReturnPitch;
+            if (cameraTransform) cameraTransform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            PublishLookPitch();
+        }
+
         void HandleMove()
         {
             bool grounded = _controller.isGrounded;
@@ -161,14 +173,15 @@ namespace GraveRobbers.Player
             if (grounded && _velocity.y < 0f)
                 _velocity.y = groundedStickForce;
 
-            bool pickingUp = _pickup != null && (_pickup.IsGroundPickingUp || _pickup.IsPlacing || _pickup.IsPouring);
+            bool pickingUp = _pickup != null && (_pickup.IsGroundPickingUp || _pickup.IsPlacing ||
+                _pickup.IsPouring || _pickup.InspectingMap);
             Vector2 moveInput = pickingUp ? Vector2.zero : _moveAction.ReadValue<Vector2>();
             Vector3 move = transform.right * moveInput.x + transform.forward * moveInput.y;
             if (move.sqrMagnitude > 1f)
                 move.Normalize();
 
             bool moving = move.sqrMagnitude > 0.01f;
-            bool wantsSprint = moving && !IsCrouching && _sprintAction.IsPressed()
+            bool wantsSprint = moving && !IsCrouching && !(_pickup && _pickup.SightRaised) && _sprintAction.IsPressed()
                 && (!_stamina || _stamina.CanSprint);
 
             float speed = (wantsSprint ? sprintSpeed : walkSpeed) * SpeedMultiplier;

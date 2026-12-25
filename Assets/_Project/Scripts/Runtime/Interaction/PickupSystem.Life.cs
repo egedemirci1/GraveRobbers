@@ -23,7 +23,7 @@ namespace GraveRobbers.Interaction
                 _bandageStart.Value = -1;
             }
             if (IsOwner) _lifeHud = new LifeHud(_hudRoot.transform);
-            _health.OnValueChanged += HealthChanged;
+            _health.OnValueChanged += OnHealthUpdate;
             if (IsDead) HealthChanged(MaxHealth, 0);
         }
 
@@ -33,7 +33,7 @@ namespace GraveRobbers.Interaction
             _picker = null;
             _sheath.Release();
             _transfer.Reset();
-            _health.OnValueChanged -= HealthChanged;
+            _health.OnValueChanged -= OnHealthUpdate;
             _lifeHud?.Release();
             _lifeHud = null;
         }
@@ -59,12 +59,19 @@ namespace GraveRobbers.Interaction
             _health.Value = next;
         }
 
+        void OnHealthUpdate(byte before,byte after)
+        {
+            if ((before==0)!=(after==0)) AnnounceLife(after==0);
+            HealthChanged(before,after);
+        }
+
         void HealthChanged(byte before, byte after)
         {
             if (IsOwner && after < before) _lifeHud.Hit();
             if (before != 0 && after != 0) return;
             if (after == 0)
             {
+                SetMapInspection(false);
                 _sheath.Release();
                 _transfer.Reset();
                 EndPour();
@@ -78,7 +85,6 @@ namespace GraveRobbers.Interaction
                     ClearHighlight();
                     _prompt.Hide();
                     _prompt.SetExitHint(false);
-                    _reticle.Set(AimCue.Hidden);
                 }
             }
             if (playerController) playerController.SetDead(after == 0);

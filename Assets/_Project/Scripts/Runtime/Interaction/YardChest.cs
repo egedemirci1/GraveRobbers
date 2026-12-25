@@ -119,7 +119,6 @@ namespace GraveRobbers.Interaction
             var session = _yardChest.Range.Session;
             if (!session.IsSpawned || session.YardStart(_yardChest.Skill)>0) return false;
             bool ready = CanOpenYard(_yardChest) && !session.Reading(this);
-            _reticle.Set(ready ? AimCue.Use : AimCue.Blocked);
             _prompt.Show(_yardChest.name,ready ? "E" : null,ready ? "Sandığı aç" :
                 !HasFreeHand ? "Bir elini boşalt" : session.Reading(this) ? "Kartı oku" : "Yaklaş");
             return true;

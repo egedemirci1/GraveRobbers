@@ -121,6 +121,7 @@ namespace GraveRobbers.Interaction
                 + player.forward * (.41f+.1f*Mathf.Sin(progress*Mathf.PI)-.21f*draw);
             grip.y = shoulders - .22f - .24f*swing + .14f*draw;
             var rotation = player.rotation * Quaternion.Euler(24+78*swing,0,-10+36*swing);
+            if (castAt<0) PickupSystem.SwingWeapon(player,ref grip,ref rotation,.78f,1-Mathf.Abs(swing)-draw);
             BlendCatch(player,ref grip,ref rotation);
             if (castAt>=0)
             {
@@ -146,6 +147,7 @@ namespace GraveRobbers.Interaction
 
         void OnGUI()
         {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GameScenes.Gameplay) return;
             if (!item || !item.IsSpawned) return;
             if (!item.IsHeld.Value)
             {

@@ -59,6 +59,18 @@ namespace GraveRobbers.World
         static bool Accessible(RouteLayout road)
         {
             var s = road.Section;
+            if (s.Fork)
+            {
+                if (Mathf.Abs(road.SiteX)>110) return false;
+                float floor = road.LaneHeight(RouteLayout.SiteZ,road.SiteSide);
+                for (int z=RouteLayout.SiteZ-8;z<=RouteLayout.SiteZ+8;z++)
+                {
+                    if (road.Apron(z,road.SiteSide)<7) return false;
+                    for (int i=-14;i<=5;i++)
+                        if (Mathf.Abs(road.Ground(road.SiteX+i*road.SiteSide,z)-floor)>.02f)
+                            return false;
+                }
+            }
             if (!s.HasStation && !s.HasCemetery) return true;
             int center = s.HasStation ? RouteLayout.Station : RouteLayout.Cemetery;
             int side = s.HasStation ? 1 : -1;
@@ -112,6 +124,11 @@ namespace GraveRobbers.World
                     metrics.Mix((int)section.Biome.kind);
                     metrics.Mix(section.Biome.trees);
                     metrics.Mix(section.Fork ? 1 : 0);
+                    if (section.Fork)
+                    {
+                        metrics.Mix(Mathf.RoundToInt(road.SiteX*100));
+                        metrics.Mix(road.Workshop ? 1 : 0);
+                    }
                     metrics.Mix(attempt);
                     metrics.Mix(Mathf.RoundToInt(left.Length * 100));
                     metrics.Mix(Mathf.RoundToInt(right.Length * 100));

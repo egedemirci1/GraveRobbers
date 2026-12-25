@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace GraveRobbers.World
 {
-    internal sealed class RouteBuilder
+    internal sealed partial class RouteBuilder
     {
         const float Width = RouteLayout.HalfWidth;
         readonly RouteLayout _layout;
@@ -37,6 +37,8 @@ namespace GraveRobbers.World
                 Markings(z);
                 previous = next;
             }
+            if (_section.Fork) BuildRoadside();
+            RoadLighting(parent);
             Forest();
             if (_section.Biome.kind == BiomeKind.Farmland) Farms();
             if (_section.Biome.kind == BiomeKind.Highlands) Highlands();
@@ -102,7 +104,7 @@ namespace GraveRobbers.World
                 float z = _trees.Range(3, RouteLayout.End);
                 float x = _trees.Range(-105, 105);
                 float distance = Mathf.Min(Mathf.Abs(x - _layout.Lane(z, -1)), Mathf.Abs(x - _layout.Lane(z, 1)));
-                if (distance < 11 || (_section.HasCemetery && x < 0 && Mathf.Abs(z - RouteLayout.Cemetery) < 24 && x > -48) ||
+                if (distance < 11 || _layout.InYard(x,z) || (_section.HasCemetery && x < 0 && Mathf.Abs(z - RouteLayout.Cemetery) < 24 && x > -48) ||
                     (_section.HasStation && z > 442 && x > 0 && x < 41)) continue;
                 if (_section.Biome.kind == BiomeKind.Farmland && Mathf.Abs(x) > 30) continue;
                 Vector3 foot = SurfaceAt(x,z);
@@ -221,7 +223,7 @@ namespace GraveRobbers.World
                         float lane = x + side * (i - 9) * 3;
                         for (int j = z - 30; j < z + 30; j += 5)
                         {
-                            if (Mathf.Abs(lane - _layout.Lane(j, side)) < 13) continue;
+                            if (Mathf.Abs(lane - _layout.Lane(j, side)) < 13 || _layout.InYard(lane,j)) continue;
                             var a = SurfaceAt(lane, j) + Vector3.up * .5f;
                             var b = SurfaceAt(lane, j + 5) + Vector3.up * .5f;
                             _detail.Quad(a, b, b + Vector3.right * 1.9f, a + Vector3.right * 1.9f,

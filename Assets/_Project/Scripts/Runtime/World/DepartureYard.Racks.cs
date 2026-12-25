@@ -101,8 +101,16 @@ namespace GraveRobbers.World
 
         internal static void StockSample(Transform route, LootItem item, int slot)
         {
-            if (slot < 8) Place(route,item,3,(slot%4-1.5f)*.98f,slot>=4,false);
+            // Reserve the right end of the upper shelf for the route map.
+            if (slot < 8) Place(route,item,3,slot>=4 ? -1.62f+(slot-4)*.89f :
+                (slot-1.5f)*.98f,slot>=4,false);
             item.StationSlot = "sample/" + slot;
+        }
+
+        internal static void StockMap(Transform route, LootItem item)
+        {
+            Place(route,item,3,1.72f,true,false);
+            item.StationSlot = "route/map";
         }
 
         static void Place(Transform route, LootItem item, int bay, float offset, bool upper,

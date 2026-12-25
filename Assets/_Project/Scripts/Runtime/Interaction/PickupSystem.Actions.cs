@@ -9,10 +9,22 @@ namespace GraveRobbers.Interaction
 {
     public partial class PickupSystem
     {
+        bool CanInspectRouteMap => SeatedIndex < 0 && !InTransit && !IsPlacing &&
+            !IsGroundPickingUp && !ChoosingDrop && !IsPouring && !_lookBed &&
+            !_lookDoor && !_lookSeat && !_lookTrader && !_yardChest && !_lookFiller &&
+            RightHeldItem && RightHeldItem.TryGetComponent<RouteMapProp>(out _);
+
         void HandleInput()
         {
             var kb = Keyboard.current;
             var mouse = Mouse.current;
+            var mapHeld = RightHeldItem;
+            if (kb?.eKey.wasPressedThisFrame == true && CanInspectRouteMap &&
+                mapHeld.TryGetComponent(out RouteMapProp routeMap))
+            {
+                routeMap.ToggleInspection(this);
+                return;
+            }
             if (RightHeldItem && RightHeldItem.TryGetComponent(out MeleeSickle sickle) &&
                 !IsPlacing && !IsGroundPickingUp && SeatedIndex<0 && mouse!=null &&
                 kb?.eKey.wasPressedThisFrame!=true && kb?.gKey.wasPressedThisFrame!=true &&
@@ -128,7 +140,16 @@ namespace GraveRobbers.Interaction
                 else if (item.IsShovel && SeatedIndex < 0)
                     RequestDigServerRpc(held);
                 else if (item.IsWeapon)
+                {
+                    if (item.MagazineAmmo.Value==0)
+                    {
+                        if (SeatedIndex<0 && !HandsBusy && !IsGroundPickingUp &&
+                            (!IsSingleHandWeapon(item) || item.CanShootWithLeftOccupied))
+                            DryTrigger(item);
+                        return;
+                    }
                     RequestFireServerRpc(held, dir);
+                }
             }
         }
 
