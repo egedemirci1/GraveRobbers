@@ -404,12 +404,6 @@ namespace GraveRobbers.Interaction
             }
             UpdateLookTarget();
             TickDrive();
-            if (RearViewRequested)
-            {
-                _exitQueued = false;
-                _prompt?.Hide();
-                return;
-            }
             bool exiting = HandleSeatExit();
             UpdatePrompt();
 

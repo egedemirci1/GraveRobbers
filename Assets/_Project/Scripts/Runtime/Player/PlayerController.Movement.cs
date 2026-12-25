@@ -142,9 +142,11 @@ namespace GraveRobbers.Player
 
         void ApplyLookDelta(float yaw, float pitchDelta)
         {
-            if (IsSeated && _pickup && _pickup.RearViewRequested) return;
             if (IsSeated)
-                _seatYaw = Mathf.Clamp(_seatYaw + yaw, -seatYawLimit, seatYawLimit);
+            {
+                float yawLimit = _pickup && _pickup.CanTurnBackWhileDriving ? 178f : seatYawLimit;
+                _seatYaw = Mathf.Clamp(_seatYaw + yaw, -yawLimit, yawLimit);
+            }
             else
                 transform.Rotate(0f, yaw, 0f);
 

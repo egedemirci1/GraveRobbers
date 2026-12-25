@@ -153,7 +153,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 - [ ] R06 H • Sis bombasının hazır tutuşu gövdeye göre 12,5 cm merkeze alındı. Beş bakış yönünde konum kontrolü geçti. Unity kadraj ve el hizası testi bekliyor.
 - [ ] R04 H • Küreği kaldırırken bilek sapın dışından bir yay izliyor. Altı açıda 126 konum hesabı geçti. Unity el ve sap hizası kontrolü bekliyor.
 - [ ] R48 H • Biniş hızlandırıldı. Kapı eğrisi, yaklaşma ve oturma ortak sunucu zamanlamasını kullanıyor. Sekiz açık ve kapalı kapı zamanlaması doğrulandı. Unity kamera ve çok oyunculu poz testi bekliyor.
-- [ ] R57 E • Sürücü V tuşuna basılı tuttuğunda kamera kabinin üzerinden kasaya ve arkaya bakıyor. Tuş bırakılınca önceki bakışa dönülür. Beş araç yönünde kadraj yönü doğrulandı. Unity sürüş kontrolü bekliyor.
+- [ ] R57 E • Sürücü fareyle başını iki tarafa da 178 dereceye kadar çevirebiliyor. Kamera sürücü koltuğunda kalıyor. Açı sınırı doğrulandı. Kabin içi kadraj ve sürüş testi bekliyor.
 - [ ] R26 K • Yakıt doldurma hareketini değiştirmeden önce ve sonra karşılaştır.
 
 **Teknik yaklaşım ve etkilenen dosyalar** — GroundPickupPose.cs, PickupSystem.HandPose.cs, CarryGrip.cs, GrenadePose.cs, PickupSystem.Bandage.cs, FuelPourPose.cs, BoardingApproach.cs, SeatedPose.cs, PlayerController.Camera.cs ve PlayerController.Seating.cs.

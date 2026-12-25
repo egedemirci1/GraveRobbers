@@ -13,9 +13,7 @@ namespace GraveRobbers.Interaction
         bool _closeAfterEntry;
         double _entryLookUntil;
         internal bool BoardingCameraActive => IsSpawned && NetworkManager.ServerTime.Time < _entryLookUntil;
-        internal bool RearViewRequested => IsOwner && IsSpawned && _driving && !InTransit &&
-            _leaving < 0 && !BoardingCameraActive && Application.isFocused &&
-            Keyboard.current?.vKey.isPressed == true;
+        internal bool CanTurnBackWhileDriving => _driving && _leaving < 0 && !BoardingCameraActive;
 
         void CompleteBoarding()
         {
@@ -29,7 +27,7 @@ namespace GraveRobbers.Interaction
 
         bool HandleSeatExit()
         {
-            if (SeatedIndex < 0 || InTransit || _leaving >= 0 || IsPouring || RearViewRequested)
+            if (SeatedIndex < 0 || InTransit || _leaving >= 0 || IsPouring)
             {
                 _exitQueued = false;
                 return false;

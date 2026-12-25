@@ -26,7 +26,6 @@ namespace GraveRobbers.Player
         Vector3 _entryEye;
         Quaternion _entryHeading;
         float _entryPitchOffset;
-        float _rearViewBlend;
 
         internal void FollowSeatedEyes(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting,
             float closing, Vector3 approach)
@@ -36,27 +35,6 @@ namespace GraveRobbers.Player
             BlendSeatCamera(outside, facing, seatedWeight, exiting, closing, approach);
             if (_seatTruck && _seatTruck.TryGetComponent<GraveRobbers.Interaction.PickupEngineAudio>(out var engine))
                 cameraTransform.position += _seatTruck.TransformDirection(engine.SeatOffset) * seatedWeight;
-            ApplyTruckRearView(exiting);
-        }
-
-        void ApplyTruckRearView(bool exiting)
-        {
-            if (exiting || !_seatTruck)
-            {
-                _rearViewBlend = 0f;
-                return;
-            }
-            bool requested = _pickup && _pickup.RearViewRequested;
-            _rearViewBlend = Mathf.MoveTowards(_rearViewBlend, requested ? 1f : 0f, Time.unscaledDeltaTime * 5f);
-            if (_rearViewBlend <= 0f) return;
-
-            // Place the view just above the cab so the rear window and seats cannot obscure the load.
-            Vector3 eye = _seatTruck.TransformPoint(new Vector3(-.42f, 2.45f, -.38f));
-            Vector3 target = _seatTruck.TransformPoint(new Vector3(0f, 1.05f, -6f));
-            Quaternion rear = Quaternion.LookRotation(target - eye, _seatTruck.up);
-            float blend = Mathf.SmoothStep(0f, 1f, _rearViewBlend);
-            cameraTransform.SetPositionAndRotation(Vector3.Lerp(cameraTransform.position, eye, blend),
-                Quaternion.Slerp(cameraTransform.rotation, rear, blend));
         }
 
         void BlendSeatCamera(Vector3 outside, Quaternion facing, float seatedWeight, bool exiting,
@@ -79,7 +57,9 @@ namespace GraveRobbers.Player
             float entry = exiting ? 0f : 1f - follow;
             if (!exiting && _headBone)
             {
-                cameraTransform.position += (forward - FlatForward()) * .16f;
+                float rearTurn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(95f, 150f, Mathf.Abs(_seatYaw)));
+                float eyeLead = Mathf.Lerp(.16f, .06f, rearTurn);
+                cameraTransform.position += forward * eyeLead - FlatForward() * .16f;
                 // BeginSeat has already stood the avatar up, even from crouch.
                 // The captured eye may now be inside the animated torso.
                 Vector3 up = viewHeading * Vector3.up;
