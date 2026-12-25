@@ -62,7 +62,7 @@ namespace GraveRobbers.Player
             if (!exiting && _headBone)
             {
                 float rearTurn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(95f, 150f, Mathf.Abs(_seatYaw)));
-                float eyeLead = Mathf.Lerp(.16f, .06f, rearTurn);
+                float eyeLead = Mathf.Lerp(.12f + ViewClearance(pitch, .04f), .06f, rearTurn);
                 cameraTransform.position += forward * eyeLead - FlatForward() * .16f;
                 // BeginSeat has already stood the avatar up, even from crouch.
                 // The captured eye may now be inside the animated torso.
@@ -138,13 +138,16 @@ namespace GraveRobbers.Player
                 transform.rotation * Quaternion.Euler(pitch, 0f, 0f) * Vector3.forward);
         }
 
+        static float ViewClearance(float pitch, float setback) =>
+            setback * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(10f, 42f, pitch));
+
         Vector3 StandingEyeOffset(float pitch)
         {
             float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, FreeLookDown, pitch));
             float height = _controller != null ? _controller.height * .93f : 1.67f;
             // Clear the animated collar at the armed pitch limit without following gait sway.
             float armedDown = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, ArmedLookDown, pitch));
-            return new Vector3(0f, height, .10f + Mathf.Lerp(.18f * down, .18f * armedDown, _weaponView));
+            return new Vector3(0f, height, .075f + ViewClearance(pitch, .025f) + Mathf.Lerp(.18f * down, .18f * armedDown, _weaponView));
         }
 
         float _weaponBlend, _weaponView;

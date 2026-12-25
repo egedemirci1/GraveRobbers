@@ -115,6 +115,7 @@ namespace GraveRobbers.Player
             _stamina = GetComponent<PlayerStamina>();
             _walkAnimation = GetComponent<PlayerWalkAnimation>();
             _camera = GetComponentInChildren<Camera>(true);
+            if (_camera) _camera.fieldOfView = Mathf.Min(179f, _camera.fieldOfView + 4f);
             _audioListener = GetComponentInChildren<AudioListener>(true);
 
             if (cameraTransform == null && _camera != null)
