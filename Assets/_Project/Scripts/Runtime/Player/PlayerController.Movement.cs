@@ -7,6 +7,10 @@ namespace GraveRobbers.Player
 {
     public partial class PlayerController
     {
+        const float GroundJumpGrace = .10f;
+        float _groundJumpUntil = float.NegativeInfinity;
+        readonly RaycastHit[] _slopeHits = new RaycastHit[8];
+
         void EnableInput()
         {
             if (inputActions == null)
@@ -64,6 +68,7 @@ namespace GraveRobbers.Player
             HandleLook();
             if (IsSeated)
             {
+                _groundJumpUntil = float.NegativeInfinity;
                 _stamina?.TickSprint(false, false, false, true, 0f);
                 _velocity = Vector3.zero;
                 _jumpQueued = false;
@@ -169,8 +174,11 @@ namespace GraveRobbers.Player
         {
             bool grounded = _controller.isGrounded;
             UpdateCrouch(grounded);
-            if (grounded && _velocity.y < 0f)
+            if (grounded && _velocity.y <= 0f)
+            {
+                _groundJumpUntil = Time.time + GroundJumpGrace;
                 _velocity.y = groundedStickForce;
+            }
 
             bool pickingUp = _pickup != null && (_pickup.IsGroundPickingUp || _pickup.IsPlacing ||
                 _pickup.IsPouring || _pickup.InspectingMap);
@@ -185,8 +193,25 @@ namespace GraveRobbers.Player
 
             float speed = (wantsSprint ? sprintSpeed : walkSpeed) * SpeedMultiplier;
             speed *= Mathf.Lerp(1f, .48f, CrouchAmount);
+            float dt = Time.deltaTime;
+            Vector3 step = move * (speed * dt);
+            bool jumped = _jumpQueued && _velocity.y <= 0f && Time.time <= _groundJumpUntil &&
+                !pickingUp && !IsCrouching;
+            if (jumped)
+            {
+                _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                _groundJumpUntil = float.NegativeInfinity;
+            }
+            _jumpQueued = false;
+            _velocity.y += gravity * dt;
+            step.y = _velocity.y * dt;
+            if (!jumped && grounded && moving && step.y < 0f)
+                step.y = Mathf.Min(step.y, DownhillStep(step));
+
             Vector3 before = transform.position;
-            _controller.Move(move * (speed * Time.deltaTime));
+            CollisionFlags collision = _controller.Move(step);
+            if ((collision & CollisionFlags.Above) != 0 && _velocity.y > 0f)
+                _velocity.y = 0f;
             if (_stamina)
             {
                 Vector3 travel = transform.position - before;
@@ -198,14 +223,7 @@ namespace GraveRobbers.Player
             }
             _sprinting = wantsSprint && moving;
 
-            if (_jumpQueued && grounded && !pickingUp && !IsCrouching)
-                _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
-
-            _jumpQueued = false;
-            _velocity.y += gravity * Time.deltaTime;
-            _controller.Move(_velocity * Time.deltaTime);
-
-            bool onGround = _controller.isGrounded && _velocity.y <= 0f;
+            bool onGround = (collision & CollisionFlags.Below) != 0 && _velocity.y <= 0f;
             float planarSpeed = move.magnitude * speed;
             _animSpeed.Value = planarSpeed;
             _animSprint.Value = _sprinting;
@@ -213,6 +231,32 @@ namespace GraveRobbers.Player
             if (_walkAnimation == null)
                 _walkAnimation = GetComponent<PlayerWalkAnimation>();
             _walkAnimation?.SetLocomotion(planarSpeed, _sprinting, onGround);
+        }
+
+        float DownhillStep(Vector3 step)
+        {
+            Vector3 planar = new Vector3(step.x, 0f, step.z);
+            float tolerance = _controller.skinWidth + .02f;
+            float reach = planar.magnitude * Mathf.Tan(Mathf.Min(55f, _controller.slopeLimit) * Mathf.Deg2Rad)
+                + tolerance;
+            Vector3 feet = transform.TransformPoint(_controller.center - Vector3.up * (_controller.height * .5f));
+            Vector3 origin = feet + planar + Vector3.up * tolerance;
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, _slopeHits, reach + tolerance,
+                ~0, QueryTriggerInteraction.Ignore);
+            float nearest = float.PositiveInfinity;
+            Vector3 normal = Vector3.zero;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = _slopeHits[i];
+                if (hit.distance >= nearest || hit.transform.IsChildOf(transform) ||
+                    Physics.GetIgnoreLayerCollision(gameObject.layer, hit.collider.gameObject.layer) ||
+                    Physics.GetIgnoreCollision(_controller, hit.collider)) continue;
+                nearest = hit.distance;
+                normal = hit.normal;
+            }
+            if (normal.y <= 0f || Vector3.Angle(normal, Vector3.up) > _controller.slopeLimit) return 0f;
+            float descent = -Vector3.Dot(normal, planar) / normal.y;
+            return descent < 0f ? -Mathf.Min(reach, Mathf.Max(-descent, nearest - tolerance) + tolerance) : 0f;
         }
 
     }

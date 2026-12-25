@@ -88,7 +88,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 
 ### Mevcut sorunlar ve yapılacak işlemler
 
-- [ ] R60/R61 H • İniş ve çıkış aksıyor, inişte zıplama kaçıyor. Yürünebilir yüzey normaline göre yönü düzelt. Yatay ve dikey hareket arasında kaybolan zemini ölç, gerekirse kısa zemin toleransı ekle.
+- [ ] R60/R61 H • A uygulandı. Hareket ve yerçekimi tek adımda işleniyor. Yürünebilir inişlerde zemin izleniyor ve kısa temas kaybında zıplama kabul ediliyor. Unity Play Mode doğrulaması bekliyor.
 - [ ] R45/R46 H/Ö • Duvara dayanırken yürüyüş sürüyor. Animasyonu gerçekleşen yatay mesafeden besle, duvar boyunca kaymayı koru. Kamyon itme istisnası karara bağlı.
 - [ ] R59 H • Zombiler eğimde oyuncuyu bulamıyor. Hedef seçimi ile yol tıkanmasını ayrı kaydet. Mevcut zemin taramasını adım yüksekliğine göre ayarla, ilerleme durunca sınırlı yan yol dene.
 - [ ] R30 H • Zombi hareketlerindeki bozukluğu bekleme, takip, saldırı ve hasar geçişlerine ayır. Kanıtlanan geçişleri gerçek hız ve saldırı zamanına bağla.
