@@ -7,6 +7,7 @@ namespace GraveRobbers.Interaction
     {
         internal bool IsGrenade { get; private set; }
         bool _smokeGrenade;
+        internal bool IsSmokeGrenade => _smokeGrenade;
         internal bool Armed => _armed.Value;
 
         void IdentifyGrenade()

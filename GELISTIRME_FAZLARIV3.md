@@ -150,7 +150,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 - [ ] R14 H • Kamera alma sırasında kavrama noktasına, bırakırken eşyanın yerleşim noktasına yatay ve dikey yöneliyor. Dönüş sınırları, iptal ve yakın hedef için sekiz hesap kontrolü geçti. Unity sahnesinde kadraj ve gövde kontrolü bekliyor.
 - [ ] R15 H • Kamera bandajın sarıldığı ön kol noktasını yumuşakça takip ediyor. İşlem sonunda serbest bakışa dönüş korunuyor. Unity kadraj kontrolü bekliyor.
 - [ ] R20 H • Antiseptik sağ veya sol elde dik ve tek elle tutuluyor. Kullanımda diğer kol devreye giriyor. Tek ve çift eşya ile Unity tutuş kontrolü bekliyor.
-- [ ] R06 H • Sis bombasında eller sağa kayıyor. Yerel tutuş ofsetinin iki kez uygulanıp uygulanmadığını ölç.
+- [ ] R06 H • Sis bombasının hazır tutuşu gövdeye göre 12,5 cm merkeze alındı. Beş bakış yönünde konum kontrolü geçti. Unity kadraj ve el hizası testi bekliyor.
 - [ ] R04 H • Düşük öncelik. Küreği alırken bilek dönüyor ve el sapı deliyor. Sap ekseninde dönüşü sınırla.
 - [ ] R48 H • Biniş yavaş ve kesik. Kapı, yaklaşma ve oturma sürelerini ortak sunucu başlangıcına hizala.
 - [ ] R57 E • Sürücü arkasına bakamıyor. Onaylanan serbest bakış sınırlarını kamera üzerinde uygula, direksiyondan bağımsız tut.

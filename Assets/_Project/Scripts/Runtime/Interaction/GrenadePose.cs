@@ -5,7 +5,10 @@ namespace GraveRobbers.Interaction
     internal static class GrenadePose
     {
         static readonly Vector3 Ready = new(.14f, .015f, .42f);
+        static readonly Vector3 SmokeReady = new(.015f, .015f, .42f);
         static readonly Vector3 Cocked = new(.34f, .17f, -.08f);
+
+        static Vector3 ReadyPoint(LootItem item) => item && item.IsSmokeGrenade ? SmokeReady : Ready;
 
         static float Ease(float t, float a, float b) =>
             Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
@@ -14,7 +17,7 @@ namespace GraveRobbers.Interaction
             float shoulders, Quaternion facing)
         {
             axis.y = shoulders;
-            PoseHands(item, right, left, axis, facing, Ready, 0f, 0f, 0f);
+            PoseHands(item, right, left, axis, facing, ReadyPoint(item), 0f, 0f, 0f);
         }
 
         internal static Vector3 Throw(Transform player, LootItem held, Vector3 direction,
@@ -32,7 +35,7 @@ namespace GraveRobbers.Interaction
             float recover = Ease(t, release + .09f, end);
             Vector3 aim = Quaternion.Inverse(facing) * direction;
             Vector3 launch = new(.17f, .13f + aim.y * .24f, .51f - Mathf.Abs(aim.y) * .12f);
-            Vector3 point = Vector3.Lerp(Ready, Cocked, draw);
+            Vector3 point = Vector3.Lerp(ReadyPoint(held), Cocked, draw);
             // Accelerate over the shoulder, then let the arm cross the chest.
             point = Vector3.Lerp(point, launch, swing * swing)
                 + Vector3.up * (.115f * Mathf.Sin(Mathf.PI * swing));
@@ -51,9 +54,9 @@ namespace GraveRobbers.Interaction
             Vector3 correction = WeaponGrip.ReachCorrection(right, wrist);
             palm += correction;
             BlendHand(right, wrist + correction, fingers, -side, side, recover);
-            Vector3 brace = Vector3.Lerp(Ready + new Vector3(-.05f, .045f, .005f),
+            Vector3 brace = Vector3.Lerp(ReadyPoint(item) + new Vector3(-.05f, .045f, .005f),
                 new Vector3(-.24f, -.1f, .38f), draw);
-            Vector3 grip = center + facing * brace;
+            Vector3 grip = center + facing * brace + correction * (1f - draw);
             BlendHand(left, grip + WeaponGrip.WristOffset(left, forward, side), forward, side, -side, recover);
             if (item) item.PlaceAt(palm, facing * Quaternion.Euler(-32f * draw + 55f * swing, 90f, 0));
             return palm;
