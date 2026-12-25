@@ -70,6 +70,7 @@ namespace GraveRobbers.Player
                 _blocker.enabled = false;
 
             _seatTruck = truck;
+            _rearViewBlend = 0f;
             _exitLookLocked = false;
             _seatYaw = 0f;
             if (truck != null)
