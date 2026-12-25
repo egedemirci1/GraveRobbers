@@ -120,7 +120,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 
 - [ ] R28 E • Sırttaki eşya göstergesi oyuncu isteğiyle ertelendi.
 - [ ] R21/R27 Ö • A uygulandı. G yere ve kasaya bırakır. Uzun G ile el seçimi devam eder. Kasa hedefi geçersizse eşya elde kalır. Tek ve çift elle Play Mode doğrulaması bekliyor.
-- [ ] R44 Ö • Yürüyerek önden temas edilen yerdeki serbest eşyaya sunucu hafif itiş uyguluyor. Sprint ve bekleme şartı kaldırıldı. Play Mode ve iki istemci doğrulaması bekliyor.
+- [ ] R44 Ö • Karakterin önündeki kapsül taraması yürüyüş yönünde serbest eşya bulduğunda sunucu hafif itiş uyguluyor. Sprint veya bekleme gerekmiyor. Play Mode ve iki istemci doğrulaması bekliyor.
 - [ ] R47 Ö • Kasa yönü otomatik. Onay verilirse araç yerel uzayında dönen çarpışmasız silüet göster. Sunucuda aynı sınır, erişim ve boşluk kontrolünü tekrar et.
 - [ ] R53 E • Fırlayan yük fark edilmiyor. Kasa sınırından kalıcı çıkışta sürücüye tek düşme sesi ver. Bilinçli almayı ve kısa sekmeleri dışla.
 
