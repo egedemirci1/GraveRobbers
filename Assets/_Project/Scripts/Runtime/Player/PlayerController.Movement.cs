@@ -212,19 +212,23 @@ namespace GraveRobbers.Player
             CollisionFlags collision = _controller.Move(step);
             if ((collision & CollisionFlags.Above) != 0 && _velocity.y > 0f)
                 _velocity.y = 0f;
+            Vector3 travel = transform.position - before;
+            travel.y = 0f;
+            float planarSpeed = moving && dt > 0f
+                ? Mathf.Min(travel.magnitude / dt, move.magnitude * speed)
+                : 0f;
+            // Ignore the small position corrections made by the capsule at rest.
+            if (planarSpeed < .05f) planarSpeed = 0f;
+            bool advanced = planarSpeed > 0f;
             if (_stamina)
             {
-                Vector3 travel = transform.position - before;
-                travel.y = 0f;
-                bool advanced = moving && travel.sqrMagnitude > .0001f * Time.deltaTime * Time.deltaTime;
                 // RefreshCarrySpeed maps 5 to 10 weight units onto 0.80 to 0.55 speed.
                 float load = Mathf.InverseLerp(.80f, .55f, SpeedMultiplier);
                 _stamina.TickSprint(wantsSprint, advanced, IsCrouching, false, load);
             }
-            _sprinting = wantsSprint && moving;
+            _sprinting = wantsSprint && advanced;
 
             bool onGround = (collision & CollisionFlags.Below) != 0 && _velocity.y <= 0f;
-            float planarSpeed = move.magnitude * speed;
             _animSpeed.Value = planarSpeed;
             _animSprint.Value = _sprinting;
             _animGrounded.Value = onGround;
