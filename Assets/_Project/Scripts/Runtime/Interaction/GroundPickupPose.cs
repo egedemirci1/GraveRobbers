@@ -285,12 +285,22 @@ namespace GraveRobbers.Interaction
             {
                 // Start with an overhand grip on the shaft, then slide to the carry grips.
                 Vector3 axis = rotation * Vector3.forward;
-                float order = Vector3.Dot(startRotation * Vector3.forward, player.right) > 0 ? 1 : -1;
+                Vector3 startAxis = startRotation * Vector3.forward;
+                float across = Vector3.Dot(startAxis, player.right);
+                float order = Mathf.Abs(across) > .12f ? Mathf.Sign(across) :
+                    Mathf.Sign(Vector3.Dot(startAxis, player.forward));
                 touch = position + axis * (-.13f + sign * order * .14f);
-                normal = Vector3.ProjectOnPlane(Vector3.down, axis).normalized;
-                if (normal.sqrMagnitude < .01f) normal = rotation * Vector3.down;
-                fingers = Vector3.Cross(axis, normal) * -order;
-                touch -= normal * .018f;
+                normal = ShovelPalmNormal(axis, rotation * Vector3.down);
+                fingers = Vector3.Cross(axis, normal).normalized;
+                if (Vector3.Dot(fingers, player.forward + player.right * (.35f * sign)) < 0f)
+                    fingers = -fingers;
+                touch -= normal * .028f;
+
+                WeaponGrip.PoseHand(hand, fingers, normal);
+                float blend = Ease(.18f, .90f, lift);
+                Vector3 overhand = touch + WeaponGrip.WristOffset(hand, fingers, normal);
+                Vector3 wrist = BlendShovelWrist(position, axis, overhand, carry.position, -normal, blend);
+                return new Pose(wrist, Quaternion.Slerp(hand.rotation, carry.rotation, blend));
             }
             else
             {
@@ -313,6 +323,28 @@ namespace GraveRobbers.Interaction
             float transition = Ease(.08f, .88f, lift);
             return new Pose(Vector3.Lerp(touch - fingers * palm - normal * .03f, carry.position, transition),
                 Quaternion.Slerp(hand.rotation, carry.rotation, transition));
+        }
+
+        static Vector3 ShovelPalmNormal(Vector3 axis, Vector3 fallback)
+        {
+            Vector3 down = Vector3.ProjectOnPlane(Vector3.down, axis);
+            float weight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.02f, .30f, down.magnitude));
+            if (Vector3.Dot(fallback, down) < 0f) fallback = -fallback;
+            return Vector3.Lerp(fallback, down.normalized, weight).normalized;
+        }
+
+        static Vector3 BlendShovelWrist(Vector3 origin, Vector3 axis, Vector3 start, Vector3 end,
+            Vector3 outward, float blend)
+        {
+            const float clearance = .041f;
+            Vector3 from = start - origin, to = end - origin;
+            Vector3 a = Vector3.ProjectOnPlane(from, axis), b = Vector3.ProjectOnPlane(to, axis);
+            Vector3 direction = a.sqrMagnitude > .000001f ? a.normalized : outward;
+            float angle = b.sqrMagnitude > .000001f ? Vector3.SignedAngle(direction, b, axis) : 0f;
+            if (angle < -160f) angle += 360f;
+            float distance = Mathf.Lerp(Mathf.Max(a.magnitude, clearance), Mathf.Max(b.magnitude, clearance), blend);
+            float along = Mathf.Lerp(Vector3.Dot(from, axis), Vector3.Dot(to, axis), blend);
+            return origin + along * axis + Quaternion.AngleAxis(angle * blend, axis) * direction * distance;
         }
 
         static Vector3 MissingReach(Transform hand, Vector3 target, Vector3 shift)
