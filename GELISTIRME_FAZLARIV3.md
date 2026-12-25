@@ -65,7 +65,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 
 - [ ] R52 H • Araca yürüyen zombiler kamyonu fırlatabiliyor. Gövde örtüşmesini ve poz düzeltmelerini izle. Zombi hareketini şasi sınırında durdur ve çift tepkiyi önle.
 - [ ] R51 H • Araç zombiyi yerinden oynatmıyor. Sunucuda doğrulanan temas normali ve bağıl hıza göre sınırlı geri itme uygula. Tek temasın her karede yeniden itmesini engelle.
-- [ ] R56 H/Ö • Engel çarpışmasında araç olduğu yerde kalıyor. Frenleme ve hız sıfırlama koşullarını ayır. Onaylanırsa sınırlı sekmeyi mevcut fizik malzemesiyle ayarla. Ses Faz 8'de.
+- [ ] R56 H/Ö • B uygulandı. Sabit engellere 5 m/s üstü dik darbelerde belirgin geri sekme, merkez dışı darbelerde dönme. Sekme hızı en çok 7,5 m/s. Unity Play Mode ve iki istemcili doğrulama bekliyor. Darbe sesi Faz 8 kapsamında.
 
 **Teknik yaklaşım ve etkilenen dosyalar** — PickupVehicle.cs:226–300 tekerlek ve durma mantığı, PickupVehicle.Network.cs:35 nokta hızı, CemeteryZombie.cs:329+ arazi adımı. Sürücü simülasyonunu koru.
 
