@@ -25,11 +25,15 @@ namespace GraveRobbers.Player
             int count = Physics.OverlapCapsuleNonAlloc(ahead - Vector3.up * (halfShaft + .10f),
                 ahead + Vector3.up * halfShaft, radius, _nearbyLoot, ~0, QueryTriggerInteraction.Ignore);
 
+            bool besideTruck = false;
             LootItem closest = null;
             float best = float.PositiveInfinity;
             for (int i = 0; i < count; i++)
             {
-                var loot = _nearbyLoot[i].GetComponentInParent<LootItem>();
+                Collider candidate = _nearbyLoot[i];
+                if (candidate.GetComponentInParent<PickupVehicle>())
+                    besideTruck = true;
+                var loot = candidate.GetComponentInParent<LootItem>();
                 if (!loot || !loot.IsSpawned || loot.IsHeld.Value || loot.Armed || !loot.CarryBox) continue;
                 Vector3 offset = loot.CarryBox.bounds.center - center;
                 if (Vector3.Dot(offset, direction) <= 0f || offset.sqrMagnitude >= best) continue;
@@ -37,6 +41,15 @@ namespace GraveRobbers.Player
                 closest = loot;
             }
             if (closest) PushLootServerRpc(closest.NetworkObject);
+            else if (besideTruck) PushTruckServerRpc(direction);
+        }
+
+        [ServerRpc]
+        void PushTruckServerRpc(Vector3 direction)
+        {
+            if (IsSeated || (_pickup && (_pickup.IsDead || _pickup.SeatedIndex >= 0))) return;
+            var truck = PickupVehicle.Current;
+            if (truck) truck.TryPushParked(World.SeededRoute.Current, transform, direction, .065f);
         }
 
         [ServerRpc]

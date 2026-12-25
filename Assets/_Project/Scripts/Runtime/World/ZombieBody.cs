@@ -13,6 +13,7 @@ namespace GraveRobbers.World
         float stride, speed, fall, tilt, offset;
         bool runner, brute, stalker;
         int gaitStyle;
+        float underTruckBlend;
         ZombieSkin skin;
 
         sealed class Limb
@@ -71,13 +72,13 @@ namespace GraveRobbers.World
             if (!model || model.gameObject.activeSelf == visible) return;
 
             last = transform.position;
-            stride = speed = fall = 0f;
+            stride = speed = fall = underTruckBlend = 0f;
             model.gameObject.SetActive(visible);
         }
 
         static float Ease(float a,float b,float t) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
 
-        internal void Pose(float age,bool dead,float hurt,float recoil,float night)
+        internal void Pose(float age,bool dead,float hurt,float recoil,float night,bool underTruck)
         {
             if (!dead && ragdoll != null) ClearRagdoll();
             if (ragdoll != null) return;
@@ -90,7 +91,8 @@ namespace GraveRobbers.World
             bool recoveringFromHit = hurt >= 0f && hurt < .34f;
             float planarSpeed = travel.magnitude / dt;
             // Ignore pose corrections after a spawn or a vehicle impact.
-            bool drivingSteps = !dead && !attacking && !recoveringFromHit && planarSpeed < 12f;
+            underTruckBlend = Mathf.MoveTowards(underTruckBlend, underTruck && !dead ? 1f : 0f, dt * 9f);
+            bool drivingSteps = !dead && !underTruck && !attacking && !recoveringFromHit && planarSpeed < 12f;
             float targetSpeed = drivingSteps && planarSpeed >= .05f ? planarSpeed : 0f;
             speed = Mathf.Lerp(speed, targetSpeed, 1f-Mathf.Exp(-(targetSpeed > 0f ? 11f : 22f)*dt));
             float cadence = runner ? 6.8f : brute ? 3.7f : stalker ? 5.8f : 5.15f;
@@ -104,9 +106,9 @@ namespace GraveRobbers.World
             float swipe = Ease(.32f,.48f,age)-Ease(.50f,.92f,age);
             float wave = Mathf.Sin(stride+offset*.12f)*walk;
             float breath = Mathf.Sin(Time.time*2.3f+offset);
-            float down = dead ? Ease(.06f,.79f,hurt) : 0;
+            float down = dead ? Ease(.06f,.79f,hurt) : Mathf.SmoothStep(0f, 1f, underTruckBlend);
             float idleSway = Mathf.Sin(Time.time*1.35f+offset*.7f)*(1-walk)*(1-down);
-            if (fall==1 && down==1) return;
+            if (dead && fall==1 && down==1) return;
             fall = down;
             for (int i=0;i<bones.Length;i++) bones[i].localRotation = rest[i];
             hips.localPosition = origin;

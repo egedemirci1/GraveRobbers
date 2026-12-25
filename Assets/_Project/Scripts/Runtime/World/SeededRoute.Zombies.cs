@@ -44,6 +44,17 @@ namespace GraveRobbers.World
             audio.CabinStrike(point);
         }
 
+        internal void SendParkedTruckPose(Vector3 position, Quaternion rotation, float spin)
+        {
+            if (IsServer) ParkedTruckPoseClientRpc(position, rotation, spin);
+        }
+
+        [ClientRpc]
+        void ParkedTruckPoseClientRpc(Vector3 position, Quaternion rotation, float spin)
+        {
+            if (!IsServer) PickupVehicle.Current?.ApplyRemote(position, rotation, 0f, spin);
+        }
+
         void PopulateRoad(RouteBuilder builder, Transform chunk, int section)
         {
             if (section == FirstGraveSection)

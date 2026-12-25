@@ -183,7 +183,7 @@ namespace GraveRobbers.World
             {
                 float dt = Mathf.Clamp((float)(now - nextStep) + .05f, .05f, .12f);
                 nextStep = now + .05;
-                if (!ResolveTruckOverlap()) Think(now, dt);
+                if (!InsideTruck(transform.position)) Think(now, dt);
                 state.Position = transform.position;
                 state.Yaw = transform.eulerAngles.y;
                 Publish();
@@ -205,7 +205,7 @@ namespace GraveRobbers.World
                 }
                 float blend = !wasSpawned ? 1 : 1 - Mathf.Exp(-19 * Time.deltaTime);
                 Vector3 next = Vector3.Lerp(transform.position, state.Position, blend);
-                if ((Dead && state.TruckLaunch.sqrMagnitude > 0) || InsideTruck(next))
+                if (Dead && state.TruckLaunch.sqrMagnitude > 0)
                     next = state.Position;
                 transform.position = next;
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0,state.Yaw,0), blend);
@@ -215,7 +215,7 @@ namespace GraveRobbers.World
             if (Dead && state.TruckLaunch.sqrMagnitude > 0 && now-state.Hurt < 1)
                 body.LaunchRagdoll(state.TruckLaunch);
             body.Pose((float)(now-state.Swing),Dead,state.Damage == 0 ? 10 : (float)(now-state.Hurt),
-                state.Recoil,route.NightStrength);
+                state.Recoil,route.NightStrength, InsideTruck(transform.position));
         }
 
         bool CanSee(PickupSystem player, float range)
@@ -378,7 +378,13 @@ namespace GraveRobbers.World
             float drop = Mathf.Clamp(step * 1.2f + .14f, .22f, .42f);
             if (!Physics.Raycast(target + Vector3.up * rise, Vector3.down, out var ground,
                     rise + drop, ~0, QueryTriggerInteraction.Ignore) ||
-                ground.normal.y < .65f || InsideTruck(ground.point)) return false;
+                ground.normal.y < .65f) return false;
+            if (InsideTruck(ground.point))
+            {
+                if (PickupVehicle.Current && route.IsServer)
+                    PickupVehicle.Current.TryPushParked(route, transform, direction, .026f);
+                return false;
+            }
 
             Vector3 travel = ground.point - feet;
             float distance = travel.magnitude;

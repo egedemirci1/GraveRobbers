@@ -64,7 +64,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 ### Mevcut sorunlar ve yapılacak işlemler
 
 - [ ] R52 H • Araca yürüyen zombiler kamyonu fırlatabiliyor. Gövde örtüşmesini ve poz düzeltmelerini izle. Zombi hareketini şasi sınırında durdur ve çift tepkiyi önle.
-- [ ] R51 H • Araç zombiyi yerinden oynatmıyor. Sunucuda doğrulanan temas normali ve bağıl hıza göre sınırlı geri itme uygula. Tek temasın her karede yeniden itmesini engelle.
+- [ ] R51 H • Ölümcül çarpma savrulma ve ragdoll üretiyor. Hayatta kalan zombi ışınlanmadan aracın altında yerde kalıyor, araç uzaklaşınca ayağa kalkıyor. Play Mode doğrulaması bekliyor.
 - [ ] R56 H/Ö • B uygulandı. Sabit engellere 5 m/s üstü dik darbelerde belirgin geri sekme, merkez dışı darbelerde dönme. Sekme hızı en çok 7,5 m/s. Unity Play Mode ve iki istemcili doğrulama bekliyor. Darbe sesi Faz 8 kapsamında.
 
 **Teknik yaklaşım ve etkilenen dosyalar** — PickupVehicle.cs:226–300 tekerlek ve durma mantığı, PickupVehicle.Network.cs:35 nokta hızı, CemeteryZombie.cs:329+ arazi adımı. Sürücü simülasyonunu koru.
@@ -90,7 +90,7 @@ C:\GraveRobbers çalışma ağacı, main → origin/main, HEAD `963602f`. Unity 
 
 - [ ] R60/R61 H • A uygulandı. Hareket ve yerçekimi tek adımda işleniyor. Yürünebilir inişlerde zemin izleniyor ve kısa temas kaybında zıplama kabul ediliyor. Unity Play Mode doğrulaması bekliyor.
 - [ ] R45 H • Yürüyüş ve koşu animasyonu gerçekleşen yatay mesafeye bağlandı. Oyuncu duvara dayanıp durduğunda animasyon durur, duvar boyunca ilerlediğinde devam eder. Play Mode ve uzak oyuncu görünümü doğrulanacak.
-- [ ] R46 Ö • Kamyonu itme seçeneği ayrı tasarım kararı olarak bekliyor.
+- [ ] R46 Ö • Oyuncular ve zombiler park etmiş kamyona yürüyerek itebiliyor. Sunucu yakınlığı, yönü, zemini ve engeli kontrol ediyor. Play Mode doğrulaması bekliyor.
 - [ ] R59 H • Zombiler hedef adımın zeminini önce ölçüyor. Çarpışma taraması adımın iniş veya çıkış yönünü izliyor. Takip yolu kapanınca zombi kısa süre aynı taraftan dolaşmayı deniyor. Oyun içi eğim ve engel kontrolü bekliyor.
 - [ ] R30 H • Yürüyüş yatay hızı izliyor. Saldırı ve ilk hasar tepkisinde adımlar yumuşakça duruyor. Saldırı animasyonunun vuruş anı sunucu zamanıyla hizalandı. Play Mode doğrulaması bekliyor.
 - [ ] R29 H • Uzaktaki oyuncunun bacakları görünmüyor. Ağdaki avatarın mesh sınırlarını, kemiklerini ve katmanlarını incele. Yerel baş gizlemeyi yalnız sahibin kamerasında tut.
