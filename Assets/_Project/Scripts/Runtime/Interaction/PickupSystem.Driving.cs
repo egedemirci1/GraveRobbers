@@ -1,4 +1,4 @@
-﻿using GraveRobbers.Player;
+using GraveRobbers.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
@@ -141,6 +141,7 @@ namespace GraveRobbers.Interaction
         {
             var vehicle = PickupVehicle.Current;
             if (!vehicle || !vehicle.AcceptState(this, position, rotation, steer, spin)) return;
+            TrackCargoLoss(position, rotation);
             SampleDriveDistance(position);
             double now = NetworkManager.ServerTime.Time;
             if (EngineRunning && now >= _nextEngineNoise)

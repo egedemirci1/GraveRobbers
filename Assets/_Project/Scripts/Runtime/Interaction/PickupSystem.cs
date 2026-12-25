@@ -193,6 +193,7 @@ namespace GraveRobbers.Interaction
         public override void OnNetworkDespawn()
         {
             DestroyCargoPreview();
+            ClearCargoLossTracking();
             ResetSight();
             PickupEngineAudio.SetDriver(this, false);
             EndLife();
