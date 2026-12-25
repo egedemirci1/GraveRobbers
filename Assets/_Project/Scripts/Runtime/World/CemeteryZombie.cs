@@ -21,7 +21,7 @@ namespace GraveRobbers.World
             Hurt == other.Hurt && Recoil == other.Recoil && Archetype == other.Archetype;
     }
 
-    internal sealed class CemeteryZombie : MonoBehaviour
+    internal sealed partial class CemeteryZombie : MonoBehaviour
     {
         const float Reach = 1.55f, Impact = .48f, Recovery = 1.65f;
         internal bool Dead => state.Damage >= maxHealth;
@@ -105,6 +105,7 @@ namespace GraveRobbers.World
             zombie.capsule.radius = brute ? .42f : stalker ? .28f : .29f;
             zombie.capsule.center = new Vector3(0,brute ? 1.15f : stalker || nightHunter ? 1.04f : .89f,.06f);
             zombie.capsule.enabled = zombie.state.Spawned && !zombie.Dead;
+            zombie.FilterTruckContacts();
             zombie.body = root.AddComponent<ZombieBody>();
             int variant = (int)(((uint)route.Seed+(uint)(slot+1)*7u)%9);
             var prefab = route.NetworkManager.NetworkConfig.PlayerPrefab.GetComponent<Player.PlayerController>();
@@ -145,6 +146,7 @@ namespace GraveRobbers.World
         void Update()
         {
             if (!route || !route.IsSpawned || route.Finished) return;
+
             double now = Now;
             if (nightOnly && route.IsServer)
             {
@@ -203,6 +205,7 @@ namespace GraveRobbers.World
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0,state.Yaw,0), blend);
                 capsule.enabled = !Dead;
             }
+            FilterTruckContacts();
             body.Pose((float)(now-state.Swing),Dead,state.Damage == 0 ? 10 : (float)(now-state.Hurt),
                 state.Recoil,route.NightStrength);
         }
@@ -334,8 +337,9 @@ namespace GraveRobbers.World
             foreach (int angle in Turns)
             {
                 Vector3 dir = Quaternion.Euler(0,angle,0) * forward;
+                if (InsideTruck(pos + dir * step)) continue;
                 if (Physics.CapsuleCast(pos + Vector3.up * .48f, pos + Vector3.up * 1.45f,
-                    .28f, dir, step + .12f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    capsule.radius, dir, step + .12f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 Vector3 next = pos + dir * step;
                 if (!Physics.Raycast(next + Vector3.up * .42f, Vector3.down, out var ground,
                     .85f, ~0, QueryTriggerInteraction.Ignore) || ground.normal.y < .65f) continue;

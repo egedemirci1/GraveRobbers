@@ -37,6 +37,7 @@ namespace GraveRobbers.Interaction
 
         internal void AssignDriver(PickupSystem driver)
         {
+            _lastContactTime = -1;
             _sender = driver;
             _brakeUntil = 0;
         }
@@ -63,6 +64,7 @@ namespace GraveRobbers.Interaction
             bool driving = seat >= 0 && seats != null && seat < seats.Length && seats[seat].IsDriverSeat
                 && VehicleSeatRig.IndexOf(sender.OwnerClientId) == seat;
             if (!driving && sender.NetworkManager.ServerTime.Time >= _brakeUntil) return false;
+            CheckZombieContacts(position, rotation.normalized, sender.NetworkManager.ServerTime.Time);
             _hasSnapshot = true;
             _acceptedPose = new Pose(position, rotation.normalized);
             _acceptedSteer = steer;
