@@ -37,9 +37,9 @@ namespace GraveRobbers.Player
             if (!IsSpawned || !IsServer) yield break;
             var route = SeededRoute.Current;
             Physics.SyncTransforms();
-            Vector3 start = route.StartsOnFoot ? route.transform.TransformPoint(DepartureYard.TrailStart(slot)) :
+            Vector3 start = route.StartsOnFoot ? route.transform.TransformPoint(DepartureYard.EquipmentStart(slot)) :
                 transform.position;
-            Quaternion facing = route.StartsOnFoot ? route.transform.rotation : transform.rotation;
+            Quaternion facing = route.StartsOnFoot ? route.transform.rotation * Quaternion.Euler(0, 180, 0) : transform.rotation;
             foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
             {
                 if (!obj.IsPlayerObject || !obj.TryGetComponent(out PlayerController member) ||

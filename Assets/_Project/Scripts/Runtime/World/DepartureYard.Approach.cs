@@ -12,10 +12,11 @@ namespace GraveRobbers.World
             return -8 + 16*Mathf.Sin(t*Mathf.PI*2)*Mathf.Sin(t*Mathf.PI);
         }
 
-        internal static Vector3 TrailStart(int slot)
+        internal static Vector3 EquipmentStart(int slot)
         {
-            float z = -144 + (slot & 1)*1.8f;
-            return new(TrailX(z) + ((slot & 2)==0 ? -.95f : .95f),.15f,z-25);
+            // Four separate places in the aisle between the gun racks and the truck.
+            float x = Bay(slot & 1) + ((slot & 2) == 0 ? -.9f : .9f);
+            return new(x, .15f, CounterZ - 25f + 3.5f);
         }
 
         void Approach(Transform parent)
